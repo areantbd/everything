@@ -2,6 +2,7 @@
  * Application controller: open drawings, the active view, panels, files,
  * settings, theme, account and keyboard shortcuts.
  */
+import { $t, LANGUAGES, language, languagePref, resolveLanguage, saveLanguagePref } from './i18n/index.js';
 import { h, clear, MOD } from './ui/dom.js';
 import { icon } from './ui/icons.js';
 import { showMenu, closeMenus } from './ui/menu.js';
@@ -58,6 +59,12 @@ class Doc {
   }
 }
 
+/** A warning from reading or writing a file, in the interface language where there is a translation. */
+function fileWarning(w) {
+  const n = /^(.*) \((\d+) times\)$/.exec(w);
+  return n ? $t('{0} ({1} times)', $t(n[1]), n[2]) : $t(w);
+}
+
 export class App {
   constructor(root) {
     this.root = root;
@@ -98,12 +105,12 @@ export class App {
       this.renderer.onWarning = (w) => {
         if (w !== 'hatch-dense') return;
         this.cmdline?.log(
-          'A hatch pattern is too dense to draw line by line, so it is shown as a tint. Increase its pattern scale to see the lines.',
+          $t('A hatch pattern is too dense to draw line by line, so it is shown as a tint. Increase its pattern scale to see the lines.'),
           'muted',
         );
       };
     } catch (err) {
-      this.fatal('This app needs WebGL2, which this browser or device does not provide. Try a current version of Chrome, Edge, Firefox or Safari.', err);
+      this.fatal($t('This app needs WebGL2, which this browser or device does not provide. Try a current version of Chrome, Edge, Firefox or Safari.'), err);
       return;
     }
     this.overlay = new Overlay(shell.overlay);
@@ -168,8 +175,8 @@ export class App {
     });
     // Phones have the tool bar instead of the ribbon, and usually no F1 key.
     const phone = matchMedia('(max-width: 599px)').matches;
-    this.cmdline.log(phone ? 'Ready. Pick a tool below, or type a command.' : 'Ready. Type a command, or pick a tool from the ribbon. Press F1 for help.', 'muted');
-    if (!this.ownsSession) toast('The app is also open in another tab. Drawings in this tab are not kept for recovery, so save your work.', { timeout: 9000 });
+    this.cmdline.log(phone ? $t('Ready. Pick a tool below, or type a command.') : $t('Ready. Type a command, or pick a tool from the ribbon. Press F1 for help.'), 'muted');
+    if (!this.ownsSession) toast($t('The app is also open in another tab. Drawings in this tab are not kept for recovery, so save your work.'), { timeout: 9000 });
   }
 
   fatal(message, err) {
@@ -202,8 +209,8 @@ export class App {
   nextName() {
     let i = 1;
     const names = new Set(this.docs.map((d) => d.name));
-    while (names.has(`Drawing${i}`)) i++;
-    return `Drawing${i}`;
+    while (names.has($t('Drawing{0}', i))) i++;
+    return $t('Drawing{0}', i);
   }
 
   addDoc(drawing, name, file = null, id = null) {
@@ -323,7 +330,7 @@ export class App {
       return;
     }
     clear(this.shell.title).append(h('span.title-name', d.name));
-    if (d.drawing.modified) this.shell.title.append(h('span.title-mod', 'Edited'));
+    if (d.drawing.modified) this.shell.title.append(h('span.title-mod', $t('Edited')));
     document.title = `${d.drawing.modified ? '* ' : ''}${d.name} - CAD`;
     try {
       if (platform.puterEnv() === 'app') puter.ui.setWindowTitle?.(`${d.name} - CAD`);
@@ -338,8 +345,8 @@ export class App {
       r = this.shell.redoBtn;
     u.disabled = !d?.canUndo;
     r.disabled = !d?.canRedo;
-    u.dataset.tip = d?.undoLabel ? `Undo ${d.undoLabel}` : 'Undo';
-    r.dataset.tip = d?.redoLabel ? `Redo ${d.redoLabel}` : 'Redo';
+    u.dataset.tip = d?.undoLabel ? $t('Undo {0}', d.undoLabel) : $t('Undo');
+    r.dataset.tip = d?.redoLabel ? $t('Redo {0}', d.redoLabel) : $t('Redo');
   }
 
   selectionChanged() {
@@ -412,12 +419,12 @@ export class App {
     clear(es).append(
       h(
         'div.start',
-        h('h2', 'No drawing open'),
+        h('h2', $t('No drawing open')),
         h(
           'div.start-actions',
-          h('button.btn.primary', { type: 'button', onClick: () => this.newDrawing() }, icon('file-plus', 16), 'New drawing'),
-          h('button.btn', { type: 'button', onClick: () => this.open() }, icon('folder-open', 16), 'Open'),
-          h('button.btn', { type: 'button', onClick: () => this.openSample() }, icon('file-text', 16), 'Sample drawing'),
+          h('button.btn.primary', { type: 'button', onClick: () => this.newDrawing() }, icon('file-plus', 16), $t('New drawing')),
+          h('button.btn', { type: 'button', onClick: () => this.open() }, icon('folder-open', 16), $t('Open')),
+          h('button.btn', { type: 'button', onClick: () => this.openSample() }, icon('file-text', 16), $t('Sample drawing')),
         ),
       ),
     );
@@ -426,7 +433,7 @@ export class App {
 
   /** Open the built-in sample drawing in a new tab. */
   openSample() {
-    const doc = this.addDoc(sampleDrawing(), 'Sample plate');
+    const doc = this.addDoc(sampleDrawing(), $t('Sample plate'));
     this.zoomExtentsSoon(doc);
     return doc;
   }
@@ -498,7 +505,7 @@ export class App {
       if (modified && !doc.drawing.modified && !this._autosaveTimers.has(doc.id)) this.scheduleAutosave(doc);
     } catch (err) {
       console.warn('Autosave failed', err);
-      if (!this.recoveryFailed) toast('Drawings cannot be kept in this browser for recovery (storage is unavailable or full). Save your work to a file.', { kind: 'error', timeout: 9000 });
+      if (!this.recoveryFailed) toast($t('Drawings cannot be kept in this browser for recovery (storage is unavailable or full). Save your work to a file.'), { kind: 'error', timeout: 9000 });
       this.recoveryFailed = true;
     }
   }
@@ -538,7 +545,7 @@ export class App {
     }
     const docs = this.docs.map((d) => d.id);
     const kept = (this._sessionKept || []).filter((id) => !docs.includes(id));
-    storage.recovery.setSession({ docs: [...kept, ...docs], active: this.doc?.id ?? null });
+    await storage.recovery.setSession({ docs: [...kept, ...docs], active: this.doc?.id ?? null });
   }
 
   async restoreSession() {
@@ -547,7 +554,7 @@ export class App {
     if (all === null) {
       this._sessionUnread = true;
       // Without a session it is not known whether there were any (storage may just be off).
-      if (session) toast('The drawings of your last visit could not be read from this browser. They are kept: reload the page to try again.', { kind: 'error', timeout: 9000 });
+      if (session) toast($t('The drawings of your last visit could not be read from this browser. They are kept: reload the page to try again.'), { kind: 'error', timeout: 9000 });
       return;
     }
     if (!session || !session.docs?.length) return;
@@ -571,12 +578,12 @@ export class App {
         if (id === session.active) active = doc;
       } catch (err) {
         console.warn('Could not restore a drawing', err);
-        damaged.push(r.file?.name || r.name || 'Untitled');
+        damaged.push(r.file?.name || r.name || $t('Untitled'));
       }
     }
     if (damaged.length) {
-      const what = damaged.length === 1 ? `"${damaged[0]}"` : `${damaged.length} drawings`;
-      toast(`${what} could not be recovered because the copy kept in this browser is damaged.`, { kind: 'error', timeout: 9000 });
+      const what = damaged.length === 1 ? `"${damaged[0]}"` : $t('{0} drawings', damaged.length);
+      toast($t('{0} could not be recovered because the copy kept in this browser is damaged.', what), { kind: 'error', timeout: 9000 });
     }
     // Clean up recovery records that no longer belong to a tab.
     for (const r of all) if (!session.docs.includes(r.id)) storage.recovery.delete(r.id);
@@ -630,7 +637,7 @@ export class App {
   async _openBuffer(buffer, name, file) {
     const kind = fileKind(name);
     if (!kind) {
-      toast('Choose a .dwg or .dxf file.', { kind: 'error' });
+      toast($t('Choose a .dwg or .dxf file.'), { kind: 'error' });
       return null;
     }
     const existing = file.path
@@ -640,7 +647,7 @@ export class App {
       this.activate(existing);
       return existing;
     }
-    const busy = toast(`Opening ${name}...`, { timeout: 0 });
+    const busy = toast($t('Opening {0}...', name), { timeout: 0 });
     try {
       let drawing;
       let dropped;
@@ -649,8 +656,8 @@ export class App {
         drawing = new Drawing(data);
         if (data.version > NATIVE_VERSION) {
           // What this version does not know is not kept; Save writes a new DWG file and leaves this one as it is.
-          dropped = 'content from a newer version of the app';
-          this.cmdline.log(`${name} was saved with a newer version of the app. Parts of it may be missing here.`, 'muted');
+          dropped = $t('content from a newer version of the app');
+          this.cmdline.log($t('{0} was saved with a newer version of the app. Parts of it may be missing here.', name), 'muted');
         }
       } else {
         const res = await importDxf(buffer);
@@ -659,10 +666,10 @@ export class App {
         if (skipped.length) {
           // Saving over the original file would remove these.
           dropped = skipped.map(([t, n]) => `${n} ${t}`).join(', ');
-          this.cmdline.log(`Some objects were not imported: ${dropped}.`, 'muted');
+          this.cmdline.log($t('Some objects were not imported: {0}.', dropped), 'muted');
         }
-        for (const w of (res.warnings || []).slice(0, 5)) this.cmdline.log(w, 'muted');
-        if (res.release) this.cmdline.log(`${name} is an AutoCAD ${res.release} drawing (${res.version}).`, 'muted');
+        for (const w of (res.warnings || []).slice(0, 5)) this.cmdline.log(fileWarning(w), 'muted');
+        if (res.release) this.cmdline.log($t('{0} is an AutoCAD {1} drawing ({2}).', name, res.release, res.version), 'muted');
       }
       busy.remove();
       const doc = this.addDoc(drawing, baseName(name), { ...file, kind, name, dropped });
@@ -671,7 +678,7 @@ export class App {
       if (blank) this.closeDrawing(blank);
       this.zoomExtentsSoon(doc);
       if (file.path) storage.addRecent({ name, path: file.path, source: file.source });
-      this.cmdline.log(`Opened ${name} (${drawing.entities.size.toLocaleString()} objects)`, 'muted');
+      this.cmdline.log($t('Opened {0} ({1} objects)', name, drawing.entities.size.toLocaleString()), 'muted');
       return doc;
     } catch (err) {
       busy.remove();
@@ -696,7 +703,7 @@ export class App {
   fileError(what, err) {
     console.error(err);
     const msg = storage.errorText(err);
-    toast(`Could not ${what} the file.${msg ? ` ${msg}` : ' Please try again.'}`, {
+    toast($t('Could not {0} the file.{1}', what, msg ? ` ${msg}` : $t(' Please try again.')), {
       kind: 'error',
       timeout: 7000,
     });
@@ -707,7 +714,7 @@ export class App {
     const ext = doc.index.extents();
     if (kind === 'dxf') {
       const { text, warnings } = await exportDxf(doc.drawing, ext);
-      for (const w of (warnings || []).slice(0, 5)) this.cmdline.log(w, 'muted');
+      for (const w of (warnings || []).slice(0, 5)) this.cmdline.log(fileWarning(w), 'muted');
       return new Blob([text], { type: 'application/dxf' });
     }
     const { bytes, warnings } = await exportDwg(doc.drawing, ext);
@@ -744,13 +751,13 @@ export class App {
   async askDropped(doc) {
     const name = doc.file.name || doc.name;
     const choice = await openDialog({
-      title: `Save over ${name}?`,
+      title: $t('Save over {0}?', name),
       size: 'sm',
-      body: h('p.dialog-text', `The original file has objects this app could not open (${doc.file.dropped}). Saving over it removes them. Save a copy to keep the original as it is.`),
+      body: h('p.dialog-text', $t('The original file has objects this app could not open ({0}). Saving over it removes them. Save a copy to keep the original as it is.', doc.file.dropped)),
       actions: [
-        { label: 'Cancel' },
-        { label: 'Replace', danger: true, value: 'replace' },
-        { label: 'Save a copy...', primary: true, value: 'copy' },
+        { label: $t('Cancel') },
+        { label: $t('Replace'), danger: true, value: 'replace' },
+        { label: $t('Save a copy...'), primary: true, value: 'copy' },
       ],
     });
     // Asked once: after replacing, the file no longer has them.
@@ -782,7 +789,7 @@ export class App {
       const blob = await this.encode(doc, kind);
       let downloaded = false;
       if (doc.file.source === 'cloud') {
-        if (!(await this.ensureSignedIn('save to your Puter drive'))) return false;
+        if (!(await this.ensureSignedIn($t('save to your Puter drive')))) return false;
         await this.cloudWrite(doc.file.path, blob, true, doc.file.name || doc.name);
       } else {
         const r = await storage.deviceSave(blob, doc.file.name || `${doc.name}${kindExt(kind)}`, doc.file.handle);
@@ -803,7 +810,7 @@ export class App {
     doc.drawing.markSaved(rev);
     this.refreshAll();
     this.autosave(doc);
-    toast(downloaded ? `Downloaded ${name}. Find it in your downloads folder.` : `Saved ${name}`, { kind: 'success' });
+    toast(downloaded ? $t('Downloaded {0}. Find it in your downloads folder.', name) : $t('Saved {0}', name), { kind: 'success' });
   }
 
   async saveAs(arg) {
@@ -842,7 +849,7 @@ export class App {
       const fileName = `${target.name}${kindExt(target.kind)}`;
       let downloaded = false;
       if (target.source === 'cloud') {
-        if (!(await this.ensureSignedIn('save to your Puter drive'))) return false;
+        if (!(await this.ensureSignedIn($t('save to your Puter drive')))) return false;
         const path = `${storage.CLOUD_DIR}/${fileName}`;
         const same = !!doc.file?.path && (doc.file.path === path || doc.file.path.endsWith(`/${path}`));
         let item;
@@ -850,7 +857,7 @@ export class App {
           item = await this.cloudWrite(path, blob, same, fileName);
         } catch (err) {
           if (!storage.isExistsError(err)) throw err;
-          const ok = await confirmDialog('Replace file?', `"${fileName}" already exists in your drive. Replace it?`, { confirm: 'Replace', danger: true });
+          const ok = await confirmDialog($t('Replace file?'), $t('"{0}" already exists in your drive. Replace it?', fileName), { confirm: $t('Replace'), danger: true });
           if (!ok) return false;
           item = await this.cloudWrite(path, blob, true, fileName);
         }
@@ -891,7 +898,7 @@ export class App {
       if (!storage.isAuthError(err)) throw err;
       this.signedIn = false;
       this.renderAccount();
-      const ok = await confirmDialog('Sign in again', `Your Puter session has expired. Sign in again to save "${name}" to your Puter drive.`, { confirm: 'Sign in' });
+      const ok = await confirmDialog($t('Sign in again'), $t('Your Puter session has expired. Sign in again to save "{0}" to your Puter drive.', name), { confirm: $t('Sign in') });
       if (!ok || !(await this.signIn())) throw new DOMException('Sign-in declined', 'AbortError');
       return storage.cloudWrite(path, blob, overwrite);
     }
@@ -970,12 +977,12 @@ export class App {
     const all = (Array.isArray(given) ? given : [given]).filter((it) => it && typeof it === 'object');
     const isDir = (it) => !!(it.is_dir || it.isDir || it.isDirectory || it.fsentry_is_dir);
     const files = all.filter((it) => typeof it.path === 'string' && it.path && !isDir(it));
-    if (!files.length && all.some(isDir)) toast('Folders cannot be opened. Open the drawings inside instead.');
+    if (!files.length && all.some(isDir)) toast($t('Folders cannot be opened. Open the drawings inside instead.'));
     for (const it of files) {
       const path = it.path;
       const name = it.name || path.replace(/\/+$/, '').split('/').pop();
       if (!fileKind(name)) {
-        toast(`${name} is not a drawing. Choose a .dwg or .dxf file.`, { kind: 'error' });
+        toast($t('{0} is not a drawing. Choose a .dwg or .dxf file.', name), { kind: 'error' });
         continue;
       }
       const open = this.docs.find((d) => d.file?.path === path);
@@ -1041,7 +1048,7 @@ export class App {
         await this.flushAutosave();
         const unsaved = this.docs.filter((d) => d.drawing.modified);
         if (unsaved.length && (!this.ownsSession || this.recoveryFailed)) {
-          const ok = await confirmDialog('Close with unsaved drawings?', `${unsaved.length} drawing${unsaved.length === 1 ? ' has' : 's have'} changes that are not saved and will be lost.`, { confirm: 'Close anyway', danger: true });
+          const ok = await confirmDialog($t('Close with unsaved drawings?'), $t('{0} drawing{1} changes that are not saved and will be lost.', unsaved.length, $t(unsaved.length === 1 ? ' has' : 's have')), { confirm: $t('Close anyway'), danger: true });
           if (!ok) return;
         }
         puter.exit();
@@ -1103,39 +1110,45 @@ export class App {
           'button.btn.sm.signin',
           {
             type: 'button',
-            'aria-label': 'Sign in with Puter',
-            'data-tip': 'Sign in with Puter',
-            'data-tip-desc': 'Save drawings to your Puter drive and sync settings. Drawing works without an account.',
+            'aria-label': $t('Sign in with Puter'),
+            'data-tip': $t('Sign in with Puter'),
+            'data-tip-desc': $t('Save drawings to your Puter drive and sync settings. Drawing works without an account.'),
             onClick: () => this.signIn(),
           },
           icon('log-in', 15),
-          h('span', 'Sign in'),
+          h('span', $t('Sign in')),
         ),
       );
       return;
     }
-    const name = this.user?.username || 'Account';
+    const name = this.user?.username || $t('Account');
     const pic = this.profilePic || platform.cachedProfilePicture(name);
     el.append(
       h(
         'button.avatar-btn',
-        { type: 'button', 'aria-label': `Account: ${name}`, 'aria-haspopup': 'menu', 'data-tip': name, onClick: (e) => this.accountMenu(e.currentTarget) },
+        { type: 'button', 'aria-label': $t('Account: {0}', name), 'aria-haspopup': 'menu', 'data-tip': name, onClick: (e) => this.accountMenu(e.currentTarget) },
         pic ? h('img.avatar', { src: pic, alt: '' }) : h('span.avatar.initials', name.slice(0, 1).toUpperCase()),
       ),
     );
   }
 
   accountMenu(anchor) {
-    const items = [{ header: `Signed in as ${this.user?.username ?? ''}` }];
-    if (platform.canSignOut()) items.push({ label: 'Sign out', icon: 'log-out', action: () => this.signOut() });
-    else items.push({ label: 'Signed in through Puter', disabled: true });
-    showMenu(anchor, items, { alignRight: true, label: 'Account' });
+    const items = [{ header: $t('Signed in as {0}', this.user?.username ?? '') }];
+    if (platform.canSignOut()) items.push({ label: $t('Sign out'), icon: 'log-out', action: () => this.signOut() });
+    else items.push({ label: $t('Signed in through Puter'), disabled: true });
+    showMenu(anchor, items, { alignRight: true, label: $t('Account') });
   }
 
   async signIn() {
-    // Offline, or the SDK is blocked or still loading: there is nothing to sign in with yet.
     if (!platform.puterAvailable()) {
-      toast('Puter could not be reached, so signing in is not possible right now. Check your connection and try again.', { kind: 'error', timeout: 7000 });
+      const busy = toast($t('Connecting to Puter...'), { timeout: 0 });
+      const loaded = await platform.loadPuter();
+      busy.remove();
+      if (loaded) this.mountUserMenu();
+    }
+    // Offline, or the SDK is blocked: there is nothing to sign in with.
+    if (!platform.puterAvailable()) {
+      toast($t('Puter could not be reached, so signing in is not possible right now. Check your connection and try again.'), { kind: 'error', timeout: 7000 });
       return false;
     }
     try {
@@ -1146,7 +1159,7 @@ export class App {
       const code = err?.error ?? err?.code ?? '';
       if (code !== 'auth_window_closed') {
         console.warn(err);
-        toast(code === 'popup_blocked' ? 'The sign-in window was blocked. Allow pop-ups for this site and try again.' : 'Could not sign in. Please try again.', { kind: 'error', timeout: 7000 });
+        toast(code === 'popup_blocked' ? $t('The sign-in window was blocked. Allow pop-ups for this site and try again.') : $t('Could not sign in. Please try again.'), { kind: 'error', timeout: 7000 });
       }
     }
     this.renderAccount();
@@ -1157,8 +1170,9 @@ export class App {
   async afterSignIn() {
     this.signedIn = await platform.isSignedIn();
     if (!this.signedIn) return;
+    platform.rememberPuter(true);
     await this.onSignedIn();
-    toast('Signed in. You can now save drawings to your Puter drive.', { kind: 'success' });
+    toast($t('Signed in. You can now save drawings to your Puter drive.'), { kind: 'success' });
   }
 
   async signOut() {
@@ -1172,21 +1186,51 @@ export class App {
   signedOut() {
     clearTimeout(this._kvTimer);
     platform.clearProfilePicture();
+    platform.rememberPuter(false);
     this.signedIn = false;
     this.user = null;
     this.profilePic = null;
     this.renderAccount();
-    toast('Signed out. Open drawings stay on this device.');
+    toast($t('Signed out. Open drawings stay on this device.'));
   }
 
   async ensureSignedIn(reason) {
     if (this.signedIn) return true;
-    const ok = await confirmDialog('Sign in to continue', `Sign in with Puter to ${reason}. Your drawings stay private to your account.`, { confirm: 'Sign in' });
+    const ok = await confirmDialog($t('Sign in to continue'), $t('Sign in with Puter to {0}. Your drawings stay private to your account.', reason), { confirm: $t('Sign in') });
     if (!ok) return false;
     return this.signIn();
   }
 
   // Settings ---------------------------------------------------------------------------
+
+  /** Shows the app in another language ('auto' follows the browser). Every screen is built once, so it reloads. */
+  async setLanguage(id) {
+    if (id === languagePref()) return;
+    if (!saveLanguagePref(id)) {
+      toast($t('The language could not be saved in this browser.'), { kind: 'error' });
+      return;
+    }
+    if (resolveLanguage(id, navigator.languages) === language()) return;
+    await this.flushAutosave();
+    // Without recovery copies a reload would lose the open drawings.
+    if (this.docs.some((d) => d.drawing.modified) && (!this.ownsSession || this.recoveryFailed)) {
+      toast($t('The language will change when you reload the page. Save your drawings first.'), { timeout: 9000 });
+      return;
+    }
+    if (this.ownsSession) await this.writeSession();
+    await this.flushSettings();
+    location.reload();
+  }
+
+  languageMenu() {
+    const pref = languagePref();
+    return [{ id: 'auto', name: $t('Automatic (browser language)') }, ...LANGUAGES].map((l) => ({
+      label: l.name,
+      checked: l.id === pref,
+      radio: true,
+      action: () => this.setLanguage(l.id),
+    }));
+  }
 
   setSetting(key, value) {
     this.settings[key] = value;
@@ -1200,8 +1244,8 @@ export class App {
 
   toggleSetting(key) {
     this.setSetting(key, !this.settings[key]);
-    const labels = { grid: 'Grid', snap: 'Snap', ortho: 'Ortho', polar: 'Polar tracking', osnap: 'Object snap', otrack: 'Object snap tracking', dyn: 'Dynamic input', lwDisplay: 'Lineweight display' };
-    if (labels[key]) this.cmdline.log(`${labels[key]} ${this.settings[key] ? 'on' : 'off'}`, 'muted');
+    const labels = { grid: $t('Grid'), snap: $t('Snap'), ortho: $t('Ortho'), polar: $t('Polar tracking'), osnap: $t('Object snap'), otrack: $t('Object snap tracking'), dyn: $t('Dynamic input'), lwDisplay: $t('Lineweight display') };
+    if (labels[key]) this.cmdline.log(`${labels[key]} ${$t(this.settings[key] ? 'on' : 'off')}`, 'muted');
   }
 
   applySettings() {
@@ -1292,14 +1336,14 @@ export class App {
     if (this.ribbon?.contextual) this.ribbon.renderBody();
     if (this.shell) {
       clear(this.shell.themeBtn).append(icon(this.themePref === 'light' ? 'sun' : this.themePref === 'dark' ? 'moon' : 'monitor', 17));
-      this.shell.themeBtn.dataset.tip = `Theme: ${this.themePref[0].toUpperCase()}${this.themePref.slice(1)}`;
+      this.shell.themeBtn.dataset.tip = $t('Theme: {0}', $t(this.themePref[0].toUpperCase() + this.themePref.slice(1)));
     }
     this.ribbon?.refresh();
   }
 
   themeMenu(anchor) {
     const item = (v, label, ic) => ({ label, icon: ic, checked: this.themePref === v, radio: true, action: () => this.setTheme(v) });
-    showMenu(anchor, [item('system', 'System', 'monitor'), item('light', 'Light', 'sun'), item('dark', 'Dark', 'moon')], { label: 'Theme', alignRight: true });
+    showMenu(anchor, [item('system', $t('System'), 'monitor'), item('light', $t('Light'), 'sun'), item('dark', $t('Dark'), 'moon')], { label: $t('Theme'), alignRight: true });
   }
 
   // Layout -----------------------------------------------------------------------------------
@@ -1372,7 +1416,7 @@ export class App {
   toggleCleanScreen() {
     const on = !document.body.classList.contains('clean-screen');
     document.body.classList.toggle('clean-screen', on);
-    this.cmdline.log(on ? `Clean screen on. Press ${MOD}+0 to restore the interface.` : 'Clean screen off', 'muted');
+    this.cmdline.log(on ? $t('Clean screen on. Press {0}+0 to restore the interface.', MOD) : $t('Clean screen off'), 'muted');
   }
 
   // Dock (palettes) ---------------------------------------------------------------------------
@@ -1412,9 +1456,9 @@ export class App {
       s.dock.style.width = `${w}px`;
     });
     this.dockPanels = [
-      { id: 'properties', label: 'Properties', comp: this.properties },
-      { id: 'layers', label: 'Layers', comp: this.layers },
-      { id: 'blocks', label: 'Blocks', comp: this.blocks },
+      { id: 'properties', label: $t('Properties'), comp: this.properties },
+      { id: 'layers', label: $t('Layers'), comp: this.layers },
+      { id: 'blocks', label: $t('Blocks'), comp: this.blocks },
     ];
     // Only palettes this version has: a stored name it does not know would stop the app from starting.
     const known = new Set(this.dockPanels.map((p) => p.id));
@@ -1442,7 +1486,7 @@ export class App {
             role: 'tab',
             'aria-selected': String(selected),
             tabindex: selected ? '0' : '-1',
-            title: `${p.label} (Delete closes it)`,
+            title: $t('{0} (Delete closes it)', p.label),
             onClick: () => this.showDock(p.id),
             onKeydown: (e) => {
               if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -1538,7 +1582,7 @@ export class App {
     }
     bar.append(
       h('button.pb-btn.pb-cmd', { type: 'button', onClick: () => this.cmdline.submit() }, icon('check', 20), h('span', 'Enter')),
-      h('button.pb-btn.pb-cmd', { type: 'button', onClick: () => this.editor.cancel() }, icon('x', 20), h('span', 'Cancel')),
+      h('button.pb-btn.pb-cmd', { type: 'button', onClick: () => this.editor.cancel() }, icon('x', 20), h('span', $t('Cancel'))),
     );
   }
 
@@ -1565,14 +1609,14 @@ export class App {
     if (this.editor.busy) await this.editor._stopActive();
     if (this.doc?.drawing !== d) return;
     const label = d.undo();
-    this.cmdline.log(label ? `Undo ${label}` : 'Nothing to undo', 'muted');
+    this.cmdline.log(label ? $t('Undo {0}', label) : $t('Nothing to undo'), 'muted');
   }
 
   redo() {
     const d = this.doc?.drawing;
     if (!d) return;
     const label = d.redo();
-    this.cmdline.log(label ? `Redo ${label}` : 'Nothing to redo', 'muted');
+    this.cmdline.log(label ? $t('Redo {0}', label) : $t('Nothing to redo'), 'muted');
   }
 
   pushView() {
@@ -1583,7 +1627,7 @@ export class App {
 
   zoomPrevious() {
     const v = this.doc?.viewStack.pop();
-    if (!v) return this.cmdline.log('No previous view.', 'muted');
+    if (!v) return this.cmdline.log($t('No previous view.'), 'muted');
     this.camera.state = v;
     this.editor.viewChanged();
   }
@@ -1594,12 +1638,12 @@ export class App {
     if (!doc) return;
     const d = doc.drawing;
     if (doc.selection.size) {
-      d.transaction(`Change ${key}`, () => {
+      d.transaction($t('Change {0}', key), () => {
         for (const id of doc.selection) if (d.get(id)) d.update(id, { [key]: value });
       });
     } else {
       const map = { color: 'ccolor', linetype: 'cltype', lineweight: 'clweight', layer: 'clayer' };
-      d.transaction(`Current ${key}`, () => d.setHeader({ [map[key]]: value }));
+      d.transaction($t('Current {0}', key), () => d.setHeader({ [map[key]]: value }));
     }
     this.focusCanvas();
   }
@@ -1608,7 +1652,7 @@ export class App {
     const doc = this.doc;
     const d = doc.drawing;
     const ent = kind === 'dimStyle' ? 'dimension' : 'text';
-    d.transaction('Change style', () => {
+    d.transaction($t('Change style'), () => {
       d.setHeader({ [kind]: value });
       if (doc.selection.size) {
         for (const id of doc.selection) {
@@ -1623,8 +1667,8 @@ export class App {
   }
 
   async promptTextHeight() {
-    const v = await promptDialog('Text height', 'Height in drawing units', String(this.doc.drawing.header.textHeight), {
-      validate: (s) => (Number(s) > 0 ? null : 'Enter a number greater than zero.'),
+    const v = await promptDialog($t('Text height'), $t('Height in drawing units'), String(this.doc.drawing.header.textHeight), {
+      validate: (s) => (Number(s) > 0 ? null : $t('Enter a number greater than zero.')),
     });
     if (v) this.applyStyle('textHeight', Number(v));
   }
@@ -1633,7 +1677,7 @@ export class App {
     const d = this.doc.drawing;
     const l = d.layers.get(name);
     if (!l) return;
-    d.transaction('Set current layer', () => {
+    d.transaction($t('Set current layer'), () => {
       if (l.frozen) d.setTable('layers', name, { ...l, frozen: false });
       d.setHeader({ clayer: name });
     });
@@ -1644,21 +1688,21 @@ export class App {
     const l = d.layers.get(name);
     if (!l) return;
     if (patch.frozen && name === d.header.clayer) {
-      toast('The current layer cannot be frozen.', { kind: 'error' });
+      toast($t('The current layer cannot be frozen.'), { kind: 'error' });
       return;
     }
-    d.transaction('Layer properties', () => d.setTable('layers', name, { ...l, ...patch }));
+    d.transaction($t('Layer properties'), () => d.setTable('layers', name, { ...l, ...patch }));
   }
 
   /** Rename a layer everywhere. Returns an error message or null. */
   renameLayer(from, to) {
     const d = this.doc.drawing;
-    if (!/^[^<>/\\":;?*|=`]{1,255}$/.test(to)) return 'Layer names cannot contain < > / \\ " : ; ? * | = or `.';
+    if (!/^[^<>/\\":;?*|=`]{1,255}$/.test(to)) return $t('Layer names cannot contain < > / \\ " : ; ? * | = or `.');
     // Names ignore letter case in DWG and DXF; changing only the case is a rename.
     const same = tableKey(d.layers, to);
-    if (same && same !== from) return `A layer named "${same}" already exists.`;
+    if (same && same !== from) return $t('A layer named "{0}" already exists.', same);
     const l = d.layers.get(from);
-    d.transaction('Rename layer', () => {
+    d.transaction($t('Rename layer'), () => {
       d.setTable('layers', to, { ...l, name: to });
       for (const [id, e] of d.entities) if (e.layer === from) d.update(id, { layer: to });
       for (const b of d.blocks.values()) if (b.entities.some((e) => e.layer === from)) d.setBlock(b.name, { ...b, entities: b.entities.map((e) => (e.layer === from ? { ...e, layer: to } : e)) });
@@ -1678,7 +1722,7 @@ export class App {
     if (e.type === 'text' || e.type === 'mtext' || (e.type === 'leader' && e.text !== undefined)) {
       this.editor.run({
         name: 'TEXTEDIT',
-        label: 'Edit text',
+        label: $t('Edit text'),
         noRepeat: true,
         run: async (ed) => {
           const key = e.type === 'leader' ? 'text' : 'value';
@@ -1688,7 +1732,7 @@ export class App {
           const pos = e.type === 'leader' ? { x: e.pts.at(-2), y: e.pts.at(-1) } : { x: e.x, y: e.y };
           const v = await ed.editText({ anchor: pos, height: e.h, rot: e.rot || 0, multiline: e.type === 'mtext', width: e.width, initial: e[key], onChange: (val) => ed.renderer.setPreview([{ ...e, [key]: val }]) });
           ed.renderer.setHidden(new Set());
-          if (v !== null && v !== e[key]) ed.commit('Edit text', () => (v ? ed.drawing.update(id, { [key]: v }) : ed.drawing.remove(id)));
+          if (v !== null && v !== e[key]) ed.commit($t('Edit text'), () => (v ? ed.drawing.update(id, { [key]: v }) : ed.drawing.remove(id)));
         },
       });
       return;
@@ -1704,7 +1748,7 @@ export class App {
       let handle;
       const req = {
         kind: 'text',
-        prompt: opts.multiline ? 'Type the text. Press Ctrl+Enter to finish.' : 'Type the text. Press Enter to finish.',
+        prompt: opts.multiline ? $t('Type the text. Press Ctrl+Enter to finish.') : $t('Type the text. Press Enter to finish.'),
         opts: {},
         options: [],
         resolve,
@@ -1735,7 +1779,7 @@ export class App {
   }
 
   contextMenu(x, y, items) {
-    if (items) return showMenu({ x, y }, items, { label: 'Context menu' });
+    if (items) return showMenu({ x, y }, items, { label: $t('Context menu') });
     const sel = this.doc?.selection.size;
     const last = this.editor.lastCommand ? this.commands.get(this.editor.lastCommand) : null;
     const c = (name, extra = {}) => {
@@ -1743,73 +1787,74 @@ export class App {
       return { label: d.label, icon: d.icon, action: () => this.run(name), ...extra };
     };
     const list = [];
-    if (last) list.push({ label: `Repeat ${last.label}`, icon: last.icon, shortcut: 'Enter', action: () => this.run(last.name) });
+    if (last) list.push({ label: $t('Repeat {0}', last.label), icon: last.icon, shortcut: 'Enter', action: () => this.run(last.name) });
     if (sel) {
       list.push({ separator: true }, c('ERASE', { shortcut: 'Del' }), c('MOVE'), c('COPY'), c('SCALE'), c('ROTATE'), c('MIRROR'));
       list.push({ separator: true }, c('CUTCLIP', { shortcut: `${MOD}+X` }), c('COPYCLIP', { shortcut: `${MOD}+C` }), c('COPYBASE'));
       list.push(
         { separator: true },
-        { label: 'Draw order', icon: 'draw-order', submenu: [{ label: 'Bring to front', action: () => this.run('DRAWORDER', { where: 'front' }) }, { label: 'Send to back', action: () => this.run('DRAWORDER', { where: 'back' }) }] },
+        { label: $t('Draw order'), icon: 'draw-order', submenu: [{ label: $t('Bring to front'), action: () => this.run('DRAWORDER', { where: 'front' }) }, { label: $t('Send to back'), action: () => this.run('DRAWORDER', { where: 'back' }) }] },
         c('SELECTSIMILAR'),
-        { label: 'Deselect all', action: () => this.editor.clearSelection(), shortcut: 'Esc' },
+        { label: $t('Deselect all'), action: () => this.editor.clearSelection(), shortcut: 'Esc' },
         { separator: true },
-        { label: 'Properties', icon: 'sliders', shortcut: `${MOD}+1`, action: () => this.showDock('properties') },
+        { label: $t('Properties'), icon: 'sliders', shortcut: `${MOD}+1`, action: () => this.showDock('properties') },
       );
     } else {
       list.push(
         { separator: true },
-        { label: 'Undo', icon: 'undo', shortcut: `${MOD}+Z`, disabled: !this.doc?.drawing.canUndo, action: () => this.undo() },
-        { label: 'Redo', icon: 'redo', shortcut: `${MOD}+Y`, disabled: !this.doc?.drawing.canRedo, action: () => this.redo() },
+        { label: $t('Undo'), icon: 'undo', shortcut: `${MOD}+Z`, disabled: !this.doc?.drawing.canUndo, action: () => this.undo() },
+        { label: $t('Redo'), icon: 'redo', shortcut: `${MOD}+Y`, disabled: !this.doc?.drawing.canRedo, action: () => this.redo() },
         { separator: true },
         c('PASTECLIP', { shortcut: `${MOD}+V` }),
         c('SELECTALL', { shortcut: `${MOD}+A` }),
         c('QSELECT'),
         { separator: true },
-        { label: 'Pan', icon: 'pan', action: () => this.run('PAN') },
-        { label: 'Zoom extents', icon: 'zoom-extents', action: () => this.editor.zoomExtents() },
+        { label: $t('Pan'), icon: 'pan', action: () => this.run('PAN') },
+        { label: $t('Zoom extents'), icon: 'zoom-extents', action: () => this.editor.zoomExtents() },
         { separator: true },
-        { label: 'Settings', icon: 'settings', action: () => this.run('OPTIONS') },
+        { label: $t('Settings'), icon: 'settings', action: () => this.run('OPTIONS') },
       );
     }
-    showMenu({ x, y }, list, { label: 'Context menu' });
+    showMenu({ x, y }, list, { label: $t('Context menu') });
   }
 
   appMenu(anchor) {
     const recent = storage.recentFiles();
     const items = [
-      { label: 'New', icon: 'file-plus', shortcut: `${MOD}+N`, action: () => this.run('NEW') },
-      { label: 'Open...', icon: 'folder-open', shortcut: `${MOD}+O`, action: () => this.run('OPEN') },
-      { label: 'Open sample drawing', icon: 'file-text', action: () => this.openSample() },
+      { label: $t('New'), icon: 'file-plus', shortcut: `${MOD}+N`, action: () => this.run('NEW') },
+      { label: $t('Open...'), icon: 'folder-open', shortcut: `${MOD}+O`, action: () => this.run('OPEN') },
+      { label: $t('Open sample drawing'), icon: 'file-text', action: () => this.openSample() },
       recent.length
         ? {
-            label: 'Recent',
+            label: $t('Recent'),
             icon: 'history',
             submenu: recent.map((r) => ({ label: r.name, icon: r.source === 'cloud' ? 'cloud' : 'file', action: () => this.openRecent(r) })),
           }
         : null,
-      { label: 'Save', icon: 'save', shortcut: `${MOD}+S`, action: () => this.run('SAVE') },
-      { label: 'Save as...', icon: 'save-all', shortcut: `${MOD}+Shift+S`, action: () => this.run('SAVEAS') },
+      { label: $t('Save'), icon: 'save', shortcut: `${MOD}+S`, action: () => this.run('SAVE') },
+      { label: $t('Save as...'), icon: 'save-all', shortcut: `${MOD}+Shift+S`, action: () => this.run('SAVEAS') },
       { separator: true },
-      { label: 'Import DXF or DWG...', icon: 'upload', action: () => this.run('IMPORT') },
-      { label: 'Export...', icon: 'download', action: () => this.run('EXPORT') },
-      { label: 'Plot...', icon: 'printer', shortcut: `${MOD}+P`, action: () => this.run('PLOT') },
+      { label: $t('Import DXF or DWG...'), icon: 'upload', action: () => this.run('IMPORT') },
+      { label: $t('Export...'), icon: 'download', action: () => this.run('EXPORT') },
+      { label: $t('Plot...'), icon: 'printer', shortcut: `${MOD}+P`, action: () => this.run('PLOT') },
       { separator: true },
-      { label: 'Drawing units...', icon: 'units', action: () => this.run('UNITS') },
-      { label: 'Purge unused...', icon: 'trash', action: () => this.run('PURGE') },
-      { label: 'Settings...', icon: 'settings', action: () => this.run('OPTIONS') },
+      { label: $t('Drawing units...'), icon: 'units', action: () => this.run('UNITS') },
+      { label: $t('Purge unused...'), icon: 'trash', action: () => this.run('PURGE') },
+      { label: $t('Settings...'), icon: 'settings', action: () => this.run('OPTIONS') },
+      { label: $t('Language'), submenu: this.languageMenu() },
       { separator: true },
-      { label: 'Keyboard shortcuts', icon: 'keyboard', action: () => this.shortcuts() },
-      { label: 'Help', icon: 'help', shortcut: 'F1', action: () => this.help() },
-      { label: 'Source code on GitHub', icon: 'github', action: () => window.open(REPO_URL, '_blank', 'noopener') },
+      { label: $t('Keyboard shortcuts'), icon: 'keyboard', action: () => this.shortcuts() },
+      { label: $t('Help'), icon: 'help', shortcut: 'F1', action: () => this.help() },
+      { label: $t('Source code on GitHub'), icon: 'github', action: () => window.open(REPO_URL, '_blank', 'noopener') },
       { separator: true },
-      { label: 'Close drawing', icon: 'x', action: () => this.closeDrawing() },
+      { label: $t('Close drawing'), icon: 'x', action: () => this.closeDrawing() },
     ];
-    showMenu(anchor, items, { label: 'Application menu' });
+    showMenu(anchor, items, { label: $t('Application menu') });
   }
 
   async openRecent(r) {
     if (r.source === 'cloud') {
-      if (!(await this.ensureSignedIn('open files from your Puter drive'))) return;
+      if (!(await this.ensureSignedIn($t('open files from your Puter drive')))) return;
       try {
         await this.openBuffer(await storage.cloudRead(r.path), r.name, { source: 'cloud', path: r.path });
       } catch (err) {
@@ -1858,8 +1903,8 @@ export class App {
   }
   async ltscalePrompt() {
     const d = this.doc.drawing;
-    const v = await this.editor.getNumber('Global linetype scale', { default: d.header.ltscale, min: 1e-6 });
-    if (Number.isFinite(v) && v > 0) d.transaction('Linetype scale', () => d.setHeader({ ltscale: v }));
+    const v = await this.editor.getNumber($t('Global linetype scale'), { default: d.header.ltscale, min: 1e-6 });
+    if (Number.isFinite(v) && v > 0) d.transaction($t('Linetype scale'), () => d.setHeader({ ltscale: v }));
   }
 
   // Keyboard ------------------------------------------------------------------------------

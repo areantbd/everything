@@ -6,6 +6,7 @@ const { App } = await import('../src/app.js');
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   delete globalThis.puter;
 });
 
@@ -19,7 +20,8 @@ function fakeApp() {
 }
 
 describe('signing in', () => {
-  it('says that Puter could not be reached when its SDK has not loaded', async () => {
+  it('says that Puter could not be reached when its SDK cannot be loaded', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await fakeApp().signIn()).toBe(false);
     expect(lastError()).toMatch(/Puter could not be reached/);

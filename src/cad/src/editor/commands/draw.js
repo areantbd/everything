@@ -1,22 +1,23 @@
 /**
  * Drawing commands: lines, polylines, circles, arcs, shapes, curves, points.
  */
+import { $t } from '../../i18n/index.js';
 import { opts } from '../input.js';
 import { formatLinear } from '../../core/units.js';
 import { splineFromFitPoints } from '../../core/geom/index.js';
 import { TAU, norm, dist, angleOf, polar, circle3, arc3, tangentBulge, endTangent, polygonPoints, circleTTR } from './util.js';
 
-const COLLINEAR = 'The three points are in line (or repeated). Pick a point off that line.';
+const COLLINEAR = $t('The three points are in line (or repeated). Pick a point off that line.');
 
 const line = (ed, a, b) => ed.make('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y });
 
 export const LINE = {
   name: 'LINE',
   aliases: ['L'],
-  label: 'Line',
+  label: $t('Line'),
   icon: 'line',
   async run(ed) {
-    let first = await ed.getPoint('First point (Enter to continue from the last point)');
+    let first = await ed.getPoint($t('First point (Enter to continue from the last point)'));
     if (!first) {
       if (!ed.lastLineEnd) return;
       first = ed.lastLineEnd;
@@ -26,23 +27,23 @@ export const LINE = {
     for (;;) {
       const prev = pts.at(-1);
       const options = pts.length >= 3 ? opts('Close', 'Undo') : opts('Undo');
-      const r = await ed.getPoint('Next point', { base: prev, options, preview: (p) => [line(ed, prev, p)] });
+      const r = await ed.getPoint($t('Next point'), { base: prev, options, preview: (p) => [line(ed, prev, p)] });
       if (r === null) break;
       if (r.option === 'undo') {
         if (ids.length) {
           const id = ids.pop();
-          ed.commit('Undo segment', () => ed.drawing.remove(id));
+          ed.commit($t('Undo segment'), () => ed.drawing.remove(id));
         }
         if (pts.length > 1) pts.pop();
         ed.lastLineEnd = pts.at(-1);
         continue;
       }
       if (r.option === 'close') {
-        ed.commit('Line', () => ids.push(ed.drawing.add(line(ed, prev, first)).id));
+        ed.commit($t('Line'), () => ids.push(ed.drawing.add(line(ed, prev, first)).id));
         ed.lastLineEnd = first;
         break;
       }
-      ed.commit('Line', () => ids.push(ed.drawing.add(line(ed, prev, r)).id));
+      ed.commit($t('Line'), () => ids.push(ed.drawing.add(line(ed, prev, r)).id));
       pts.push(r);
       ed.lastLineEnd = r;
     }
@@ -52,26 +53,26 @@ export const LINE = {
 export const XLINE = {
   name: 'XLINE',
   aliases: ['XL'],
-  label: 'Construction line',
+  label: $t('Construction line'),
   icon: 'xline',
   async run(ed) {
-    const r = await ed.getPoint('Point', { options: opts('Hor', 'Ver', 'Ang') });
+    const r = await ed.getPoint($t('Point'), { options: opts('Hor', 'Ver', 'Ang') });
     if (!r) return;
     let fixed = null;
     if (r.option === 'hor') fixed = 0;
     else if (r.option === 'ver') fixed = Math.PI / 2;
     else if (r.option === 'ang') {
-      const a = await ed.getAngle('Angle of construction line', { default: 0 });
+      const a = await ed.getAngle($t('Angle of construction line'), { default: 0 });
       if (a === null || a.option) return;
       fixed = a;
     }
     if (fixed !== null) {
       for (;;) {
-        const p = await ed.getPoint('Through point', {
+        const p = await ed.getPoint($t('Through point'), {
           preview: (c) => [ed.make('xline', { x: c.x, y: c.y, dx: Math.cos(fixed), dy: Math.sin(fixed) })],
         });
         if (!p || p.option) return;
-        ed.commit('Construction line', () => ed.drawing.add(ed.make('xline', { x: p.x, y: p.y, dx: Math.cos(fixed), dy: Math.sin(fixed) })));
+        ed.commit($t('Construction line'), () => ed.drawing.add(ed.make('xline', { x: p.x, y: p.y, dx: Math.cos(fixed), dy: Math.sin(fixed) })));
       }
     }
     const base = r;
@@ -80,30 +81,30 @@ export const XLINE = {
       return l < 1e-12 ? null : ed.make('xline', { x: base.x, y: base.y, dx: (c.x - base.x) / l, dy: (c.y - base.y) / l });
     };
     for (;;) {
-      const p = await ed.getPoint('Through point', { base, preview: (c) => [mk(c)].filter(Boolean) });
+      const p = await ed.getPoint($t('Through point'), { base, preview: (c) => [mk(c)].filter(Boolean) });
       if (!p || p.option) return;
       const e = mk(p);
-      if (e) ed.commit('Construction line', () => ed.drawing.add(e));
+      if (e) ed.commit($t('Construction line'), () => ed.drawing.add(e));
     }
   },
 };
 
 export const RAY = {
   name: 'RAY',
-  label: 'Ray',
+  label: $t('Ray'),
   icon: 'ray',
   async run(ed) {
-    const base = await ed.getPoint('Start point');
+    const base = await ed.getPoint($t('Start point'));
     if (!base || base.option) return;
     const mk = (c) => {
       const l = dist(base, c);
       return l < 1e-12 ? null : ed.make('ray', { x: base.x, y: base.y, dx: (c.x - base.x) / l, dy: (c.y - base.y) / l });
     };
     for (;;) {
-      const p = await ed.getPoint('Through point', { base, preview: (c) => [mk(c)].filter(Boolean) });
+      const p = await ed.getPoint($t('Through point'), { base, preview: (c) => [mk(c)].filter(Boolean) });
       if (!p || p.option) return;
       const e = mk(p);
-      if (e) ed.commit('Ray', () => ed.drawing.add(e));
+      if (e) ed.commit($t('Ray'), () => ed.drawing.add(e));
     }
   },
 };
@@ -111,10 +112,10 @@ export const RAY = {
 export const PLINE = {
   name: 'PLINE',
   aliases: ['PL', 'POLYLINE'],
-  label: 'Polyline',
+  label: $t('Polyline'),
   icon: 'polyline',
   async run(ed) {
-    const first = await ed.getPoint('Start point');
+    const first = await ed.getPoint($t('Start point'));
     if (!first || first.option) return;
     const drawing = ed.drawing;
     const verts = [{ x: first.x, y: first.y, b: 0 }];
@@ -129,7 +130,7 @@ export const PLINE = {
     // Escape keeps the segments drawn so far, as LINE does (unless the
     // drawing itself was switched or closed).
     const keepOnCancel = () => {
-      if (verts.length >= 2 && ed.doc?.drawing === drawing) ed.commit('Polyline', () => ed.drawing.add(build(null)));
+      if (verts.length >= 2 && ed.doc?.drawing === drawing) ed.commit($t('Polyline'), () => ed.drawing.add(build(null)));
     };
     const arcBulge = (p) => {
       const last = verts.at(-1);
@@ -148,7 +149,7 @@ export const PLINE = {
     };
     const rejectBehind = (p) => {
       if (!arcMode || !behind(p)) return false;
-      ed.ui.log('The arc cannot end straight behind its start direction.', 'error');
+      ed.ui.log($t('The arc cannot end straight behind its start direction.'), 'error');
       return true;
     };
     for (;;) {
@@ -157,7 +158,7 @@ export const PLINE = {
       if (verts.length < 2) options.splice(1, 1);
       let r;
       try {
-        r = await ed.getPoint(arcMode ? 'Arc end point' : 'Next point', {
+        r = await ed.getPoint(arcMode ? $t('Arc end point') : $t('Next point'), {
           base: last,
           options,
           preview: (p) => {
@@ -193,13 +194,13 @@ export const PLINE = {
       if (r.option === 'width') {
         let w;
         try {
-          w = await ed.getDistance('Width', { default: width });
+          w = await ed.getDistance($t('Width'), { default: width });
         } catch (err) {
           keepOnCancel();
           throw err;
         }
         if (typeof w === 'number' && w >= 0) width = ed.plineWidth = w;
-        else if (typeof w === 'number') ed.ui.log('The width cannot be negative.', 'error');
+        else if (typeof w === 'number') ed.ui.log($t('The width cannot be negative.'), 'error');
         continue;
       }
       if (r.option === 'close') {
@@ -207,38 +208,38 @@ export const PLINE = {
         if (arcMode) last.b = arcBulge(first);
         const pts = [];
         for (const v of verts) pts.push(v.x, v.y, v.b);
-        ed.commit('Polyline', () => ed.drawing.add(ed.make('polyline', { pts, closed: true, width })));
+        ed.commit($t('Polyline'), () => ed.drawing.add(ed.make('polyline', { pts, closed: true, width })));
         return;
       }
       if (rejectBehind(r)) continue;
       last.b = arcMode ? arcBulge(r) : 0;
       verts.push({ x: r.x, y: r.y, b: 0 });
     }
-    if (verts.length >= 2) ed.commit('Polyline', () => ed.drawing.add(build(null)));
+    if (verts.length >= 2) ed.commit($t('Polyline'), () => ed.drawing.add(build(null)));
   },
 };
 
 export const RECTANG = {
   name: 'RECTANG',
   aliases: ['REC', 'RECTANGLE'],
-  label: 'Rectangle',
+  label: $t('Rectangle'),
   icon: 'rectangle',
   async run(ed) {
     // The fillet radius stays for later rectangles until it is set back to zero.
     let fillet = ed.rectFillet ?? 0;
-    if (fillet > 0) ed.ui.log(`Current fillet radius: ${formatLinear(fillet, ed.header)}`, 'muted');
-    let a = await ed.getPoint('First corner', { options: opts('Fillet') });
+    if (fillet > 0) ed.ui.log($t('Current fillet radius: {0}', formatLinear(fillet, ed.header)), 'muted');
+    let a = await ed.getPoint($t('First corner'), { options: opts('Fillet') });
     for (;;) {
       if (!a) return;
       if (a.option === 'fillet') {
         let r;
         for (;;) {
-          r = await ed.getDistance('Fillet radius for rectangles', { default: ed.rectFillet ?? 0 });
+          r = await ed.getDistance($t('Fillet radius for rectangles'), { default: ed.rectFillet ?? 0 });
           if (!(typeof r === 'number' && r < 0)) break;
-          ed.ui.log('The fillet radius cannot be negative.', 'error');
+          ed.ui.log($t('The fillet radius cannot be negative.'), 'error');
         }
         if (typeof r === 'number') fillet = ed.rectFillet = r;
-        a = await ed.getPoint('First corner', { options: opts('Fillet') });
+        a = await ed.getPoint($t('First corner'), { options: opts('Fillet') });
         continue;
       }
       if (a.option) return;
@@ -263,30 +264,30 @@ export const RECTANG = {
       return ed.make('polyline', { pts: [x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0], closed: true, width: 0 });
     };
     for (;;) {
-      const b = await ed.getPoint('Other corner', { base: a, rubber: false, options: opts('Dimensions'), preview: (p) => [rect(p)] });
+      const b = await ed.getPoint($t('Other corner'), { base: a, rubber: false, options: opts('Dimensions'), preview: (p) => [rect(p)] });
       if (!b) return;
       if (b.option === 'dimensions') {
-        const w = await positiveDistance(ed, 'Length', ed.rectW ?? 10);
+        const w = await positiveDistance(ed, $t('Length'), ed.rectW ?? 10);
         if (w === null) return;
-        const h = await positiveDistance(ed, 'Width', ed.rectH ?? 10);
+        const h = await positiveDistance(ed, $t('Width'), ed.rectH ?? 10);
         if (h === null) return;
         ed.rectW = w;
         ed.rectH = h;
-        const c = await ed.getPoint('Pick the side for the other corner', {
+        const c = await ed.getPoint($t('Pick the side for the other corner'), {
           base: a,
           rubber: false,
           preview: (p) => [rect({ x: a.x + Math.sign(p.x - a.x || 1) * w, y: a.y + Math.sign(p.y - a.y || 1) * h })],
         });
         if (!c || c.option) return;
         const q = { x: a.x + Math.sign(c.x - a.x || 1) * w, y: a.y + Math.sign(c.y - a.y || 1) * h };
-        ed.commit('Rectangle', () => ed.drawing.add(rect(q)));
+        ed.commit($t('Rectangle'), () => ed.drawing.add(rect(q)));
         return;
       }
       if (Math.abs(b.x - a.x) < 1e-12 || Math.abs(b.y - a.y) < 1e-12) {
-        ed.ui.log('The rectangle needs a width and a height.', 'error');
+        ed.ui.log($t('The rectangle needs a width and a height.'), 'error');
         continue;
       }
-      ed.commit('Rectangle', () => ed.drawing.add(rect(b)));
+      ed.commit($t('Rectangle'), () => ed.drawing.add(rect(b)));
       return;
     }
   },
@@ -298,24 +299,24 @@ async function positiveDistance(ed, prompt, def) {
     const d = await ed.getDistance(prompt, { default: def });
     if (typeof d !== 'number') return null;
     if (d > 0) return d;
-    ed.ui.log(`The ${prompt.toLowerCase()} must be greater than zero.`, 'error');
+    ed.ui.log($t('The {0} must be greater than zero.', prompt.toLowerCase()), 'error');
   }
 }
 
 export const POLYGON = {
   name: 'POLYGON',
   aliases: ['POL'],
-  label: 'Polygon',
+  label: $t('Polygon'),
   icon: 'polygon',
   async run(ed) {
-    const n = await ed.getNumber('Number of sides', { default: ed.polySides ?? 6, min: 3, max: 1024 });
+    const n = await ed.getNumber($t('Number of sides'), { default: ed.polySides ?? 6, min: 3, max: 1024 });
     if (!Number.isFinite(n)) return;
     const sides = Math.round(n);
     ed.polySides = sides;
-    const c = await ed.getPoint('Center of polygon', { options: opts('Edge') });
+    const c = await ed.getPoint($t('Center of polygon'), { options: opts('Edge') });
     if (!c) return;
     if (c.option === 'edge') {
-      const a = await ed.getPoint('First endpoint of edge');
+      const a = await ed.getPoint($t('First endpoint of edge'));
       if (!a || a.option) return;
       const mk = (b) => {
         const len = dist(a, b);
@@ -326,15 +327,15 @@ export const POLYGON = {
         return ed.make('polyline', { pts: polygonPoints(ctr, sides, R, a0, false), closed: true, width: 0 });
       };
       const preview = (p) => (dist(a, p) > 1e-12 ? [mk(p)] : []);
-      const why = 'The edge must have a length.';
-      const b = await pointAwayFrom(ed, 'Second endpoint of edge', a, { preview }, why);
+      const why = $t('The edge must have a length.');
+      const b = await pointAwayFrom(ed, $t('Second endpoint of edge'), a, { preview }, why);
       if (!b) return;
-      ed.commit('Polygon', () => ed.drawing.add(mk(b)));
+      ed.commit($t('Polygon'), () => ed.drawing.add(mk(b)));
       return;
     }
-    const mode = await ed.getKeyword('Placement', [
-      { key: 'I', label: 'Inscribed in circle', value: 'i' },
-      { key: 'C', label: 'Circumscribed about circle', value: 'c' },
+    const mode = await ed.getKeyword($t('Placement'), [
+      { key: 'I', label: $t('Inscribed in circle'), value: 'i' },
+      { key: 'C', label: $t('Circumscribed about circle'), value: 'c' },
     ], ed.polyMode ?? 'i');
     if (!mode) return;
     ed.polyMode = mode;
@@ -344,7 +345,7 @@ export const POLYGON = {
     for (;;) {
       // A picked point sets the size and rotation; a typed radius draws the
       // bottom edge horizontal, as in AutoCAD.
-      const r = await ed._ask('distance', 'Radius of circle', { base: c, preview });
+      const r = await ed._ask('distance', $t('Radius of circle'), { base: c, preview });
       if (r === null || r?.option) return;
       const typed = typeof r === 'number';
       const radius = typed ? r : dist(c, r);
@@ -353,7 +354,7 @@ export const POLYGON = {
         continue;
       }
       const angle = typed ? -Math.PI / 2 - (circ ? 0 : Math.PI / sides) : angleOf(c, r);
-      ed.commit('Polygon', () => ed.drawing.add(mk(radius, angle)));
+      ed.commit($t('Polygon'), () => ed.drawing.add(mk(radius, angle)));
       return;
     }
   },
@@ -362,77 +363,77 @@ export const POLYGON = {
 export const CIRCLE = {
   name: 'CIRCLE',
   aliases: ['C'],
-  label: 'Circle',
+  label: $t('Circle'),
   icon: 'circle',
   async run(ed, args) {
     let mode = args?.mode;
     let c;
     if (!mode) {
-      c = await ed.getPoint('Center point', { options: [...opts('3P', '2P'), { key: 'T', label: 'Ttr (tangent tangent radius)', value: 'ttr' }] });
+      c = await ed.getPoint($t('Center point'), { options: [...opts('3P', '2P'), { key: 'T', label: $t('Ttr (tangent tangent radius)'), value: 'ttr' }] });
       if (!c) return;
       mode = c.option || 'cr';
     }
     if (mode === '3p') {
-      const a = await ed.getPoint('First point on circle');
+      const a = await ed.getPoint($t('First point on circle'));
       if (!a || a.option) return;
-      const b = await ed.getPoint('Second point on circle', { base: a });
+      const b = await ed.getPoint($t('Second point on circle'), { base: a });
       if (!b || b.option) return;
       const mk = (p) => {
         const k = circle3(a, b, p);
         return k ? [ed.make('circle', k)] : [];
       };
       for (;;) {
-        const p = await ed.getPoint('Third point on circle', { base: b, preview: mk });
+        const p = await ed.getPoint($t('Third point on circle'), { base: b, preview: mk });
         if (!p || p.option) return;
         const k = circle3(a, b, p);
         if (k) {
-          ed.commit('Circle', () => ed.drawing.add(ed.make('circle', k)));
+          ed.commit($t('Circle'), () => ed.drawing.add(ed.make('circle', k)));
           return;
         }
         ed.ui.log(COLLINEAR, 'error');
       }
     }
     if (mode === '2p') {
-      const a = await ed.getPoint('First end point of diameter');
+      const a = await ed.getPoint($t('First end point of diameter'));
       if (!a || a.option) return;
       const mk = (p) => ed.make('circle', { cx: (a.x + p.x) / 2, cy: (a.y + p.y) / 2, r: dist(a, p) / 2 });
       const preview = (p) => (dist(a, p) > 1e-12 ? [mk(p)] : []);
-      const why = 'The diameter must be greater than zero.';
-      const b = await pointAwayFrom(ed, 'Second end point of diameter', a, { preview }, why);
+      const why = $t('The diameter must be greater than zero.');
+      const b = await pointAwayFrom(ed, $t('Second end point of diameter'), a, { preview }, why);
       if (!b) return;
-      ed.commit('Circle', () => ed.drawing.add(mk(b)));
+      ed.commit($t('Circle'), () => ed.drawing.add(mk(b)));
       return;
     }
     if (mode === 'ttr') {
       const filter = (e) => ['line', 'circle', 'arc'].includes(e.type);
-      const e1 = await ed.getEntity('First tangent object (line, circle or arc)', { filter });
+      const e1 = await ed.getEntity($t('First tangent object (line, circle or arc)'), { filter });
       if (!e1 || e1.option) return;
-      const e2 = await ed.getEntity('Second tangent object', { filter });
+      const e2 = await ed.getEntity($t('Second tangent object'), { filter });
       if (!e2 || e2.option) return;
       let r;
       for (;;) {
-        r = await ed.getDistance('Radius of circle', { default: ed.lastRadius ?? 10 });
+        r = await ed.getDistance($t('Radius of circle'), { default: ed.lastRadius ?? 10 });
         if (typeof r !== 'number') return;
         if (r > 0) break;
         ed.ui.log(ZERO_RADIUS, 'error');
       }
       const k = circleTTR(e1.ent, e1, e2.ent, e2, r);
       if (!k) {
-        ed.ui.log('No circle with that radius touches both objects.', 'error');
+        ed.ui.log($t('No circle with that radius touches both objects.'), 'error');
         return;
       }
       ed.lastRadius = r;
-      ed.commit('Circle', () => ed.drawing.add(ed.make('circle', k)));
+      ed.commit($t('Circle'), () => ed.drawing.add(ed.make('circle', k)));
       return;
     }
     if (!c || c.option) {
-      c = await ed.getPoint('Center point');
+      c = await ed.getPoint($t('Center point'));
       if (!c || c.option) return;
     }
     let diameter = mode === 'cd';
     for (;;) {
       const mk = (p) => ed.make('circle', { cx: c.x, cy: c.y, r: diameter ? dist(c, p) / 2 : dist(c, p) });
-      const r = await ed.getDistance(diameter ? 'Diameter of circle' : 'Radius of circle', {
+      const r = await ed.getDistance(diameter ? $t('Diameter of circle') : $t('Radius of circle'), {
         base: c,
         default: ed.lastRadius !== undefined ? (diameter ? ed.lastRadius * 2 : ed.lastRadius) : undefined,
         options: diameter ? opts('Radius') : opts('Diameter'),
@@ -449,11 +450,11 @@ export const CIRCLE = {
       }
       const rad = diameter ? r / 2 : r;
       if (!(rad > 0)) {
-        ed.ui.log('The radius must be greater than zero.', 'error');
+        ed.ui.log($t('The radius must be greater than zero.'), 'error');
         continue;
       }
       ed.lastRadius = rad;
-      ed.commit('Circle', () => ed.drawing.add(ed.make('circle', { cx: c.x, cy: c.y, r: rad })));
+      ed.commit($t('Circle'), () => ed.drawing.add(ed.make('circle', { cx: c.x, cy: c.y, r: rad })));
       return;
     }
   },
@@ -462,17 +463,17 @@ export const CIRCLE = {
 export const ARC = {
   name: 'ARC',
   aliases: ['A'],
-  label: 'Arc',
+  label: $t('Arc'),
   icon: 'arc',
   async run(ed, args) {
     const mode = args?.mode;
     if (mode === 'cse') return arcCenterFirst(ed);
-    const s = await ed.getPoint('Start point', { options: opts('Center') });
+    const s = await ed.getPoint($t('Start point'), { options: opts('Center') });
     if (!s) return;
     if (s.option === 'center') return arcCenterFirst(ed);
     if (mode === 'sce') return arcStartCenter(ed, s);
     if (mode === 'ser') return arcStartEndRadius(ed, s);
-    const m = await ed.getPoint('Second point', { base: s, options: opts('Center', 'End') });
+    const m = await ed.getPoint($t('Second point'), { base: s, options: opts('Center', 'End') });
     if (!m) return;
     if (m.option === 'center') return arcStartCenter(ed, s);
     if (m.option === 'end') return arcStartEndRadius(ed, s);
@@ -481,11 +482,11 @@ export const ARC = {
       return a ? [ed.make('arc', a)] : [];
     };
     for (;;) {
-      const e = await ed.getPoint('End point', { base: m, preview: mk });
+      const e = await ed.getPoint($t('End point'), { base: m, preview: mk });
       if (!e || e.option) return;
       const a = arc3(s, m, e);
       if (a) {
-        ed.commit('Arc', () => ed.drawing.add(ed.make('arc', a)));
+        ed.commit($t('Arc'), () => ed.drawing.add(ed.make('arc', a)));
         return;
       }
       ed.ui.log(COLLINEAR, 'error');
@@ -494,18 +495,18 @@ export const ARC = {
 };
 
 async function arcCenterFirst(ed) {
-  const c = await ed.getPoint('Center point');
+  const c = await ed.getPoint($t('Center point'));
   if (!c || c.option) return;
-  const s = await pointAwayFrom(ed, 'Start point', c);
+  const s = await pointAwayFrom(ed, $t('Start point'), c);
   if (s) return finishCenterArc(ed, c, s);
 }
 
 async function arcStartCenter(ed, s) {
-  const c = await pointAwayFrom(ed, 'Center point', s);
+  const c = await pointAwayFrom(ed, $t('Center point'), s);
   if (c) return finishCenterArc(ed, c, s);
 }
 
-const ZERO_RADIUS = 'The radius must be greater than zero.';
+const ZERO_RADIUS = $t('The radius must be greater than zero.');
 
 /** Ask for a point that is not on `base` (a zero size); null when cancelled. */
 async function pointAwayFrom(ed, prompt, base, opts = {}, why = ZERO_RADIUS) {
@@ -521,18 +522,18 @@ async function finishCenterArc(ed, c, s) {
   const r = dist(c, s);
   const a0 = angleOf(c, s);
   const mk = (p) => ed.make('arc', { cx: c.x, cy: c.y, r, start: norm(a0), end: norm(angleOf(c, p)) });
-  const e = await ed.getPoint('End point (hold the direction counter-clockwise)', { base: c, preview: (p) => [mk(p)] });
+  const e = await ed.getPoint($t('End point (hold the direction counter-clockwise)'), { base: c, preview: (p) => [mk(p)] });
   if (!e || e.option) return;
-  ed.commit('Arc', () => ed.drawing.add(mk(e)));
+  ed.commit($t('Arc'), () => ed.drawing.add(mk(e)));
 }
 
 async function arcStartEndRadius(ed, s) {
   let e;
   for (;;) {
-    e = await ed.getPoint('End point', { base: s });
+    e = await ed.getPoint($t('End point'), { base: s });
     if (!e || e.option) return;
     if (dist(s, e) > 1e-12) break;
-    ed.ui.log('The end point must differ from the start point.', 'error');
+    ed.ui.log($t('The end point must differ from the start point.'), 'error');
   }
   // A negative radius gives the major arc, as in AutoCAD.
   const mkR = (signed) => {
@@ -550,30 +551,30 @@ async function arcStartEndRadius(ed, s) {
     return ed.make('arc', { cx, cy, r, start: norm(Math.atan2(s.y - cy, s.x - cx)), end: norm(Math.atan2(e.y - cy, e.x - cx)) });
   };
   for (;;) {
-    const r = await ed.getDistance('Radius', { base: s, preview: (p) => [mkR(dist(s, p))] });
+    const r = await ed.getDistance($t('Radius'), { base: s, preview: (p) => [mkR(dist(s, p))] });
     if (typeof r !== 'number') return;
     // A radius under half the chord cannot reach both ends.
     if (Math.abs(r) >= dist(s, e) / 2 - 1e-9) {
-      ed.commit('Arc', () => ed.drawing.add(mkR(r)));
+      ed.commit($t('Arc'), () => ed.drawing.add(mkR(r)));
       return;
     }
-    ed.ui.log(`The radius must be at least ${formatLinear(dist(s, e) / 2, ed.header)}.`, 'error');
+    ed.ui.log($t('The radius must be at least {0}.', formatLinear(dist(s, e) / 2, ed.header)), 'error');
   }
 }
 
-const AXIS = 'The axis must have a length.';
+const AXIS = $t('The axis must have a length.');
 
 export const ELLIPSE = {
   name: 'ELLIPSE',
   aliases: ['EL'],
-  label: 'Ellipse',
+  label: $t('Ellipse'),
   icon: 'ellipse',
   async run(ed, args) {
     let arc = args?.mode === 'arc';
     let center = args?.mode === 'center';
     let c, mx, my, axis0;
     if (!center) {
-      const a = await ed.getPoint(arc ? 'Axis end point of elliptical arc' : 'Axis end point', { options: arc ? opts('Center') : opts('Arc', 'Center') });
+      const a = await ed.getPoint(arc ? $t('Axis end point of elliptical arc') : $t('Axis end point'), { options: arc ? opts('Center') : opts('Arc', 'Center') });
       if (!a) return;
       if (a.option === 'arc') {
         arc = true;
@@ -581,7 +582,7 @@ export const ELLIPSE = {
       }
       if (a.option === 'center') center = true;
       else {
-        const b = await pointAwayFrom(ed, 'Other end point of axis', a, {}, AXIS);
+        const b = await pointAwayFrom(ed, $t('Other end point of axis'), a, {}, AXIS);
         if (!b) return;
         c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         mx = b.x - c.x;
@@ -590,9 +591,9 @@ export const ELLIPSE = {
       }
     }
     if (center) {
-      c = await ed.getPoint('Center of ellipse');
+      c = await ed.getPoint($t('Center of ellipse'));
       if (!c || c.option) return;
-      const e = await pointAwayFrom(ed, 'Axis end point', c, {}, AXIS);
+      const e = await pointAwayFrom(ed, $t('Axis end point'), c, {}, AXIS);
       if (!e) return;
       mx = e.x - c.x;
       my = e.y - c.y;
@@ -617,7 +618,7 @@ export const ELLIPSE = {
     let d;
     for (;;) {
       const preview = (p) => (perp(p) > 1e-12 ? [mkFull(perp(p))] : []);
-      const pickD = await ed._ask('distance', 'Distance to other axis', { base: c, preview });
+      const pickD = await ed._ask('distance', $t('Distance to other axis'), { base: c, preview });
       if (pickD === null || pickD.option) return;
       d = typeof pickD === 'number' ? pickD : perp(pickD);
       if (d > 1e-12) break;
@@ -625,7 +626,7 @@ export const ELLIPSE = {
     }
     const full = mkFull(d);
     if (!arc) {
-      ed.commit('Ellipse', () => ed.drawing.add(full));
+      ed.commit($t('Ellipse'), () => ed.drawing.add(full));
       return;
     }
     const L = Math.hypot(full.mx, full.my);
@@ -638,24 +639,24 @@ export const ELLIPSE = {
     };
     // Typed angles count from the first axis end point; picked points by their direction.
     const param = (r) => paramOf(typeof r === 'number' ? polar(c, axis0 + r, 1) : r);
-    const s = await ed._ask('angle', 'Start angle', { base: c });
+    const s = await ed._ask('angle', $t('Start angle'), { base: c });
     if (s === null || s.option) return;
     const t0 = param(s);
     const preview = (p) => [{ ...full, start: t0, end: paramOf(p) }];
-    const e = await ed._ask('angle', 'End angle', { base: c, preview });
+    const e = await ed._ask('angle', $t('End angle'), { base: c, preview });
     if (e === null || e.option) return;
-    ed.commit('Elliptical arc', () => ed.drawing.add({ ...full, start: t0, end: param(e) }));
+    ed.commit($t('Elliptical arc'), () => ed.drawing.add({ ...full, start: t0, end: param(e) }));
   },
 };
 
 export const SPLINE = {
   name: 'SPLINE',
   aliases: ['SPL'],
-  label: 'Spline',
+  label: $t('Spline'),
   icon: 'spline',
   async run(ed) {
     const fit = [];
-    const first = await ed.getPoint('First point');
+    const first = await ed.getPoint($t('First point'));
     if (!first || first.option) return;
     fit.push(first.x, first.y);
     const mk = (extra, closed = false) => {
@@ -672,7 +673,7 @@ export const SPLINE = {
     for (;;) {
       const last = { x: fit.at(-2), y: fit.at(-1) };
       const options = fit.length >= 6 ? opts('Close', 'Undo') : opts('Undo');
-      const r = await ed.getPoint('Next point (Enter to finish)', { base: last, options, preview: (p) => [mk(p)].filter(Boolean) });
+      const r = await ed.getPoint($t('Next point (Enter to finish)'), { base: last, options, preview: (p) => [mk(p)].filter(Boolean) });
       if (r === null) break;
       if (r.option === 'undo') {
         if (fit.length > 2) fit.splice(-2, 2);
@@ -680,26 +681,26 @@ export const SPLINE = {
       }
       if (r.option === 'close') {
         const e = mk(null, true);
-        if (e) ed.commit('Spline', () => ed.drawing.add(e));
+        if (e) ed.commit($t('Spline'), () => ed.drawing.add(e));
         return;
       }
       fit.push(r.x, r.y);
     }
     const e = mk(null);
-    if (e) ed.commit('Spline', () => ed.drawing.add(e));
+    if (e) ed.commit($t('Spline'), () => ed.drawing.add(e));
   },
 };
 
 export const POINT = {
   name: 'POINT',
   aliases: ['PO'],
-  label: 'Point',
+  label: $t('Point'),
   icon: 'point',
   async run(ed) {
     for (;;) {
-      const p = await ed.getPoint('Specify a point (Esc to finish)');
+      const p = await ed.getPoint($t('Specify a point (Esc to finish)'));
       if (!p || p.option) return;
-      ed.commit('Point', () => ed.drawing.add(ed.make('point', { x: p.x, y: p.y })));
+      ed.commit($t('Point'), () => ed.drawing.add(ed.make('point', { x: p.x, y: p.y })));
     }
   },
 };
@@ -707,22 +708,22 @@ export const POINT = {
 export const DONUT = {
   name: 'DONUT',
   aliases: ['DO'],
-  label: 'Donut',
+  label: $t('Donut'),
   icon: 'donut',
   async run(ed) {
     let inner, outer;
     for (;;) {
-      inner = await ed.getDistance('Inside diameter', { default: ed.donutIn ?? 5 });
+      inner = await ed.getDistance($t('Inside diameter'), { default: ed.donutIn ?? 5 });
       if (typeof inner !== 'number') return;
       if (inner >= 0) break;
-      ed.ui.log('The inside diameter cannot be negative.', 'error');
+      ed.ui.log($t('The inside diameter cannot be negative.'), 'error');
     }
     for (;;) {
       const def = Math.max(ed.donutOut ?? 10, inner * 2);
-      outer = await ed.getDistance('Outside diameter', { default: def });
+      outer = await ed.getDistance($t('Outside diameter'), { default: def });
       if (typeof outer !== 'number') return;
       if (outer > inner) break;
-      ed.ui.log('The outside diameter must be larger than the inside diameter.', 'error');
+      ed.ui.log($t('The outside diameter must be larger than the inside diameter.'), 'error');
     }
     ed.donutIn = inner;
     ed.donutOut = outer;
@@ -730,9 +731,9 @@ export const DONUT = {
     const w = (outer - inner) / 2;
     const mk = (c) => ed.make('polyline', { pts: [c.x - r, c.y, 1, c.x + r, c.y, 1], closed: true, width: w });
     for (;;) {
-      const c = await ed.getPoint('Center of donut (Enter to finish)', { preview: (p) => [mk(p)] });
+      const c = await ed.getPoint($t('Center of donut (Enter to finish)'), { preview: (p) => [mk(p)] });
       if (!c || c.option) return;
-      ed.commit('Donut', () => ed.drawing.add(mk(c)));
+      ed.commit($t('Donut'), () => ed.drawing.add(mk(c)));
     }
   },
 };
@@ -741,13 +742,13 @@ const MAX_CLOUD_ARCS = 2000;
 
 export const REVCLOUD = {
   name: 'REVCLOUD',
-  label: 'Revision cloud',
+  label: $t('Revision cloud'),
   icon: 'revcloud',
   async run(ed) {
-    const arcLen = await positiveDistance(ed, 'Arc length', ed.cloudArc ?? 5);
+    const arcLen = await positiveDistance(ed, $t('Arc length'), ed.cloudArc ?? 5);
     if (arcLen === null) return;
     ed.cloudArc = arcLen;
-    const a = await ed.getPoint('First corner');
+    const a = await ed.getPoint($t('First corner'));
     if (!a || a.option) return;
     // Longer arcs when the cloud would need too many (a slip such as 0.01
     // for 10 freezes the preview and bloats the drawing).
@@ -776,15 +777,15 @@ export const REVCLOUD = {
     let b;
     for (;;) {
       const preview = (p) => (flat(p) ? [] : [mk(p)]);
-      b = await ed.getPoint('Opposite corner', { base: a, rubber: false, preview });
+      b = await ed.getPoint($t('Opposite corner'), { base: a, rubber: false, preview });
       if (!b || b.option) return;
       if (!flat(b)) break;
-      ed.ui.log('The cloud needs a width and a height.', 'error');
+      ed.ui.log($t('The cloud needs a width and a height.'), 'error');
     }
     const step = stepFor(b);
     if (step > arcLen) {
-      ed.ui.log(`Arc length increased to ${formatLinear(step, ed.header)} for this size.`, 'muted');
+      ed.ui.log($t('Arc length increased to {0} for this size.', formatLinear(step, ed.header)), 'muted');
     }
-    ed.commit('Revision cloud', () => ed.drawing.add(mk(b)));
+    ed.commit($t('Revision cloud'), () => ed.drawing.add(mk(b)));
   },
 };

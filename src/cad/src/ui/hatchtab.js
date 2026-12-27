@@ -2,6 +2,7 @@
  * Contextual ribbon tab shown while hatching: boundary options, a pattern
  * gallery with live swatches, scale and angle, and Close.
  */
+import { $t } from '../i18n/index.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
 import { drawPreview } from './preview.js';
@@ -18,12 +19,12 @@ function swatchScale(p) {
 export function hatchTab(app, st, onChange) {
   return {
     id: 'hatch',
-    label: 'Hatch Creation',
+    label: $t('Hatch Creation'),
     contextual: true,
     render() {
       const fg = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim();
       const sq = [0, 0, 0, 20, 0, 0, 20, 20, 0, 0, 20, 0];
-      const gallery = h('div.hatch-gallery', { role: 'radiogroup', 'aria-label': 'Hatch pattern' });
+      const gallery = h('div.hatch-gallery', { role: 'radiogroup', 'aria-label': $t('Hatch pattern') });
       const buttons = [];
       for (const p of PATTERNS) {
         const canvas = h('canvas.hatch-swatch', { width: 44, height: 34, 'aria-hidden': 'true' });
@@ -35,7 +36,7 @@ export function hatchTab(app, st, onChange) {
             'aria-checked': String(st.pattern === p.name),
             'aria-label': p.name,
             'data-tip': p.name,
-            'data-tip-desc': p.description,
+            'data-tip-desc': $t(p.description),
             onClick: () => {
               st.pattern = p.name;
               for (const b of buttons) b.setAttribute('aria-checked', String(b === btn));
@@ -95,35 +96,35 @@ export function hatchTab(app, st, onChange) {
       return h(
         'div.rb-scroller',
         panel(
-          'Boundaries',
-          big('hatch', 'Pick Points', () => app.focusCanvas()),
-          big('select-all', 'Select', () => {
+          $t('Boundaries'),
+          big('hatch', $t('Pick Points'), () => app.focusCanvas()),
+          big('select-all', $t('Select'), () => {
             app.cmdline.setValue('S');
             app.cmdline.submit();
           }),
-          big('undo', 'Undo Last', () => {
+          big('undo', $t('Undo Last'), () => {
             app.cmdline.setValue('U');
             app.cmdline.submit();
           }),
         ),
-        panel('Pattern', gallery),
+        panel($t('Pattern'), gallery),
         panel(
-          'Properties',
+          $t('Properties'),
           h(
             'div.rb-fields',
-            num('Scale', () => st.scale, (v) => (v > 0 ? void (st.scale = v) : false), {
+            num($t('Scale'), () => st.scale, (v) => (v > 0 ? void (st.scale = v) : false), {
               min: 0.001,
               step: 0.1,
             }),
             num(
-              'Angle',
+              $t('Angle'),
               () => +((st.angle * 180) / Math.PI).toFixed(4),
               (v) => void (st.angle = (v * Math.PI) / 180),
               { step: 15 },
             ),
           ),
         ),
-        panel('Close', big('check', 'Close Hatch', () => app.cmdline.submit())),
+        panel($t('Close'), big('check', $t('Close Hatch'), () => app.cmdline.submit())),
       );
     },
   };

@@ -8,6 +8,7 @@
  *
  * Drawings are files, never key-value records.
  */
+import { $t } from '../i18n/index.js';
 import { puterEnv } from '../platform.js';
 
 export const CLOUD_DIR = 'Drawings';
@@ -71,7 +72,7 @@ export function isAuthError(err) {
 
 /** Readable message of an error; Puter rejects with { error: { message } } or { code, message } objects. */
 export function errorText(err) {
-  return err?.message || err?.error?.message || (typeof err === 'string' ? err : '');
+  return $t(err?.message || err?.error?.message || (typeof err === 'string' ? err : ''));
 }
 
 export async function cloudDelete(path) {
@@ -140,7 +141,7 @@ export async function deviceSave(blob, name, handle) {
   if (handle && FS_ACCESS) {
     try {
       // Handles kept from an earlier visit need permission again.
-      if (handle.requestPermission && (await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('Permission denied');
+      if (handle.requestPermission && (await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error($t('Permission denied'));
       const w = await handle.createWritable();
       await w.write(blob);
       await w.close();
@@ -154,7 +155,7 @@ export async function deviceSave(blob, name, handle) {
       const ext = name.slice(name.lastIndexOf('.'));
       const h = await window.showSaveFilePicker({
         suggestedName: name,
-        types: [{ description: ext === '.dxf' ? 'DXF drawing' : ext === '.dwg' ? 'DWG drawing' : 'Drawing', accept: { 'application/octet-stream': [ext] } }],
+        types: [{ description: ext === '.dxf' ? $t('DXF drawing') : ext === '.dwg' ? $t('DWG drawing') : $t('Drawing'), accept: { 'application/octet-stream': [ext] } }],
       });
       const w = await h.createWritable();
       await w.write(blob);

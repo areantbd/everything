@@ -11,6 +11,7 @@
  * nothing typed, or { option } when a keyword is chosen. Escape rejects with
  * CancelError, which the command runner swallows.
  */
+import { $t } from '../i18n/index.js';
 import { findSnap, DEFAULT_SNAPS } from './snap.js';
 import { pickEntity, entityCrossesRect } from './pick.js';
 import { gripsOf, applyGrip } from './grips.js';
@@ -21,7 +22,7 @@ import { transformEntity } from '../core/geom/index.js';
 
 export class CancelError extends Error {
   constructor() {
-    super('Cancelled');
+    super($t('Cancelled'));
   }
 }
 
@@ -171,11 +172,11 @@ export class Editor {
   async run(name, args) {
     const def = typeof name === 'object' ? name : this.find(name);
     if (!def) {
-      this.ui.log(`Unknown command "${name}". Type a command name or press F1 for help.`, 'error');
+      this.ui.log($t('Unknown command "{0}". Type a command name or press F1 for help.', name), 'error');
       return;
     }
     if (def.needsDoc !== false && !this.doc) {
-      this.ui.log(`${def.label || def.name}: open or create a drawing first.`, 'muted');
+      this.ui.log($t('{0}: open or create a drawing first.', def.label || def.name), 'muted');
       return;
     }
     // File and panel commands never hold the command slot (a file picker
@@ -213,7 +214,7 @@ export class Editor {
       if (!(err instanceof CancelError)) {
         console.error(err);
         this.ui.log(`${def.label || def.name}: ${err.message || err}`, 'error');
-      } else this.ui.log('Cancelled', 'muted');
+      } else this.ui.log($t('Cancelled'), 'muted');
     } finally {
       if (this.active === active) {
         const from = Math.max(0, mark - (drawing.shifted - shifted));
@@ -393,7 +394,7 @@ export class Editor {
     if (r === null) return def ?? null;
     if (typeof r === 'number' || r?.option) return r;
     if (opts.base) return Math.hypot(r.x - opts.base.x, r.y - opts.base.y);
-    const q = await this._ask('distance', 'Second point', { ...opts, base: r });
+    const q = await this._ask('distance', $t('Second point'), { ...opts, base: r });
     if (q === null) return def ?? null;
     if (typeof q === 'number' || q?.option) return q;
     return Math.hypot(q.x - r.x, q.y - r.y);
@@ -407,7 +408,7 @@ export class Editor {
     if (r === null) return def ?? null;
     if (typeof r === 'number' || r?.option) return r;
     if (opts.base) return Math.atan2(r.y - opts.base.y, r.x - opts.base.x);
-    const q = await this._ask('angle', 'Second point', { ...opts, base: r });
+    const q = await this._ask('angle', $t('Second point'), { ...opts, base: r });
     if (q === null) return def ?? null;
     if (typeof q === 'number' || q?.option) return q;
     return Math.atan2(q.y - r.y, q.x - r.x);
@@ -431,10 +432,10 @@ export class Editor {
       if (Number.isFinite(r) && (opts.min === undefined || r >= opts.min) && (opts.max === undefined || r <= opts.max)) return r;
       const { min, max } = opts;
       let range = '';
-      if (min !== undefined && max !== undefined) range = ` from ${min} to ${max}`;
-      else if (min !== undefined) range = ` of at least ${min}`;
-      else if (max !== undefined) range = ` of at most ${max}`;
-      this.ui.log(`Enter a number${range}.`, 'error');
+      if (min !== undefined && max !== undefined) range = $t(' from {0} to {1}', min, max);
+      else if (min !== undefined) range = $t(' of at least {0}', min);
+      else if (max !== undefined) range = $t(' of at most {0}', max);
+      this.ui.log($t('Enter a number{0}.', range), 'error');
     }
   }
 
@@ -455,7 +456,7 @@ export class Editor {
    * opts.fresh), otherwise lets the user build a selection and press Enter.
    * Returns an array of ids (possibly empty).
    */
-  async getSelection(prompt = 'Select objects', opts = {}) {
+  async getSelection(prompt = $t('Select objects'), opts = {}) {
     if (!opts.fresh && this.selection.size) {
       const ids = [...this.selection].filter((id) => this._editable(id) && (!opts.filter || opts.filter(this.drawing.get(id))));
       if (ids.length) {
@@ -467,14 +468,14 @@ export class Editor {
     this.clearSelection();
     this.selMode = 'add';
     const options = [
-      { key: 'ALL', label: 'All', value: 'all' },
-      { key: 'L', label: 'Last', value: 'last' },
-      { key: 'P', label: 'Previous', value: 'previous' },
-      { key: 'R', label: 'Remove', value: 'remove' },
-      { key: 'A', label: 'Add', value: 'add' },
+      { key: 'ALL', label: $t('All'), value: 'all' },
+      { key: 'L', label: $t('Last'), value: 'last' },
+      { key: 'P', label: $t('Previous'), value: 'previous' },
+      { key: 'R', label: $t('Remove'), value: 'remove' },
+      { key: 'A', label: $t('Add'), value: 'add' },
     ];
     for (;;) {
-      const r = await this._ask('select', `${prompt}${this.selection.size ? ` (${this.selection.size} found)` : ''}`, { ...opts, options });
+      const r = await this._ask('select', `${prompt}${this.selection.size ? $t(' ({0} found)', this.selection.size) : ''}`, { ...opts, options });
       if (r === null) break;
       if (r.option === 'all') this.addToSelection(this._allEditable(opts.filter));
       else if (r.option === 'last') {
@@ -566,7 +567,7 @@ export class Editor {
       // With a typed <angle lock, Enter releases the lock first.
       if (r.kind === 'point' && this.angleLock !== null) {
         this.angleLock = null;
-        this.ui.log('Angle lock released', 'muted');
+        this.ui.log($t('Angle lock released'), 'muted');
         this._updateCursor(this.cursor.sx, this.cursor.sy, true);
         return;
       }
@@ -577,7 +578,7 @@ export class Editor {
     if (t[0] === "'" && r.kind !== 'string') {
       const def = this.find(t);
       if (def?.transparent) this.run(def);
-      else this.ui.log(`${t.slice(1)} cannot be used inside another command.`, 'error');
+      else this.ui.log($t('{0} cannot be used inside another command.', t.slice(1)), 'error');
       return;
     }
     // Snap overrides typed at a point prompt (END, MID, CEN, ...).
@@ -629,11 +630,11 @@ export class Editor {
         }
         if (p.kind === 'angle' && r.kind === 'point' && r.opts.base) {
           this.angleLock = p.a;
-          this.ui.log(`Angle locked at ${formatAngle(p.a, header)}`, 'muted');
+          this.ui.log($t('Angle locked at {0}', formatAngle(p.a, header)), 'muted');
           this._updateCursor(this.cursor.sx, this.cursor.sy, true);
           return;
         }
-        this.ui.log('Invalid point. Use x,y or @dx,dy or @distance<angle.', 'error');
+        this.ui.log($t('Invalid point. Use x,y or @dx,dy or @distance<angle.'), 'error');
         return;
       }
       case 'number': {
@@ -645,11 +646,11 @@ export class Editor {
         this.ui.log(`${r.prompt}: ${t}`, 'input');
         return this._resolve(text);
       case 'keyword':
-        this.ui.log(`Choose one of: ${r.options.map((o) => o.label).join(', ')}`, 'error');
+        this.ui.log($t('Choose one of: {0}', r.options.map((o) => o.label).join(', ')), 'error');
         return;
       case 'select':
       case 'entity':
-        this.ui.log('Select objects in the drawing, or press Enter to finish.', 'error');
+        this.ui.log($t('Select objects in the drawing, or press Enter to finish.'), 'error');
         return;
     }
   }
@@ -1168,13 +1169,13 @@ export class Editor {
         const t = (x - l.p.x) * l.ux + (y - l.p.y) * l.uy;
         const q = { x: l.p.x + l.ux * t, y: l.p.y + l.uy * t };
         this._trackLine(l.p, l.ux, l.uy, q);
-        this.trackLabel = `Tracking: ${formatLinear(Math.abs(t), this.header)}`;
+        this.trackLabel = $t('Tracking: {0}', formatLinear(Math.abs(t), this.header));
         return q;
       }
     }
     if (best) {
       this._trackLine(best.line[0], best.line[1], best.line[2]);
-      this.trackLabel = `Polar: ${formatLinear(best.dist, this.header)} < ${formatDirection(best.angle, this.header)}`;
+      this.trackLabel = $t('Polar: {0} < {1}', formatLinear(best.dist, this.header), formatDirection(best.angle, this.header));
       return { x: best.x, y: best.y };
     }
     this.trackLabel = null;
@@ -1191,7 +1192,7 @@ export class Editor {
   /** Snap to one mode for the next point only. */
   setSnapOverride(mode) {
     this.snapOverride = mode;
-    this.ui.log(`Snap to ${SNAP_LABELS[mode] ?? mode} for the next point`, 'muted');
+    this.ui.log($t('Snap to {0} for the next point', SNAP_LABELS[mode] ?? mode), 'muted');
     this._updateCursor(this.cursor.sx, this.cursor.sy);
   }
 
@@ -1297,7 +1298,7 @@ export class Editor {
     const drag = !!p && p.type !== 'touch';
     if (drag) p.gripDrag = true;
     this._gripPress = p ? { sx: p.sx0, sy: p.sy0, t: performance.now() } : null;
-    this.run({ name: 'GRIPEDIT', label: 'Grip edit', noRepeat: true, run: (ed) => gripEdit(ed, g, drag) });
+    this.run({ name: 'GRIPEDIT', label: $t('Grip edit'), noRepeat: true, run: (ed) => gripEdit(ed, g, drag) });
   }
 
   /** True at (sx, sy) right after the press there that began a grip edit still waiting for its point. */
@@ -1396,7 +1397,7 @@ export class Editor {
     };
     if (this.snap) {
       const s = cam.toScreen(this.snap.x, this.snap.y);
-      const label = this.snap.tracked ? 'Intersection' : SNAP_LABELS[this.snap.mode];
+      const label = this.snap.tracked ? $t('Intersection') : SNAP_LABELS[this.snap.mode];
       state.snap = { sx: s.x, sy: s.y, mode: this.snap.mode, label };
     }
     if (!this.active && this.grips) {
@@ -1458,7 +1459,7 @@ export class Editor {
         else this.submit('');
       };
       items.push({ label: 'Enter', shortcut: 'Enter', action: enter });
-      items.push({ label: 'Cancel', shortcut: 'Esc', action: () => this.cancel() });
+      items.push({ label: $t('Cancel'), shortcut: 'Esc', action: () => this.cancel() });
       if (r.options.length) {
         items.push({ separator: true });
         for (const o of r.options) items.push({ label: o.label, action: () => this._resolve({ option: o.value ?? o.key }) });
@@ -1466,12 +1467,12 @@ export class Editor {
       items.push({ separator: true });
       if (r.kind === 'point' || r.kind === 'distance' || r.kind === 'angle') {
         items.push({
-          label: 'Snap overrides',
+          label: $t('Snap overrides'),
           icon: 'osnap',
           submenu: Object.entries(SNAP_LABELS).map(([mode, label]) => ({ label, icon: `snap-${mode}`, action: () => this.setSnapOverride(mode) })),
         });
       }
-      items.push({ label: 'Zoom extents', icon: 'zoom-extents', action: () => this.zoomExtents() });
+      items.push({ label: $t('Zoom extents'), icon: 'zoom-extents', action: () => this.zoomExtents() });
     } else {
       this.ui.contextMenu(x, y, null);
       return;
@@ -1487,18 +1488,18 @@ const MAC_WHEEL_STEP = 4.000244140625;
 const SNAP_KEYWORDS = { END: 'end', MID: 'mid', CEN: 'cen', GCE: 'gcen', NOD: 'node', QUA: 'quad', INT: 'int', EXT: 'ext', INS: 'ins', PER: 'per', TAN: 'tan', NEA: 'nea' };
 
 const SNAP_LABELS = {
-  end: 'Endpoint',
-  mid: 'Midpoint',
-  cen: 'Center',
-  gcen: 'Geometric center',
-  node: 'Node',
-  quad: 'Quadrant',
-  int: 'Intersection',
-  ext: 'Extension',
-  ins: 'Insertion',
-  per: 'Perpendicular',
-  tan: 'Tangent',
-  nea: 'Nearest',
+  end: $t('Endpoint'),
+  mid: $t('Midpoint'),
+  cen: $t('Center'),
+  gcen: $t('Geometric center'),
+  node: $t('Node'),
+  quad: $t('Quadrant'),
+  int: $t('Intersection'),
+  ext: $t('Extension'),
+  ins: $t('Insertion'),
+  per: $t('Perpendicular'),
+  tan: $t('Tangent'),
+  nea: $t('Nearest'),
 };
 
 function mid(pts) {
@@ -1529,14 +1530,14 @@ async function gripEdit(ed, grip, fromPointer) {
   const ids = ed.inDrawOrder([...ed.selection].filter((id) => ed._editable(id)));
   ed.hotGrip = grip;
   const options = [
-    { key: 'B', label: 'Base point', value: 'base' },
-    { key: 'C', label: 'Copy', value: 'copy' },
-    { key: 'X', label: 'Exit', value: 'exit' },
+    { key: 'B', label: $t('Base point'), value: 'base' },
+    { key: 'C', label: $t('Copy'), value: 'copy' },
+    { key: 'X', label: $t('Exit'), value: 'exit' },
   ];
   try {
     for (;;) {
       const m = modes[mode];
-      const label = { stretch: 'Stretch to point', move: 'Move to point', rotate: 'Rotation angle', scale: 'Scale factor', mirror: 'Second point of mirror line' }[m];
+      const label = { stretch: $t('Stretch to point'), move: $t('Move to point'), rotate: $t('Rotation angle'), scale: $t('Scale factor'), mirror: $t('Second point of mirror line') }[m];
       const matrixFor = (p) => gripMatrix(m, base, p);
       if (m === 'stretch') {
         const hot = coincidentGrips(ed, ids, grip);
@@ -1548,7 +1549,7 @@ async function gripEdit(ed, grip, fromPointer) {
         };
         ed.renderer.setHidden(new Set(hot.map((h) => h.id)));
         ed.renderer.setDragMatrix(null);
-        const r = await ed.getPoint(`${label} (Space for next mode)`, {
+        const r = await ed.getPoint($t('{0} (Space for next mode)', label), {
           base,
           options,
           drag: fromPointer,
@@ -1561,7 +1562,7 @@ async function gripEdit(ed, grip, fromPointer) {
         }
         if (r.option === 'exit') return;
         if (r.option === 'base') {
-          const b = await ed.getPoint('Base point');
+          const b = await ed.getPoint($t('Base point'));
           if (b && !b.option) base = b;
           continue;
         }
@@ -1569,7 +1570,7 @@ async function gripEdit(ed, grip, fromPointer) {
           copy = true;
           continue;
         }
-        ed.commit('Stretch', () => {
+        ed.commit($t('Stretch'), () => {
           for (const [id, next] of stretched(r)) {
             if (copy) ed.drawing.add({ ...next, id: undefined });
             else ed.drawing.replace(id, next);
@@ -1580,7 +1581,7 @@ async function gripEdit(ed, grip, fromPointer) {
       }
       ed.renderer.setHidden(new Set());
       const ask = { base, options, onMove: (p) => ed.renderer.setDragMatrix(matrixFor(p)) };
-      const prompt = `${label} (Space for next mode)`;
+      const prompt = $t('{0} (Space for next mode)', label);
       let r;
       if (m === 'rotate') {
         r = await ed.getAngle(prompt, ask);
@@ -1588,7 +1589,7 @@ async function gripEdit(ed, grip, fromPointer) {
       } else if (m === 'scale') {
         r = await ed.getDistance(prompt, { ...ask, factor: true });
         if (typeof r === 'number' && !(r > 0)) {
-          ed.ui.log('The scale factor must be greater than zero.', 'error');
+          ed.ui.log($t('The scale factor must be greater than zero.'), 'error');
           continue;
         }
         if (typeof r === 'number') r = { x: base.x + r, y: base.y };
@@ -1599,7 +1600,7 @@ async function gripEdit(ed, grip, fromPointer) {
       }
       if (r.option === 'exit') return;
       if (r.option === 'base') {
-        const b = await ed.getPoint('Base point');
+        const b = await ed.getPoint($t('Base point'));
         if (b && !b.option) base = b;
         continue;
       }
@@ -1608,7 +1609,7 @@ async function gripEdit(ed, grip, fromPointer) {
         continue;
       }
       const mtx = matrixFor(r);
-      ed.commit(m[0].toUpperCase() + m.slice(1), () => {
+      ed.commit($t(m[0].toUpperCase() + m.slice(1)), () => {
         for (const id of ids) {
           const e = ed.drawing.get(id);
           if (!e) continue;

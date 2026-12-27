@@ -4,6 +4,7 @@
  * versions of the app saved: they still open, but drawings are saved as DWG
  * (or DXF). Reading accepts both compressed and plain JSON.
  */
+import { $t } from '../i18n/index.js';
 export const NATIVE_EXT = '.cad';
 export const FORMAT = 'cad-drawing';
 /** The file version this app writes (see Drawing.toJSON); a higher one comes from a newer app. */
@@ -22,12 +23,12 @@ export async function encodeDrawing(drawing) {
 export async function decodeDrawing(buffer) {
   let bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot read compressed drawings.');
+    if (typeof DecompressionStream === 'undefined') throw new Error($t('This browser cannot read compressed drawings.'));
     try {
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
       bytes = new Uint8Array(await new Response(stream).arrayBuffer());
     } catch {
-      throw new Error('The file is damaged or incomplete.');
+      throw new Error($t('The file is damaged or incomplete.'));
     }
   }
   let data;
@@ -36,7 +37,7 @@ export async function decodeDrawing(buffer) {
   } catch {
     data = null;
   }
-  if (!data || (data.format && data.format !== FORMAT) || !Array.isArray(data.entities)) throw new Error('This is not a drawing file.');
+  if (!data || (data.format && data.format !== FORMAT) || !Array.isArray(data.entities)) throw new Error($t('This is not a drawing file.'));
   return validate(data);
 }
 

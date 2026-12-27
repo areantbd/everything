@@ -3,6 +3,7 @@
  * with variants (the last used variant becomes the default), property
  * combos, toggles, panel overflow menus and a collapsible mode.
  */
+import { $t } from '../i18n/index.js';
 import { h, clear, MOD } from './dom.js';
 import { icon } from './icons.js';
 import { showMenu } from './menu.js';
@@ -20,7 +21,7 @@ export function commandTip(def, label) {
   const alias = def.aliases?.find((a) => a.length <= 4);
   return {
     'data-tip': label || def.label,
-    'data-tip-desc': `Command: ${def.name}${alias ? ` (${alias})` : ''}`,
+    'data-tip-desc': $t('Command: {0}{1}', def.name, alias ? ` (${alias})` : ''),
     'data-tip-keys': SHORTCUTS[def.name] || null,
   };
 }
@@ -34,11 +35,11 @@ export class Ribbon {
     this.choice = loadChoices();
     this.toggles = [];
     this.combos = [];
-    this.tablist = h('div.rb-tabs', { role: 'tablist', 'aria-label': 'Ribbon' });
+    this.tablist = h('div.rb-tabs', { role: 'tablist', 'aria-label': $t('Ribbon') });
     this.body = h('div.rb-body', { role: 'tabpanel', id: 'ribbon-panel' });
     this.collapseBtn = h(
       'button.icon-btn.rb-collapse',
-      { type: 'button', 'aria-label': 'Minimize the ribbon', 'aria-expanded': 'true', 'data-tip': 'Minimize the ribbon', onClick: () => this.setCollapsed(!this.collapsed) },
+      { type: 'button', 'aria-label': $t('Minimize the ribbon'), 'aria-expanded': 'true', 'data-tip': $t('Minimize the ribbon'), onClick: () => this.setCollapsed(!this.collapsed) },
       icon('chevron-up', 16),
     );
     this.prevBtn = this.scrollButton(-1);
@@ -154,8 +155,8 @@ export class Ribbon {
     this.el.classList.toggle('collapsed', c);
     this.el.classList.remove('flyout-open');
     this.collapseBtn.setAttribute('aria-expanded', String(!c));
-    this.collapseBtn.setAttribute('aria-label', c ? 'Expand the ribbon' : 'Minimize the ribbon');
-    this.collapseBtn.dataset.tip = c ? 'Expand the ribbon' : 'Minimize the ribbon';
+    this.collapseBtn.setAttribute('aria-label', c ? $t('Expand the ribbon') : $t('Minimize the ribbon'));
+    this.collapseBtn.dataset.tip = c ? $t('Expand the ribbon') : $t('Minimize the ribbon');
     clear(this.collapseBtn).append(icon(c ? 'chevron-down' : 'chevron-up', 16));
     this.app.layoutChanged?.();
   }
@@ -285,7 +286,7 @@ export class Ribbon {
           {
             type: 'button',
             'aria-haspopup': 'menu',
-            onClick: (e) => showMenu(e.currentTarget, p.more.map((m) => this.menuItem(m)), { label: `${p.title} more commands` }),
+            onClick: (e) => showMenu(e.currentTarget, p.more.map((m) => this.menuItem(m)), { label: $t('{0} more commands', p.title) }),
           },
           p.title,
           icon('chevron-down', 12),
@@ -330,7 +331,7 @@ export class Ribbon {
           },
         };
       }),
-      { label: `${it.label || this.def(it.cmd)?.label} options` },
+      { label: $t('{0} options', it.label || this.def(it.cmd)?.label) },
     );
   }
 
@@ -356,7 +357,7 @@ export class Ribbon {
       wrap.classList.add('split');
       const arrow = h(
         'button.rb-lg-arrow',
-        { type: 'button', 'aria-label': `${label} options`, 'aria-haspopup': 'menu', onClick: (e) => this.variantMenu(it, e.currentTarget, render) },
+        { type: 'button', 'aria-label': $t('{0} options', label), 'aria-haspopup': 'menu', onClick: (e) => this.variantMenu(it, e.currentTarget, render) },
         icon('chevron-down', 12),
       );
       wrap.append(main, arrow);
@@ -385,7 +386,7 @@ export class Ribbon {
         wrap.append(
           h(
             'button.rb-sm-arrow',
-            { type: 'button', 'aria-label': `${label} options`, 'aria-haspopup': 'menu', onClick: (e) => this.variantMenu(it, e.currentTarget, render) },
+            { type: 'button', 'aria-label': $t('{0} options', label), 'aria-haspopup': 'menu', onClick: (e) => this.variantMenu(it, e.currentTarget, render) },
             icon('chevron-down', 11),
           ),
         );
@@ -411,11 +412,11 @@ export class Ribbon {
     const opt = (value, label, ic) =>
       h(
         'button.seg-btn',
-        { type: 'button', role: 'radio', 'aria-checked': String(cur === value), 'data-tip': `${label} theme`, onClick: () => this.app.setTheme(value) },
+        { type: 'button', role: 'radio', 'aria-checked': String(cur === value), 'data-tip': $t('{0} theme', label), onClick: () => this.app.setTheme(value) },
         icon(ic, 16),
         h('span', label),
       );
-    const group = h('div.seg', { role: 'radiogroup', 'aria-label': 'Theme' }, opt('system', 'System', 'monitor'), opt('light', 'Light', 'sun'), opt('dark', 'Dark', 'moon'));
+    const group = h('div.seg', { role: 'radiogroup', 'aria-label': $t('Theme') }, opt('system', $t('System'), 'monitor'), opt('light', $t('Light'), 'sun'), opt('dark', $t('Dark'), 'moon'));
     this.syncTheme = roving(group, '.seg-btn');
     return h('div.rb-theme', group);
   }

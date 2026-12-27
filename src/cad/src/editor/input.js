@@ -9,6 +9,7 @@
  *
  * Lengths and angles use the drawing's unit formats (see core/units.js).
  */
+import { $tc } from '../i18n/index.js';
 import { parseLength, parseAngle } from '../core/units.js';
 
 /**
@@ -61,6 +62,9 @@ function splitComma(s) {
   return [s.slice(0, i), j >= 0 ? rest.slice(0, j) : rest];
 }
 
+/** Lower case without accents, so "si" matches "Sí". */
+const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 /**
  * Match typed text to a keyword option. Options are { key, label } where key
  * is the shortcut (often the capitalised letters of the label). Matches the
@@ -72,8 +76,10 @@ export function matchOption(s, options) {
   if (!t) return null;
   for (const o of options) if (o.key.toLowerCase() === t) return o.value ?? o.key;
   // A whole label wins over labels it starts ("Middle" vs "Middle left").
-  for (const o of options) if (o.label.toLowerCase() === t) return o.value ?? o.key;
-  const hits = options.filter((o) => o.label.toLowerCase().startsWith(t));
+  for (const o of options) if (fold(o.label) === fold(t)) return o.value ?? o.key;
+  // The English name works in every language ("undo", or "yes" for "Sí").
+  for (const o of options) if (o.value === t) return o.value;
+  const hits = options.filter((o) => fold(o.label).startsWith(fold(t)));
   if (hits.length === 1) return hits[0].value ?? hits[0].key;
   return null;
 }
@@ -88,7 +94,7 @@ export function opts(...labels) {
     const m = /[A-Z]/.exec(l.slice(1));
     const key = m && l[0] === l[0].toLowerCase() ? m[0] : l[0].toUpperCase();
     const label = l[0].toUpperCase() + l.slice(1).toLowerCase();
-    return { key, label, value: label.toLowerCase() };
+    return { key, label: $tc('option', label), value: label.toLowerCase() };
   });
 }
 

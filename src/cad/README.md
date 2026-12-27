@@ -37,6 +37,14 @@ Everything except cloud files works without signing in: drawings can be opened f
 
 Open `/?sample` to start with a sample drawing.
 
+Nothing is requested from Puter until you sign in, unless you signed in before in this browser or opened the app from the Puter desktop.
+
+## Languages
+
+The interface is in English and Spanish. It follows the browser's language, and can be changed in the application menu or in Settings.
+
+English texts are the keys: `$t('Open')`, `$t('Opened {0} ({1} objects)', name, n)`. Translations are in `src/i18n/es.js`. To add a language, copy that file, then add it to `CATALOGS` and `LANGUAGES` in `src/i18n/index.js`. What is stored in a drawing or compared in code (ByLayer, Continuous, Standard, command names) is never translated.
+
 ## Development
 
 ```sh

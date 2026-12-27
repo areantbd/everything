@@ -460,6 +460,7 @@ export default {
   Paste: 'Pegar',
   'Copy with base point': 'Copiar con punto base',
   'Erase selection': 'Borrar la selección',
+  'key|Delete': 'Supr',
   'Drafting aids': 'Ayudas al dibujo',
   View: 'Vista',
   Zoom: 'Zoom',

@@ -1061,7 +1061,7 @@ export async function purgeDialog(app) {
 const SHORTCUTS = [
   [$t('General'), [[$t('Command search'), `${MOD}+K`], [$t('Repeat last command'), $t('Enter or Space')], [$t('Cancel'), 'Esc'], [$t('Undo'), `${MOD}+Z`], [$t('Redo'), `${MOD}+Y`], [$t('Help'), 'F1'], [$t('Command history'), 'F2']]],
   [$t('Files'), [[$t('New drawing'), `${MOD}+N`], [$t('Open'), `${MOD}+O`], [$t('Save'), `${MOD}+S`], [$t('Save as'), `${MOD}+Shift+S`], [$t('Plot'), `${MOD}+P`]]],
-  [$t('Editing'), [[$t('Copy'), `${MOD}+C`], [$t('Cut'), `${MOD}+X`], [$t('Paste'), `${MOD}+V`], [$t('Copy with base point'), `${MOD}+Shift+C`], [$t('Select all'), `${MOD}+A`], [$t('Erase selection'), $t('Delete')], [$t('Properties'), `${MOD}+1`]]],
+  [$t('Editing'), [[$t('Copy'), `${MOD}+C`], [$t('Cut'), `${MOD}+X`], [$t('Paste'), `${MOD}+V`], [$t('Copy with base point'), `${MOD}+Shift+C`], [$t('Select all'), `${MOD}+A`], [$t('Erase selection'), $tc('key', 'Delete')], [$t('Properties'), `${MOD}+1`]]],
   [$t('Drafting aids'), [[$t('Object snap'), 'F3'], [$t('Grid'), 'F7'], [$t('Ortho'), 'F8'], [$t('Snap'), 'F9'], [$t('Polar tracking'), 'F10'], [$t('Object snap tracking'), 'F11'], [$t('Dynamic input'), 'F12']]],
   [$t('View'), [[$t('Zoom'), $t('Mouse wheel, pinch')], [$t('Pan'), $t('Middle drag, two-finger drag')], [$t('Zoom extents'), $t('Double click middle button')], [$t('Pan with keys'), $t('Arrow keys')], [$t('Zoom in or out'), `${MOD}+= / ${MOD}+-`], [$t('Clean screen'), `${MOD}+0`], [$t('Command line'), `${MOD}+9`]]],
 ];

@@ -3,6 +3,7 @@
 // remove or update, and pad nets to assign. The user reviews the list and
 // applies all or some of it as one undoable step.
 
+import { $t } from '../i18n/index.js';
 import { mm } from '../core/units.js';
 import { padForPin } from './place.js';
 import { footprintBox, pcbBounds } from './pcb.js';
@@ -62,21 +63,21 @@ export function planSync(project, boardDoc) {
       cursorX += w + mm(3);
       rowH = Math.max(rowH, h);
       const comp = { t: 'comp', comp: part.comp, x, y, rot: 0, side: 'top', designator: part.designator, value: part.value ?? def.value ?? '', uid: part.uid, padNets };
-      changes.push({ id: `add:${part.uid}`, kind: 'add', label: `Add ${part.designator}`, detail: `${def.footprint.name} ${comp.value}`.trim(), apply: (store) => store.add(comp) });
+      changes.push({ id: `add:${part.uid}`, kind: 'add', label: $t('Add {0}', part.designator), detail: `${def.footprint.name} ${comp.value}`.trim(), apply: (store) => store.add(comp) });
       continue;
     }
     const upd = {};
     const notes = [];
-    if (existing.designator !== part.designator) { upd.designator = part.designator; notes.push(`designator ${existing.designator} to ${part.designator}`); }
+    if (existing.designator !== part.designator) { upd.designator = part.designator; notes.push($t('designator {0} to {1}', existing.designator, part.designator)); }
     const value = part.value ?? def.value ?? '';
-    if ((existing.value ?? '') !== value) { upd.value = value; notes.push(`value to ${value || '(none)'}`); }
-    if (existing.comp !== part.comp) { upd.comp = part.comp; notes.push(`footprint to ${def.footprint.name}`); }
+    if ((existing.value ?? '') !== value) { upd.value = value; notes.push($t('value to {0}', value || '(none)')); }
+    if (existing.comp !== part.comp) { upd.comp = part.comp; notes.push($t('footprint to {0}', def.footprint.name)); }
     if (Object.keys(upd).length) {
-      changes.push({ id: `upd:${part.uid}`, kind: 'update', label: `Update ${existing.designator}`, detail: notes.join(', '), apply: (store) => store.update(existing.id, upd) });
+      changes.push({ id: `upd:${part.uid}`, kind: 'update', label: $t('Update {0}', existing.designator), detail: notes.join(', '), apply: (store) => store.update(existing.id, upd) });
     }
     if (!sameNets(existing.padNets, padNets)) {
       const diff = describeNetDiff(existing.padNets || {}, padNets);
-      changes.push({ id: `nets:${part.uid}`, kind: 'nets', label: `Nets of ${part.designator}`, detail: diff, apply: (store) => store.update(existing.id, { padNets }) });
+      changes.push({ id: `nets:${part.uid}`, kind: 'nets', label: $t('Nets of {0}', part.designator), detail: diff, apply: (store) => store.update(existing.id, { padNets }) });
     }
   }
 
@@ -122,13 +123,13 @@ export function planSync(project, boardDoc) {
     const inClass = classNets.includes(from);
     if (!ids.length && !inClass) continue;
     const what = [];
-    if (ids.length) what.push(`${ids.length} object${ids.length === 1 ? '' : 's'}`);
-    if (inClass) what.push('net class');
+    if (ids.length) what.push($t('{0} object{1}', ids.length, ids.length === 1 ? '' : 's'));
+    if (inClass) what.push($t('net class'));
     changes.push({
       id: `rename:${from}`,
       kind: 'rename',
-      label: `Rename net ${from}`,
-      detail: `to ${to} (${what.join(' and ')})`,
+      label: $t('Rename net {0}', from),
+      detail: $t('to {0} ({1})', to, what.join($t(' and '))),
       apply: (store) => {
         for (const id of ids) store.update(id, (o) => (o.net === from ? { ...o, net: to } : o));
         if (!inClass) return;
@@ -147,7 +148,7 @@ export function planSync(project, boardDoc) {
 
   for (const [u, comp] of comps) {
     if (parts.has(u)) continue;
-    changes.push({ id: `rm:${u}`, kind: 'remove', label: `Remove ${comp.designator}`, detail: 'not in the schematic', apply: (store) => store.remove(comp.id) });
+    changes.push({ id: `rm:${u}`, kind: 'remove', label: $t('Remove {0}', comp.designator), detail: $t('not in the schematic'), apply: (store) => store.remove(comp.id) });
   }
 
   // Board net list (for net classes and routing).
@@ -160,8 +161,8 @@ export function planSync(project, boardDoc) {
   if (before !== after || moved) {
     const added = Object.keys(names).filter((n) => !(n in boardDoc.nets)).length;
     const removed = Object.keys(boardDoc.nets).filter((n) => !(n in names)).length;
-    const detail = added || removed ? `${added} added, ${removed} removed` : 'settings follow the renamed nets';
-    changes.push({ id: 'netlist', kind: 'netlist', label: 'Update net list', detail, apply: (store) => store.update('nets', { nets: names }) });
+    const detail = added || removed ? $t('{0} added, {1} removed', added, removed) : $t('settings follow the renamed nets');
+    changes.push({ id: 'netlist', kind: 'netlist', label: $t('Update net list'), detail, apply: (store) => store.update('nets', { nets: names }) });
   }
   return changes;
 }
@@ -175,7 +176,7 @@ function sameNets(a = {}, b = {}) {
 function describeNetDiff(a, b) {
   const out = [];
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (a[k] !== b[k]) out.push(`pad ${k}: ${a[k] || 'none'} to ${b[k] || 'none'}`);
+    if (a[k] !== b[k]) out.push($t('pad {0}: {1} to {2}', k, a[k] || $t('none'), b[k] || $t('none')));
     if (out.length >= 3) { out.push('...'); break; }
   }
   return out.join(', ');
@@ -183,7 +184,7 @@ function describeNetDiff(a, b) {
 
 /** Applies a subset of planned changes as one undoable step. */
 export function applySync(boardDoc, changes) {
-  boardDoc.store.transact('Update board from schematic', (store) => {
+  boardDoc.store.transact($t('Update board from schematic'), (store) => {
     for (const c of changes) c.apply(store);
   });
 }

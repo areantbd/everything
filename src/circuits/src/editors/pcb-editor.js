@@ -2,6 +2,8 @@
 // ratsnest, copper pours and online design rule checks through the kernel
 // worker, net highlighting, and the 3D view.
 
+import { $menu, $t } from '../i18n/index.js';
+import { layerName } from '../ui/names.js';
 import { CanvasView } from './view.js';
 import { SelectTool } from './select-tool.js';
 import { RouteTool, PlacePcbTool, PolygonTool, LineTool, TURN_KEYS } from './pcb-tools.js';
@@ -27,7 +29,7 @@ const DEFAULT_HIDDEN = new Set(['topPaste', 'bottomPaste', 'topSolder', 'bottomS
 
 export class PcbEditor extends CanvasView {
   constructor(app, project, doc) {
-    super(app, { label: `Board ${doc.name}` });
+    super(app, { label: $t('Board {0}', doc.name) });
     this.kind = 'pcb';
     this.project = project;
     this.doc = doc;
@@ -115,7 +117,7 @@ export class PcbEditor extends CanvasView {
   // ---- Chrome: layer tabs and 3D host ----
 
   _buildChrome() {
-    this.layerBar = h('div.layer-tabs', { role: 'tablist', 'aria-label': 'Board layers' });
+    this.layerBar = h('div.layer-tabs', { role: 'tablist', 'aria-label': $t('Board layers') });
     this.el.append(this.layerBar);
     this._renderLayerTabs();
   }
@@ -123,25 +125,25 @@ export class PcbEditor extends CanvasView {
   _renderLayerTabs() {
     const bar = this.layerBar;
     bar.replaceChildren();
-    const cur = h('span.layer-current', { style: { background: this.layerColor(this.activeLayer) }, title: `Current layer: ${LAYERS[this.activeLayer].name}` });
+    const cur = h('span.layer-current', { style: { background: this.layerColor(this.activeLayer) }, title: $t('Current layer: {0}', layerName(this.activeLayer)) });
     bar.append(cur);
     for (const l of boardLayers(this.copperCount)) {
       const sel = l === this.activeLayer;
       const tab = h('button.layer-tab', {
         type: 'button', role: 'tab', 'aria-selected': String(sel), tabindex: sel ? 0 : -1,
         class: { 'hidden-layer': this.hiddenLayers.has(l) },
-        title: `${LAYERS[l].name}${this.hiddenLayers.has(l) ? ' (hidden)' : ''}. Right click to show or hide`,
+        title: $t('{0}{1}. Right click to show or hide', layerName(l), this.hiddenLayers.has(l) ? ' (hidden)' : ''),
         onClick: () => { this.setActiveLayer(l); this.canvas.focus(); },
         onContextmenu: (e) => {
           e.preventDefault();
           contextMenu(e, [
-            { label: this.hiddenLayers.has(l) ? 'Show layer' : 'Hide layer', run: () => this.toggleLayer(l) },
-            { label: 'Show only this layer', run: () => { this.hiddenLayers = new Set(boardLayers(this.copperCount).filter((x) => x !== l)); this.setActiveLayer(l); this._layersChanged(); } },
-            { label: 'Show all layers', run: () => { this.hiddenLayers.clear(); this._layersChanged(); } },
-            { label: 'Default layer set', run: () => { this.hiddenLayers = new Set(DEFAULT_HIDDEN); this._layersChanged(); } },
-          ], 'Layer');
+            { label: this.hiddenLayers.has(l) ? $t('Show layer') : $t('Hide layer'), run: () => this.toggleLayer(l) },
+            { label: $t('Show only this layer'), run: () => { this.hiddenLayers = new Set(boardLayers(this.copperCount).filter((x) => x !== l)); this.setActiveLayer(l); this._layersChanged(); } },
+            { label: $t('Show all layers'), run: () => { this.hiddenLayers.clear(); this._layersChanged(); } },
+            { label: $t('Default layer set'), run: () => { this.hiddenLayers = new Set(DEFAULT_HIDDEN); this._layersChanged(); } },
+          ], $t('Layer'));
         },
-      }, h('span.swatch', { style: { background: this.layerColor(l) } }), LAYERS[l].name);
+      }, h('span.swatch', { style: { background: this.layerColor(l) } }), layerName(l));
       bar.append(tab);
     }
     bar.onkeydown = (e) => {
@@ -161,7 +163,7 @@ export class PcbEditor extends CanvasView {
     this._updateHud();
     this.requestRender(true);
     this.emit('layer', l);
-    this.announce(`Current layer ${LAYERS[l].name}`);
+    this.announce($t('Current layer {0}', layerName(l)));
   }
 
   /** Next or previous visible layer (copperOnly for routing layer changes). */
@@ -195,7 +197,7 @@ export class PcbEditor extends CanvasView {
 
   cycleSingleLayer() {
     this.setSingleLayer({ off: 'gray', gray: 'hide', hide: 'off' }[this.singleLayer]);
-    this.app.toast({ off: 'Showing all layers', gray: 'Single layer mode: other layers grayed', hide: 'Single layer mode: other layers hidden' }[this.singleLayer], { timeout: 1800 });
+    this.app.toast({ off: $t('Showing all layers'), gray: $t('Single layer mode: other layers grayed'), hide: $t('Single layer mode: other layers hidden') }[this.singleLayer], { timeout: 1800 });
   }
 
   setSingleLayer(mode) {
@@ -348,12 +350,12 @@ export class PcbEditor extends CanvasView {
       const a = this.analysis();
       for (const s of a.shorts) {
         if (list.some((v) => v.rule === 'short' && v.ids?.includes(s.a) && v.ids?.includes(s.b))) continue;
-        list.push({ rule: 'short', severity: 'error', message: `Short circuit between ${s.netA} and ${s.netB}`, x: s.x, y: s.y, ids: [s.a, s.b] });
+        list.push({ rule: 'short', severity: 'error', message: $t('Short circuit between {0} and {1}', s.netA, s.netB), x: s.x, y: s.y, ids: [s.a, s.b] });
       }
       if (!online) {
         for (const [net, n] of a.unrouted) {
           const line = a.ratsnest.find((l) => l.net === net);
-          list.push({ rule: 'unrouted', severity: 'error', message: `Net ${net} has ${n} unrouted connection${n === 1 ? '' : 's'}`, x: line?.x1, y: line?.y1, ids: [], net });
+          list.push({ rule: 'unrouted', severity: 'error', message: $t('Net {0} has {1} unrouted connection{2}', net, n, n === 1 ? '' : 's'), x: line?.x1, y: line?.y1, ids: [], net });
         }
       }
       this.violations = list;
@@ -519,9 +521,9 @@ export class PcbEditor extends CanvasView {
     this.hud.replaceChildren(...[
       h('div', `x:${f(c.x - o.x)}  dx:${f(c.x - lc.x)} ${u}`),
       h('div', `y:${f(c.y - o.y)}  dy:${f(c.y - lc.y)} ${u}`),
-      h('div.hud-layer', { style: { color: this.layerColor(this.activeLayer) } }, LAYERS[this.activeLayer].name),
-      h('div', `Snap ${formatLength(this.grid, u)}${this.singleLayer !== 'off' ? '  Single layer' : ''}`),
-      net ? h('div.hud-net', `Net ${net}`) : null,
+      h('div.hud-layer', { style: { color: this.layerColor(this.activeLayer) } }, layerName(this.activeLayer)),
+      h('div', $t('Snap {0}{1}', formatLength(this.grid, u), this.singleLayer !== 'off' ? $t('  Single layer') : '')),
+      net ? h('div.hud-net', $t('Net {0}', net)) : null,
     ].filter(Boolean));
   }
 
@@ -640,7 +642,7 @@ export class PcbEditor extends CanvasView {
     this._rebuildSelection();
     this.requestRender(true);
     this.emit('selection', this.selection);
-    if (ids.length) this.announce(`${ids.length} object${ids.length === 1 ? '' : 's'} selected`);
+    if (ids.length) this.announce($t('{0} object{1} selected', ids.length, ids.length === 1 ? '' : 's'));
   }
 
   toggleSelection(id) {
@@ -722,7 +724,7 @@ export class PcbEditor extends CanvasView {
         if (!dx && !dy && !ops.length) return;
         const objs = transformed();
         const tracks = stretched();
-        store.transact(ids.length === 1 ? 'Move' : `Move ${ids.length} objects`, (s) => {
+        store.transact(ids.length === 1 ? $t('Move') : $t('Move {0} objects', ids.length), (s) => {
           for (const o of objs) s.update(o.id, o);
           for (const t of tracks) s.update(t.id, t);
         });
@@ -772,7 +774,7 @@ export class PcbEditor extends CanvasView {
 
   nudge(dx, dy) {
     const ids = [...this.selection];
-    this.doc.store.transact('Nudge', (s) => { for (const id of ids) { const o = s.get(id); if (o && !o.locked) s.update(id, translatePcb(o, dx, dy)); } }, { mergeKey: `nudge:${ids.join(',')}` });
+    this.doc.store.transact($t('Nudge'), (s) => { for (const id of ids) { const o = s.get(id); if (o && !o.locked) s.update(id, translatePcb(o, dx, dy)); } }, { mergeKey: `nudge:${ids.join(',')}` });
   }
 
   _selectionCenter() {
@@ -786,19 +788,19 @@ export class PcbEditor extends CanvasView {
   rotateSelection(deg = 90) {
     const c = this._selectionCenter();
     if (!c) return;
-    this.doc.store.transact('Rotate', (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, rotatePcb(o, c.x, c.y, deg)); });
+    this.doc.store.transact($t('Rotate'), (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, rotatePcb(o, c.x, c.y, deg)); });
   }
 
   flipSelection() {
     const comps = this.selectedObjects().filter((o) => o.t === 'comp' && !o.locked);
     if (!comps.length) return;
-    this.doc.store.transact('Flip to other side', (s) => { for (const o of comps) s.update(o.id, flipComp(o)); });
+    this.doc.store.transact($t('Flip to other side'), (s) => { for (const o of comps) s.update(o.id, flipComp(o)); });
   }
 
   deleteSelection() {
     const ids = [...this.selection];
     if (!ids.length) return;
-    this.doc.store.transact(ids.length === 1 ? 'Delete' : `Delete ${ids.length} objects`, (s) => { for (const id of ids) s.remove(id); });
+    this.doc.store.transact(ids.length === 1 ? $t('Delete') : $t('Delete {0} objects', ids.length), (s) => { for (const id of ids) s.remove(id); });
     this.setSelection([]);
   }
 
@@ -820,14 +822,14 @@ export class PcbEditor extends CanvasView {
     const ed = this;
     const tool = {
       name: 'paste', cursor: 'crosshair', ops: 0,
-      hint: () => 'Click to paste. Space rotates, Esc cancels',
+      hint: () => $t('Click to paste. Space rotates, Esc cancels'),
       objs(x, y) { let objs = clip.objects; for (let i = 0; i < this.ops; i++) objs = objs.map((o) => rotatePcb(o, 0, 0, 90)); return objs.map((o) => translatePcb(o, x, y)); },
       click(ev) {
         const ids = [];
         // A component that was cut comes back as itself, still linked to its
         // schematic part by uid; a copy gets a uid of its own.
         const uids = new Set([...ed.doc.items()].filter((c) => c.t === 'comp').map((c) => c.uid));
-        ed.doc.store.transact('Paste', (s) => {
+        ed.doc.store.transact($t('Paste'), (s) => {
           for (const o of this.objs(ev.x, ev.y)) {
             const n = { ...o, id: uid() };
             if (n.t === 'comp') { if (!n.uid || uids.has(n.uid)) n.uid = uid('u'); uids.add(n.uid); }
@@ -865,7 +867,7 @@ export class PcbEditor extends CanvasView {
     this._rebuildHighlight();
     this._rebuildRats();
     this.requestRender();
-    if (!quiet) { this.emit('highlight', net); this.app.crossProbeNet?.(net, this); this.announce(`Net ${net} highlighted`); }
+    if (!quiet) { this.emit('highlight', net); this.app.crossProbeNet?.(net, this); this.announce($t('Net {0} highlighted', net)); }
   }
 
   clearHighlight() {
@@ -897,18 +899,18 @@ export class PcbEditor extends CanvasView {
     const r = this.doc.rules;
     const make = {
       route: () => new RouteTool(this),
-      via: () => new PlacePcbTool(this, { name: 'via', hint: 'Click to place a via (it takes the net of copper under it). Esc stops', template: { t: 'via', d: r.viaDiameter, drill: r.viaDrill, from: 'top', to: 'bottom' } }),
-      pad: () => new PlacePcbTool(this, { name: 'pad', hint: 'Click to place a pad. Space rotates, Esc stops', template: { t: 'pad', shape: 'round', w: mm(1.6), h: mm(1.6), side: 'thru', drill: mm(0.8), plated: true, num: '' } }),
+      via: () => new PlacePcbTool(this, { name: 'via', hint: $t('Click to place a via (it takes the net of copper under it). Esc stops'), template: { t: 'via', d: r.viaDiameter, drill: r.viaDrill, from: 'top', to: 'bottom' } }),
+      pad: () => new PlacePcbTool(this, { name: 'pad', hint: $t('Click to place a pad. Space rotates, Esc stops'), template: { t: 'pad', shape: 'round', w: mm(1.6), h: mm(1.6), side: 'thru', drill: mm(0.8), plated: true, num: '' } }),
       text: () => this._textTool(),
       line: () => new LineTool(this, { kind: 'line' }),
       fill: () => new LineTool(this, { kind: 'fill' }),
       dim: () => new LineTool(this, { kind: 'dim' }),
       measure: () => new LineTool(this, { kind: 'measure' }),
       pour: () => new PolygonTool(this, { kind: 'pour', layer: isCopper(this.activeLayer) ? this.activeLayer : 'top', onDone: (pts, t) => this._addPour(pts, t.layer) }),
-      region: () => new PolygonTool(this, { kind: 'region', layer: this.activeLayer, onDone: (pts, t) => this.doc.store.transact('Place region', (s) => s.add({ id: uid(), t: 'region', layer: t.layer, pts })) }),
-      keepout: () => new PolygonTool(this, { kind: 'keepout', layer: 'keepout', onDone: (pts) => this.doc.store.transact('Place keep-out', (s) => s.add({ id: uid(), t: 'region', layer: 'keepout', pts })) }),
-      board: () => new PolygonTool(this, { kind: 'board', layer: 'mech1', onDone: (pts) => { this.doc.store.transact('Redefine board shape', (s) => s.update('board', { outline: pts })); this.endTool(); } }),
-      cutout: () => new PolygonTool(this, { kind: 'cutout', layer: 'mech1', onDone: (pts) => { const b = this.doc.board; this.doc.store.transact('Add board cutout', (s) => s.update('board', { cutouts: [...(b.cutouts || []), reversePts(pts)] })); } }),
+      region: () => new PolygonTool(this, { kind: 'region', layer: this.activeLayer, onDone: (pts, t) => this.doc.store.transact($t('Place region'), (s) => s.add({ id: uid(), t: 'region', layer: t.layer, pts })) }),
+      keepout: () => new PolygonTool(this, { kind: 'keepout', layer: 'keepout', onDone: (pts) => this.doc.store.transact($t('Place keep-out'), (s) => s.add({ id: uid(), t: 'region', layer: 'keepout', pts })) }),
+      board: () => new PolygonTool(this, { kind: 'board', layer: 'mech1', onDone: (pts) => { this.doc.store.transact($t('Redefine board shape'), (s) => s.update('board', { outline: pts })); this.endTool(); } }),
+      cutout: () => new PolygonTool(this, { kind: 'cutout', layer: 'mech1', onDone: (pts) => { const b = this.doc.board; this.doc.store.transact($t('Add board cutout'), (s) => s.update('board', { cutouts: [...(b.cutouts || []), reversePts(pts)] })); } }),
     }[name];
     if (!make) return;
     this.setTool(make());
@@ -918,10 +920,10 @@ export class PcbEditor extends CanvasView {
   _textTool() {
     const ed = this;
     return new PlacePcbTool(this, {
-      name: 'text', hint: 'Click to place text. Tab edits it, Space rotates',
-      template: { t: 'text', layer: isCopper(this.activeLayer) || this.activeLayer.endsWith('Overlay') || this.activeLayer.startsWith('mech') ? this.activeLayer : 'topOverlay', text: 'Text', h: mm(1.5), w: mm(0.2), rot: 0, mirror: this.activeLayer.startsWith('bottom') },
+      name: 'text', hint: $t('Click to place text. Tab edits it, Space rotates'),
+      template: { t: 'text', layer: isCopper(this.activeLayer) || this.activeLayer.endsWith('Overlay') || this.activeLayer.startsWith('mech') ? this.activeLayer : 'topOverlay', text: $t('Text'), h: mm(1.5), w: mm(0.2), rot: 0, mirror: this.activeLayer.startsWith('bottom') },
       edit: async (tool) => {
-        const v = await promptDialog({ title: 'Text', label: 'Text', value: tool.template.text });
+        const v = await promptDialog({ title: $t('Text'), label: $t('Text'), value: tool.template.text });
         if (v) tool.template = { ...tool.template, text: v };
         ed.canvas.focus();
       },
@@ -931,10 +933,10 @@ export class PcbEditor extends CanvasView {
   _addPour(pts, layer) {
     const nets = Object.keys(this.doc.nets).sort();
     const guess = nets.find((n) => /^(gnd|vss|ground)$/i.test(n)) || nets.find((n) => /gnd/i.test(n)) || '';
-    const pour = { id: uid(), t: 'pour', layer, pts, net: guess, clearance: this.doc.rules.pourClearance, removeIslands: true, thermals: true, priority: 0, name: guess ? `${guess} pour` : 'Pour' };
-    this.doc.store.transact('Place polygon pour', (s) => s.add(pour));
+    const pour = { id: uid(), t: 'pour', layer, pts, net: guess, clearance: this.doc.rules.pourClearance, removeIslands: true, thermals: true, priority: 0, name: guess ? `${guess} pour` : $t('Pour') };
+    this.doc.store.transact($t('Place polygon pour'), (s) => s.add(pour));
     this.setSelection([pour.id]);
-    this.app.toast(guess ? `Pour connected to ${guess}. Change its net in Properties.` : 'Pour placed without a net. Choose its net in Properties.', { timeout: 4000 });
+    this.app.toast(guess ? $t('Pour connected to {0}. Change its net in Properties.', guess) : $t('Pour placed without a net. Choose its net in Properties.'), { timeout: 4000 });
   }
 
   placeComponent(def) {
@@ -945,7 +947,7 @@ export class PcbEditor extends CanvasView {
     let n = 1;
     while (used.has(`${prefix}${n}`)) n++;
     const tool = new PlacePcbTool(this, {
-      name: def.name, hint: 'Click to place. Space rotates, L flips to the other side, Esc stops',
+      name: def.name, hint: $t('Click to place. Space rotates, L flips to the other side, Esc stops'),
       template: { t: 'comp', comp: def.id, rot: 0, side: this.activeLayer.startsWith('bottom') ? 'bottom' : 'top', designator: `${prefix}${n}`, value: def.value || '', padNets: {} },
       onPlaced: (obj, t) => {
         used.add(obj.designator);
@@ -1005,23 +1007,23 @@ export class PcbEditor extends CanvasView {
       { separator: true },
       { command: 'pcb.rotate' },
       hit.t === 'comp' ? { command: 'pcb.flip' } : null,
-      hit.t === 'comp' ? { label: hit.locked ? 'Unlock' : 'Lock position', icon: hit.locked ? 'unlock' : 'lock', run: () => this.doc.store.transact('Lock', (s) => s.update(hit.id, { locked: !hit.locked })) } : null,
+      hit.t === 'comp' ? { label: hit.locked ? $t('Unlock') : $t('Lock position'), icon: hit.locked ? 'unlock' : 'lock', run: () => this.doc.store.transact($t('Lock'), (s) => s.update(hit.id, { locked: !hit.locked })) } : null,
       { separator: true },
-      net ? { label: `Highlight net ${net}`, icon: 'highlight-net', run: () => this.highlightNet(net) } : null,
-      net ? { label: `Select all copper on ${net}`, run: () => this.selectNet(net) } : null,
-      net ? { label: `Unroute net ${net}`, run: () => this.unrouteNet(net) } : null,
-      hit.t === 'comp' ? { label: 'Find in schematic', icon: 'cross-probe', run: () => this.app.crossProbePart?.(hit) } : null,
-      hit.t === 'comp' ? { label: 'Edit component in library', icon: 'library', run: () => this.app.openComponentEditor?.(hit.comp) } : null,
+      net ? { label: $t('Highlight net {0}', net), icon: 'highlight-net', run: () => this.highlightNet(net) } : null,
+      net ? { label: $t('Select all copper on {0}', net), run: () => this.selectNet(net) } : null,
+      net ? { label: $t('Unroute net {0}', net), run: () => this.unrouteNet(net) } : null,
+      hit.t === 'comp' ? { label: $t('Find in schematic'), icon: 'cross-probe', run: () => this.app.crossProbePart?.(hit) } : null,
+      hit.t === 'comp' ? { label: $t('Edit component in library'), icon: 'library', run: () => this.app.openComponentEditor?.(hit.comp) } : null,
       hit.t === 'pour' ? { command: 'pcb.repour' } : null,
     ].filter(Boolean) : [
       { command: 'edit.paste' },
       { separator: true },
-      { label: '&Place', items: [{ command: 'pcb.place.component' }, { command: 'pcb.route' }, { command: 'pcb.place.via' }, { command: 'pcb.place.pour' }, { command: 'pcb.place.text' }, { command: 'pcb.place.line' }] },
+      { label: $menu('&Place'), items: [{ command: 'pcb.place.component' }, { command: 'pcb.route' }, { command: 'pcb.place.via' }, { command: 'pcb.place.pour' }, { command: 'pcb.place.text' }, { command: 'pcb.place.line' }] },
       { separator: true },
       { command: 'view.fit' }, { command: 'pcb.fitBoard' }, { command: 'pcb.toggle3d' },
       { command: 'pcb.boardOptions' },
     ];
-    contextMenu(e, items, 'Board');
+    contextMenu(e, items, $t('Board'));
   }
 
   selectNet(net) {
@@ -1034,7 +1036,7 @@ export class PcbEditor extends CanvasView {
     const routed = (o) => o.t === 'via' || ((o.t === 'track' || o.t === 'arc') && isCopper(o.layer));
     const ids = [...this.doc.items()].filter((o) => routed(o) && (net === null || o.net === net)).map((o) => o.id);
     if (!ids.length) return 0;
-    this.doc.store.transact(net ? `Unroute ${net}` : 'Unroute all', (s) => { for (const id of ids) s.remove(id); });
+    this.doc.store.transact(net ? $t('Unroute {0}', net) : $t('Unroute all'), (s) => { for (const id of ids) s.remove(id); });
     return ids.length;
   }
 

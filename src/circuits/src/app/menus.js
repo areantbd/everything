@@ -1,6 +1,7 @@
 // Main menu structure. Items reference commands by id; the menubar rebuilds
 // when the active editor changes so each document type shows its own menus.
 
+import { $menu, $t } from '../i18n/index.js';
 import { recentProjects, locationLabel } from './storage.js';
 
 export function buildMenus(app) {
@@ -8,23 +9,23 @@ export function buildMenus(app) {
   const sch = kind === 'sch', pcb = kind === 'pcb', lib = kind === 'lib';
   const recent = () => {
     const list = recentProjects();
-    if (!list.length) return [{ label: 'No recent projects', disabled: true, run: () => {} }];
+    if (!list.length) return [{ label: $t('No recent projects'), disabled: true, run: () => {} }];
     return list.slice(0, 8).map((r) => ({ label: `${r.name}`, shortcut: locationLabel(r.location), run: () => app.openLocation(r.location) }));
   };
   const file = {
-    label: '&File',
+    label: $menu('&File'),
     items: () => [
-      { label: '&New', icon: 'new', items: [{ command: 'file.new' }, { command: 'project.addSheet' }, { command: 'project.addBoard' }, { command: 'lib.newComponent' }] },
+      { label: $menu('&New'), icon: 'new', items: [{ command: 'file.new' }, { command: 'project.addSheet' }, { command: 'project.addBoard' }, { command: 'lib.newComponent' }] },
       { command: 'file.open' },
-      { label: 'Open &recent', icon: 'history', items: recent },
+      { label: $menu('Open &recent'), icon: 'history', items: recent },
       { command: 'file.openExample' },
       { separator: true },
       { command: 'file.save' }, { command: 'file.saveAs' }, { command: 'file.download' },
       { command: 'file.history' }, { command: 'file.share' },
       { separator: true },
       { command: 'file.import' },
-      { label: '&Import', icon: 'upload', items: [{ command: 'file.importKicad' }] },
-      { label: '&Export', icon: 'download', items: [
+      { label: $menu('&Import'), icon: 'upload', items: [{ command: 'file.importKicad' }] },
+      { label: $menu('&Export'), icon: 'download', items: [
         { command: 'export.fabrication' }, { command: 'export.gerber' }, { command: 'export.drill' },
         { separator: true },
         { command: 'export.bom' }, { command: 'export.pnp' }, { command: 'export.netlist' },
@@ -37,7 +38,7 @@ export function buildMenus(app) {
     ],
   };
   const edit = {
-    label: '&Edit',
+    label: $menu('&Edit'),
     items: () => [
       { command: 'edit.undo' }, { command: 'edit.redo' },
       { separator: true },
@@ -48,7 +49,7 @@ export function buildMenus(app) {
       sch ? { command: 'sch.rotate' } : pcb ? { command: 'pcb.rotate' } : null,
       sch ? { command: 'sch.mirrorX' } : null, sch ? { command: 'sch.mirrorY' } : null,
       pcb ? { command: 'pcb.flip' } : null,
-      { label: '&Align', icon: 'align', items: [
+      { label: $menu('&Align'), icon: 'align', items: [
         { command: 'edit.alignLeft' }, { command: 'edit.alignRight' }, { command: 'edit.alignTop' }, { command: 'edit.alignBottom' },
         { separator: true }, { command: 'edit.distributeH' }, { command: 'edit.distributeV' },
       ] },
@@ -58,7 +59,7 @@ export function buildMenus(app) {
     ].filter(Boolean),
   };
   const view = {
-    label: '&View',
+    label: $menu('&View'),
     items: () => [
       { command: 'view.fit' }, { command: 'view.fitContent' }, { command: 'view.fitSelection' },
       pcb ? { command: 'pcb.fitBoard' } : null,
@@ -71,12 +72,13 @@ export function buildMenus(app) {
       { command: 'view.cycleGrid' }, { command: 'view.setGrid' }, { command: 'view.toggleUnits' },
       pcb ? { command: 'view.hud' } : null,
       { separator: true },
-      { label: '&Panels', icon: 'panel-right', items: [{ command: 'panel.projects' }, { command: 'panel.navigator' }, { command: 'panel.properties' }, { command: 'panel.components' }, pcb ? { command: 'panel.layers' } : null, { command: 'panel.messages' }].filter(Boolean) },
-      { label: '&Theme', icon: 'sun', items: [{ command: 'theme.system' }, { command: 'theme.light' }, { command: 'theme.dark' }] },
+      { label: $menu('&Panels'), icon: 'panel-right', items: [{ command: 'panel.projects' }, { command: 'panel.navigator' }, { command: 'panel.properties' }, { command: 'panel.components' }, pcb ? { command: 'panel.layers' } : null, { command: 'panel.messages' }].filter(Boolean) },
+      { label: $menu('&Theme'), icon: 'sun', items: [{ command: 'theme.system' }, { command: 'theme.light' }, { command: 'theme.dark' }] },
+      { label: $menu('Lan&guage'), items: () => app.languageMenu() },
     ].filter(Boolean),
   };
   const project = {
-    label: 'Proje&ct',
+    label: $menu('Proje&ct'),
     items: () => [
       { command: 'project.compile' }, { command: 'sch.annotate' }, { command: 'project.updateBoard' },
       { separator: true },
@@ -88,18 +90,18 @@ export function buildMenus(app) {
     ],
   };
   const placeSch = {
-    label: '&Place',
+    label: $menu('&Place'),
     items: () => [
       { command: 'sch.place.part' }, { command: 'sch.place.wire' }, { command: 'sch.place.bus' },
       { command: 'sch.place.label' }, { command: 'sch.place.power' }, { command: 'sch.place.ground' }, { command: 'sch.place.port' },
       { command: 'sch.place.junction' }, { command: 'sch.place.noerc' },
       { separator: true },
-      { label: '&Drawing tools', icon: 'pencil', items: [{ command: 'sch.place.line' }, { command: 'sch.place.rect' }, { command: 'sch.place.circle' }] },
+      { label: $menu('&Drawing tools'), icon: 'pencil', items: [{ command: 'sch.place.line' }, { command: 'sch.place.rect' }, { command: 'sch.place.circle' }] },
       { command: 'sch.place.text' },
     ],
   };
   const placePcb = {
-    label: '&Place',
+    label: $menu('&Place'),
     items: () => [
       { command: 'pcb.place.component' }, { command: 'pcb.place.via' }, { command: 'pcb.place.pad' },
       { separator: true },
@@ -109,25 +111,25 @@ export function buildMenus(app) {
     ],
   };
   const designSch = {
-    label: '&Design',
+    label: $menu('&Design'),
     items: () => [{ command: 'project.updateBoard' }, { separator: true }, { command: 'sch.sheetOptions' }, { command: 'lib.newComponent' }],
   };
   const designPcb = {
-    label: '&Design',
+    label: $menu('&Design'),
     items: () => [
       { command: 'project.updateBoard' },
       { separator: true },
       { command: 'pcb.rules' }, { command: 'pcb.layerStack' },
-      { label: '&Board shape', icon: 'board', items: [{ command: 'pcb.boardSize' }, { command: 'pcb.redefineBoard' }, { command: 'pcb.addCutout' }, { command: 'pcb.setOrigin' }] },
+      { label: $menu('&Board shape'), icon: 'board', items: [{ command: 'pcb.boardSize' }, { command: 'pcb.redefineBoard' }, { command: 'pcb.addCutout' }, { command: 'pcb.setOrigin' }] },
       { command: 'pcb.boardOptions' },
     ],
   };
   const toolsSch = {
-    label: '&Tools',
+    label: $menu('&Tools'),
     items: () => [{ command: 'sch.annotate' }, { command: 'project.compile' }, { separator: true }, { command: 'sch.clearHighlight' }, { command: 'app.preferences' }],
   };
   const toolsPcb = {
-    label: '&Tools',
+    label: $menu('&Tools'),
     items: () => [
       { command: 'pcb.drc' }, { command: 'pcb.repour' },
       { separator: true },
@@ -137,7 +139,7 @@ export function buildMenus(app) {
     ],
   };
   const route = {
-    label: 'Ro&ute',
+    label: $menu('Ro&ute'),
     items: () => [
       { command: 'pcb.route' },
       { separator: true },
@@ -149,11 +151,11 @@ export function buildMenus(app) {
     ],
   };
   const reports = {
-    label: '&Reports',
+    label: $menu('&Reports'),
     items: () => [{ command: 'export.bom' }, { command: 'report.boardInfo' }, { command: 'export.netlist' }],
   };
   const windowMenu = {
-    label: '&Window',
+    label: $menu('&Window'),
     items: () => [
       ...app.openTabs.map((id, i) => {
         const d = app.project?.getDoc(id);
@@ -166,7 +168,7 @@ export function buildMenus(app) {
     ],
   };
   const help = {
-    label: '&Help',
+    label: $menu('&Help'),
     items: () => [{ command: 'help.gettingStarted' }, { command: 'help.shortcuts' }, { command: 'help.commands' }, { separator: true }, { command: 'help.github' }, { command: 'help.about' }],
   };
   const menus = [file, edit, view, project];
@@ -175,14 +177,14 @@ export function buildMenus(app) {
   if (lib) {
     // Component editor: placing pins, pads and drawing, and component tools.
     menus.push({
-      label: '&Place',
+      label: $menu('&Place'),
       items: () => [
         { command: 'libed.place.pin' }, { command: 'libed.place.pad' }, { command: 'libed.padArray' },
         { separator: true },
         { command: 'libed.place.line' }, { command: 'libed.place.rect' }, { command: 'libed.place.circle' }, { command: 'libed.place.arc' }, { command: 'libed.place.poly' }, { command: 'libed.place.text' },
       ],
     }, {
-      label: '&Tools',
+      label: $menu('&Tools'),
       items: () => [
         { command: 'libed.mode.symbol' }, { command: 'libed.mode.footprint' },
         { separator: true },

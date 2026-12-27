@@ -2,6 +2,7 @@
 // `generate(values)`. Length fields hold nanometres (the UI parses and
 // formats them in the user's units); other fields hold plain values.
 
+import { $t } from '../../i18n/index.js';
 import { mm, toMm } from '../../core/units.js';
 import * as F from './footprints.js';
 import { icSymbol } from './symbols.js';
@@ -32,27 +33,27 @@ function wizard(def) {
 export const FOOTPRINT_WIZARDS = [
   wizard({
     id: 'chip', name: 'Chip (resistor, capacitor, inductor, LED)',
-    fields: [select('size', 'Size', opts(F.CHIP_SIZES), '0603'), select('kind', 'Kind', [
-      { value: 'R', label: 'Resistor' }, { value: 'C', label: 'Capacitor' }, { value: 'L', label: 'Inductor' }, { value: 'D', label: 'Diode or LED' },
+    fields: [select('size', $t('Size'), opts(F.CHIP_SIZES), '0603'), select('kind', $t('Kind'), [
+      { value: 'R', label: $t('Resistor') }, { value: 'C', label: $t('Capacitor') }, { value: 'L', label: $t('Inductor') }, { value: 'D', label: $t('Diode or LED') },
     ], 'R')],
     build: (v) => F.chip(v.size, v.kind),
   }),
   wizard({
     id: 'molded', name: 'Molded diode (SOD, SMA/SMB/SMC)',
-    fields: [select('pkg', 'Package', opts(F.MOLDED_PACKAGES), 'SOD-123')],
+    fields: [select('pkg', $t('Package'), opts(F.MOLDED_PACKAGES), 'SOD-123')],
     build: (v) => F.moldedBody(v.pkg),
   }),
   wizard({
     id: 'sot23', name: 'SOT-23',
-    fields: [select('pins', 'Pins', opts([3, 5, 6]), 3)],
+    fields: [select('pins', $t('Pins'), opts([3, 5, 6]), 3)],
     build: (v) => F.sot23(Number(v.pins)),
   }),
   wizard({
     id: 'soic', name: 'SOIC / SOP / TSSOP',
     fields: [
-      int('pins', 'Pins', 8, 4, 64, 2), len('pitch', 'Pitch', 1.27, 0.3, 2.54), len('span', 'Pad centre span', 5.4, 2, 15),
-      len('padL', 'Pad length', 1.55, 0.2, 4), len('padW', 'Pad width', 0.6, 0.1, 2), len('bodyW', 'Body width', 3.9, 1, 12),
-      len('height', 'Body height', 1.75, 0.3, 5), len('epad', 'Exposed pad (0 = none)', 0, 0, 10),
+      int('pins', $t('Pins'), 8, 4, 64, 2), len('pitch', $t('Pitch'), 1.27, 0.3, 2.54), len('span', $t('Pad centre span'), 5.4, 2, 15),
+      len('padL', $t('Pad length'), 1.55, 0.2, 4), len('padW', $t('Pad width'), 0.6, 0.1, 2), len('bodyW', $t('Body width'), 3.9, 1, 12),
+      len('height', $t('Body height'), 1.75, 0.3, 5), len('epad', $t('Exposed pad (0 = none)'), 0, 0, 10),
     ],
     build: (v) => {
       const p = v.pins - (v.pins % 2);
@@ -62,49 +63,49 @@ export const FOOTPRINT_WIZARDS = [
   wizard({
     id: 'qfn', name: 'QFN / DFN quad no-lead',
     fields: [
-      int('pins', 'Pins', 32, 8, 128, 4), len('size', 'Body size', 5, 1, 15), len('pitch', 'Pitch', 0.5, 0.3, 1.27),
-      len('epad', 'Exposed pad (0 = none)', 3.1, 0, 12), len('padL', 'Pad length', 0.8, 0.3, 2), len('height', 'Body height', 0.9, 0.3, 2),
+      int('pins', $t('Pins'), 32, 8, 128, 4), len('size', $t('Body size'), 5, 1, 15), len('pitch', $t('Pitch'), 0.5, 0.3, 1.27),
+      len('epad', $t('Exposed pad (0 = none)'), 3.1, 0, 12), len('padL', $t('Pad length'), 0.8, 0.3, 2), len('height', $t('Body height'), 0.9, 0.3, 2),
     ],
     build: (v) => F.qfn({ pins: v.pins - (v.pins % 4), size: v.size, pitch: v.pitch, epad: v.epad, padL: v.padL, height: v.height }),
   }),
   wizard({
     id: 'qfp', name: 'QFP / LQFP / TQFP',
     fields: [
-      int('pins', 'Pins', 48, 16, 256, 4), len('size', 'Body size', 7, 3, 30), len('pitch', 'Pitch', 0.5, 0.3, 1.0),
-      len('padL', 'Pad length', 1.5, 0.5, 3), len('height', 'Body height', 1.6, 0.5, 4),
+      int('pins', $t('Pins'), 48, 16, 256, 4), len('size', $t('Body size'), 7, 3, 30), len('pitch', $t('Pitch'), 0.5, 0.3, 1.0),
+      len('padL', $t('Pad length'), 1.5, 0.5, 3), len('height', $t('Body height'), 1.6, 0.5, 4),
     ],
     build: (v) => F.qfp({ pins: v.pins - (v.pins % 4), size: v.size, pitch: v.pitch, padL: v.padL, height: v.height }),
   }),
   wizard({
     id: 'dip', name: 'DIP (dual in-line)',
     fields: [
-      int('pins', 'Pins', 8, 4, 64, 2), len('rowSpacing', 'Row spacing', 7.62, 5, 30), len('pitch', 'Pitch', 2.54, 1.27, 5.08),
-      len('drill', 'Drill', 0.8, 0.3, 3), len('pad', 'Pad diameter', 1.6, 0.6, 4),
+      int('pins', $t('Pins'), 8, 4, 64, 2), len('rowSpacing', $t('Row spacing'), 7.62, 5, 30), len('pitch', $t('Pitch'), 2.54, 1.27, 5.08),
+      len('drill', $t('Drill'), 0.8, 0.3, 3), len('pad', $t('Pad diameter'), 1.6, 0.6, 4),
     ],
     build: (v) => F.dip({ pins: v.pins - (v.pins % 2), rowSpacing: v.rowSpacing, pitch: v.pitch, drill: v.drill, pad: v.pad }),
   }),
   wizard({
     id: 'header', name: 'Pin header',
     fields: [
-      select('rows', 'Rows', opts([1, 2]), 1), int('cols', 'Pins per row', 4, 1, 50), len('pitch', 'Pitch', 2.54, 1.0, 5.08),
-      len('drill', 'Drill', 1.0, 0.3, 3), len('pad', 'Pad diameter', 1.7, 0.6, 4),
+      select('rows', $t('Rows'), opts([1, 2]), 1), int('cols', $t('Pins per row'), 4, 1, 50), len('pitch', $t('Pitch'), 2.54, 1.0, 5.08),
+      len('drill', $t('Drill'), 1.0, 0.3, 3), len('pad', $t('Pad diameter'), 1.7, 0.6, 4),
     ],
     build: (v) => F.header({ rows: Number(v.rows), cols: v.cols, pitch: v.pitch, drill: v.drill, pad: v.pad }),
   }),
   wizard({
     id: 'radial', name: 'Radial capacitor',
     fields: [
-      len('d', 'Diameter', 5, 3, 30), len('pitch', 'Lead spacing', 2.0, 1.5, 12.5), len('height', 'Height', 11, 3, 60),
-      len('drill', 'Drill', 0.8, 0.4, 2.5), len('pad', 'Pad diameter', 1.6, 0.8, 4),
+      len('d', $t('Diameter'), 5, 3, 30), len('pitch', $t('Lead spacing'), 2.0, 1.5, 12.5), len('height', $t('Height'), 11, 3, 60),
+      len('drill', $t('Drill'), 0.8, 0.4, 2.5), len('pad', $t('Pad diameter'), 1.6, 0.8, 4),
     ],
     build: (v) => F.radialCap(v),
   }),
   wizard({
     id: 'axial', name: 'Axial (resistor, diode)',
     fields: [
-      len('pitch', 'Lead spacing', 10.16, 5, 30), len('bodyL', 'Body length', 6.3, 2, 25), len('bodyD', 'Body diameter', 2.5, 1, 10),
-      len('drill', 'Drill', 0.8, 0.4, 2.5), len('pad', 'Pad diameter', 1.6, 0.8, 4),
-      select('polarized', 'Polarized', [{ value: false, label: 'No' }, { value: true, label: 'Yes (pad 1 cathode)' }], false),
+      len('pitch', $t('Lead spacing'), 10.16, 5, 30), len('bodyL', $t('Body length'), 6.3, 2, 25), len('bodyD', $t('Body diameter'), 2.5, 1, 10),
+      len('drill', $t('Drill'), 0.8, 0.4, 2.5), len('pad', $t('Pad diameter'), 1.6, 0.8, 4),
+      select('polarized', $t('Polarized'), [{ value: false, label: $t('No') }, { value: true, label: $t('Yes (pad 1 cathode)') }], false),
     ],
     build: (v) => F.axial({ ...v, polarized: v.polarized === true || v.polarized === 'true' }),
   }),
@@ -112,7 +113,7 @@ export const FOOTPRINT_WIZARDS = [
   wizard({ id: 'to220', name: 'TO-220 vertical', fields: [], build: () => F.to220() }),
   wizard({
     id: 'mountingHole', name: 'Mounting hole',
-    fields: [len('drill', 'Drill', 3.2, 0.5, 10), len('pad', 'Copper ring diameter (0 = non-plated)', 6.0, 0, 20)],
+    fields: [len('drill', $t('Drill'), 3.2, 0.5, 10), len('pad', $t('Copper ring diameter (0 = non-plated)'), 6.0, 0, 20)],
     build: (v) => F.mountingHole(v),
   }),
 ];
@@ -169,14 +170,14 @@ export function parsePinTable(text) {
     const cols = line.split(/\t|;|,/).map((c) => c.trim());
     if (i === 0 && /^(pin|num|number|#|no\.?)$/i.test(cols[0])) return;
     const [num, name = '', type = '', side = ''] = cols;
-    if (!num) { errors.push(`Line ${i + 1}: missing pin number`); return; }
-    if (seen.has(num)) { errors.push(`Line ${i + 1}: pin ${num} is listed twice`); return; }
+    if (!num) { errors.push($t('Line {0}: missing pin number', i + 1)); return; }
+    if (seen.has(num)) { errors.push($t('Line {0}: pin {1} is listed twice', i + 1, num)); return; }
     seen.add(num);
     const t = normalizeType(type);
-    if (type && !t) errors.push(`Line ${i + 1}: unknown pin type "${type}", using passive`);
+    if (type && !t) errors.push($t('Line {0}: unknown pin type "{1}", using passive', i + 1, type));
     const pin = { num, name: name || num, type: t || (GROUNDISH.test(name) || SUPPLYISH.test(name) ? 'power' : 'passive') };
     const s = SIDE_ALIASES[side.toLowerCase()];
-    if (side && !s) errors.push(`Line ${i + 1}: unknown side "${side}"`);
+    if (side && !s) errors.push($t('Line {0}: unknown side "{1}"', i + 1, side));
     pin.side = s || defaultSide(pin);
     pins.push(pin);
   });
@@ -190,10 +191,10 @@ export function comparePinNums(a, b) {
 
 export const SYMBOL_WIZARD = {
   fields: [
-    { key: 'name', label: 'Component name', type: 'text', default: 'New component' },
-    { key: 'prefix', label: 'Designator prefix', type: 'text', default: 'U' },
-    { key: 'minWidth', label: 'Minimum body width (mil)', type: 'int', default: 600, min: 400, max: 4000, step: 200 },
-    { key: 'sort', label: 'Order pins', type: 'select', options: [{ value: 'table', label: 'As listed' }, { value: 'number', label: 'By number' }], default: 'table' },
+    { key: 'name', label: $t('Component name'), type: 'text', default: $t('New component') },
+    { key: 'prefix', label: $t('Designator prefix'), type: 'text', default: 'U' },
+    { key: 'minWidth', label: $t('Minimum body width (mil)'), type: 'int', default: 600, min: 400, max: 4000, step: 200 },
+    { key: 'sort', label: $t('Order pins'), type: 'select', options: [{ value: 'table', label: $t('As listed') }, { value: 'number', label: $t('By number') }], default: 'table' },
   ],
   /**
    * pins: [{num, name, type, side}]. Returns a Symbol with the pins grouped by

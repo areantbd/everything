@@ -8,6 +8,7 @@
 // Component settings live in a 'libmeta' object in the symbol store and
 // footprint settings in an 'fpmeta' object in the footprint store.
 
+import { $t } from '../i18n/index.js';
 import { mil, mm } from '../core/units.js';
 import { bboxEmpty, bboxAdd, bboxUnion, bboxValid, distPointSeg, distPointArc, pointInPoly, makeTransform } from '../core/geom.js';
 import { graphicBox, textBox } from '../model/sch.js';
@@ -89,7 +90,7 @@ export function objectsToDef(symbolObjs, footprintObjs) {
   // The "Has a footprint" switch decides; while it is unset (a symbol-only
   // component), drawing pads or graphics adds a footprint.
   if (fpmeta.enabled ?? (pads.length > 0 || graphics.length > 0)) {
-    footprint = { name: fpmeta.name || meta.name || 'Footprint', pads, graphics };
+    footprint = { name: fpmeta.name || meta.name || $t('Footprint'), pads, graphics };
     if (fpmeta.description) footprint.description = fpmeta.description;
     const courtyard = drawnCourtyard(graphics) || fpmeta.courtyard;
     if (courtyard) footprint.courtyard = { ...courtyard };
@@ -286,30 +287,30 @@ export function validateComponent(def) {
   const out = [];
   const pins = def.symbol?.pins || [];
   const pads = def.footprint?.pads || [];
-  if (!pins.length) out.push({ severity: 'warning', message: 'The symbol has no pins.' });
+  if (!pins.length) out.push({ severity: 'warning', message: $t('The symbol has no pins.') });
   const seen = new Map();
   for (const p of pins) seen.set(p.num, (seen.get(p.num) || 0) + 1);
   const dupPins = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
-  if (dupPins.length) out.push({ severity: 'error', message: `Duplicate pin numbers: ${dupPins.join(', ')}` });
-  if (pins.some((p) => !p.num)) out.push({ severity: 'error', message: 'Some pins have no number.' });
-  if (!def.prefix) out.push({ severity: 'warning', message: 'The designator prefix is empty.' });
+  if (dupPins.length) out.push({ severity: 'error', message: $t('Duplicate pin numbers: {0}', dupPins.join(', ')) });
+  if (pins.some((p) => !p.num)) out.push({ severity: 'error', message: $t('Some pins have no number.') });
+  if (!def.prefix) out.push({ severity: 'warning', message: $t('The designator prefix is empty.') });
   if (def.footprint) {
     const padNums = new Map();
     for (const p of pads) if (p.num) padNums.set(p.num, (padNums.get(p.num) || 0) + 1);
     const map = def.pinMap || {};
     const padFor = (n) => map[n] ?? n;
     const noPad = pins.map((p) => p.num).filter((n) => n && !padNums.has(padFor(n)));
-    if (noPad.length) out.push({ severity: 'warning', message: `Pins without a pad: ${[...new Set(noPad)].join(', ')}` });
+    if (noPad.length) out.push({ severity: 'warning', message: $t('Pins without a pad: {0}', [...new Set(noPad)].join(', ')) });
     const pinPads = new Set(pins.map((p) => padFor(p.num)));
     const noPin = [...padNums.keys()].filter((n) => !pinPads.has(n));
-    if (noPin.length) out.push({ severity: 'info', message: `Pads without a pin: ${noPin.join(', ')}` });
+    if (noPin.length) out.push({ severity: 'info', message: $t('Pads without a pin: {0}', noPin.join(', ')) });
     const dupPads = [...padNums].filter(([, n]) => n > 1).map(([k]) => k);
-    if (dupPads.length && !def.footprint.dupPads) out.push({ severity: 'warning', message: `Pads sharing a number: ${dupPads.join(', ')}` });
+    if (dupPads.length && !def.footprint.dupPads) out.push({ severity: 'warning', message: $t('Pads sharing a number: {0}', dupPads.join(', ')) });
     const clash = overlappingPads(pads);
-    if (clash) out.push({ severity: 'error', message: `Pads ${clash[0]} and ${clash[1]} overlap, shorting them together.` });
-    for (const p of pads) if (p.side === 'thru' && !(p.drill > 0)) { out.push({ severity: 'error', message: `Pad ${p.num || '?'} is through-hole without a drill.` }); break; }
+    if (clash) out.push({ severity: 'error', message: $t('Pads {0} and {1} overlap, shorting them together.', clash[0], clash[1]) });
+    for (const p of pads) if (p.side === 'thru' && !(p.drill > 0)) { out.push({ severity: 'error', message: $t('Pad {0} is through-hole without a drill.', p.num || '?') }); break; }
     // A non-plated hole has no copper ring, so its pad is the hole itself.
-    for (const p of pads) if (p.side === 'thru' && p.plated !== false && p.drill >= Math.min(p.w, p.shape === 'round' ? p.w : p.h)) { out.push({ severity: 'error', message: `Pad ${p.num || '?'} has a hole as large as the pad.` }); break; }
+    for (const p of pads) if (p.side === 'thru' && p.plated !== false && p.drill >= Math.min(p.w, p.shape === 'round' ? p.w : p.h)) { out.push({ severity: 'error', message: $t('Pad {0} has a hole as large as the pad.', p.num || '?') }); break; }
   }
   return out;
 }

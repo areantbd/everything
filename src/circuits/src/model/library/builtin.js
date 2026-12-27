@@ -481,7 +481,7 @@ export function cloneDef(def) {
 // Natural order, so "Header 1x2" comes before "Header 1x10".
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-const FIELD_WEIGHTS = [['name', 5], ['id', 4], ['footprint', 4], ['value', 3], ['keywords', 3], ['category', 2], ['description', 1]];
+const FIELD_WEIGHTS = [['name', 5], ['id', 4], ['footprint', 4], ['value', 3], ['keywords', 3], ['category', 2], ['description', 1], ['local', 4]];
 let searchIndex = null;
 
 function buildIndex() {
@@ -502,14 +502,17 @@ function buildIndex() {
 /**
  * Searches definitions (built-in by default). Every query token must match
  * some field; matches in names, ids and footprints rank above descriptions,
- * and word starts rank above substrings.
+ * and word starts rank above substrings. `localText` gives a definition's text
+ * in the interface language, searched as well.
  */
-export function searchComponents(query = '', category = null, defs = null) {
+export function searchComponents(query = '', category = null, defs = null, localText = null) {
   if (!searchIndex) buildIndex();
+  const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const index = defs ? defs.map((d) => ({ def: d, fields: {
     name: (d.name || '').toLowerCase(), id: (d.id || '').toLowerCase(), footprint: (d.footprint?.name || '').toLowerCase(),
     value: (d.value || '').toLowerCase(), keywords: (d.keywords || []).join(' ').toLowerCase(),
     category: (d.category || '').toLowerCase(), description: (d.description || '').toLowerCase(),
+    local: localText ? fold(localText(d)) : '',
   } })) : searchIndex;
   const tokens = String(query).toLowerCase().split(/[\s,]+/).filter(Boolean);
   const out = [];
@@ -520,8 +523,8 @@ export function searchComponents(query = '', category = null, defs = null) {
     for (const tok of tokens) {
       let best = 0;
       for (const [field, w] of FIELD_WEIGHTS) {
-        const text = entry.fields[field];
-        const at = text.indexOf(tok);
+        const text = entry.fields[field] || '';
+        const at = text.indexOf(field === 'local' ? fold(tok) : tok);
         if (at < 0) continue;
         const wordStart = at === 0 || /[\s\-_/.(]/.test(text[at - 1]);
         const s = w + (wordStart ? 1 : 0) + (text === tok ? 2 : 0);

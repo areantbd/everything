@@ -2,6 +2,7 @@
 // browser, component editor thumbnails). Small and static, so a 2D canvas is
 // the right tool here rather than another WebGL context.
 
+import { $t } from '../i18n/index.js';
 import { placeSymbol, placeFootprint } from '../model/place.js';
 import { symbolBox } from '../model/sch.js';
 import { footprintBox } from '../model/pcb.js';
@@ -105,7 +106,7 @@ export function drawFootprintPreview(canvas, def, theme = 'light') {
     ctx.fillStyle = '#9a9a9a';
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('No footprint', w / 2, h / 2);
+    ctx.fillText($t('No footprint'), w / 2, h / 2);
     return;
   }
   const comp = { x: 0, y: 0, rot: 0, side: 'top', padNets: {} };

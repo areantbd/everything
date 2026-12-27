@@ -3,6 +3,8 @@
 // its own undoable store; saving writes the definition back to the project
 // library (updating every placed copy) and to My library.
 
+import { $t } from '../i18n/index.js';
+import { layerName, pinTypeLabel, categoryLabel } from '../ui/names.js';
 import { CanvasView } from './view.js';
 import { SelectTool } from './select-tool.js';
 import { PinTool, PadTool, ShapeTool } from './lib-tools.js';
@@ -25,14 +27,13 @@ import { openDialog, buildForm } from '../ui/dialog.js';
 import { MIXED } from '../ui/panels/properties.js';
 import { mil, mm, SCH_GRID, snap, formatLength, parseLength } from '../core/units.js';
 import { bboxContains, bboxIntersects, bboxValid, bboxUnion, bboxEmpty, simplifyPolyline } from '../core/geom.js';
-import { LAYERS } from '../model/layers.js';
-import { PIN_TYPES, PIN_TYPE_LABELS } from '../model/schema.js';
+import { PIN_TYPES } from '../model/schema.js';
 import { CATEGORIES, findComponent } from '../model/library/builtin.js';
 import { overlappingPads } from '../model/library/footprints.js';
 import { PIN_TEXT, SCH_TEXT, LINE_W } from '../model/sch.js';
 
 const PIN_NUM_TEXT = mil(50);
-const SIDE_OPTIONS = [['0', 'Left (points right)'], ['180', 'Right (points left)'], ['270', 'Top (points down)'], ['90', 'Bottom (points up)']];
+const SIDE_OPTIONS = [['0', $t('Left (points right)')], ['180', $t('Right (points left)')], ['270', $t('Top (points down)')], ['90', $t('Bottom (points up)')]];
 
 /** A component being edited: two stores plus the component's identity. */
 export class LibDoc extends Emitter {
@@ -56,7 +57,7 @@ export class LibDoc extends Emitter {
   get store() { return this.mode === 'symbol' ? this.symStore : this.fpStore; }
   get meta() { return this.symStore.get('libmeta') || {}; }
   get fpMeta() { return this.fpStore.get('fpmeta') || {}; }
-  get name() { return this.meta.name || 'Component'; }
+  get name() { return this.meta.name || $t('Component'); }
   get dirty() { return this.isNew || this.symStore.dirty || this.fpStore.dirty; }
 
   *items() { for (const o of this.store.all()) if (!LIB_META_TYPES.has(o.t)) yield o; }
@@ -77,7 +78,7 @@ export class LibDoc extends Emitter {
 
 export class LibEditor extends CanvasView {
   constructor(app, project, libDoc) {
-    super(app, { label: `Component ${libDoc.name}` });
+    super(app, { label: $t('Component {0}', libDoc.name) });
     this.kind = 'lib';
     this.project = project;
     this.doc = libDoc;
@@ -115,8 +116,8 @@ export class LibEditor extends CanvasView {
   // ---- Chrome: mode tabs and footprint layers ----
 
   _buildChrome() {
-    this.modeBar = h('div.lib-modes', { role: 'tablist', 'aria-label': 'Component views' });
-    this.layerBar = h('div.layer-tabs', { role: 'tablist', 'aria-label': 'Footprint layers' });
+    this.modeBar = h('div.lib-modes', { role: 'tablist', 'aria-label': $t('Component views') });
+    this.layerBar = h('div.layer-tabs', { role: 'tablist', 'aria-label': $t('Footprint layers') });
     this.statusLine = h('div.lib-status', { 'aria-live': 'polite' });
     this.el.prepend(this.modeBar);
     this.el.append(this.layerBar, this.statusLine);
@@ -136,19 +137,19 @@ export class LibEditor extends CanvasView {
 
   _renderChrome() {
     clear(this.modeBar);
-    for (const [m, label, ico] of [['symbol', 'Symbol', 'symbol'], ['footprint', 'Footprint', 'footprint']]) {
+    for (const [m, label, ico] of [['symbol', $t('Symbol'), 'symbol'], ['footprint', $t('Footprint'), 'footprint']]) {
       const sel = this.mode === m;
       this.modeBar.append(h('button', { type: 'button', role: 'tab', 'aria-selected': String(sel), tabindex: sel ? 0 : -1, onClick: () => this.setMode(m) }, icon(ico, 14), label));
     }
     this.modeBar.append(h('span', { style: { flex: '1' } }),
-      h('button.btn.sm', { type: 'button', onClick: () => this.app.commands.run('libed.validate') }, icon('list-checks', 13), 'Check'),
-      h('button.btn.sm.primary', { type: 'button', onClick: () => this.save() }, icon('save', 13), 'Save to project'));
+      h('button.btn.sm', { type: 'button', onClick: () => this.app.commands.run('libed.validate') }, icon('list-checks', 13), $t('Check')),
+      h('button.btn.sm.primary', { type: 'button', onClick: () => this.save() }, icon('save', 13), $t('Save to project')));
     this.layerBar.hidden = this.mode !== 'footprint';
     clear(this.layerBar);
     for (const l of FP_LAYERS) {
       const sel = l === this.activeLayer;
       this.layerBar.append(h('button.layer-tab', { type: 'button', role: 'tab', 'aria-selected': String(sel), tabindex: sel ? 0 : -1, onClick: () => this.setActiveLayer(l) },
-        h('span.swatch', { style: { background: layerColor(l, this.app.settings.get('layerColors')) } }), LAYERS[l].name));
+        h('span.swatch', { style: { background: layerColor(l, this.app.settings.get('layerColors')) } }), layerName(l)));
     }
     this._renderStatus();
   }
@@ -156,7 +157,7 @@ export class LibEditor extends CanvasView {
   _renderStatus() {
     const issues = validateComponent(this.doc.toDef()).filter((m) => m.severity !== 'info');
     const kind = !issues.length ? 'ok' : issues.some((m) => m.severity === 'error') ? 'error' : 'warning';
-    const text = issues.length ? issues.map((m) => m.message).join(' ') : 'No problems found';
+    const text = issues.length ? issues.map((m) => m.message).join(' ') : $t('No problems found');
     // The line is a live region: replacing it with the same words would have
     // a screen reader repeat them after every edit.
     if (this._statusShown === `${kind}:${text}`) return;
@@ -178,7 +179,7 @@ export class LibEditor extends CanvasView {
     this.emit('selection', this.selection);
     this.app.updateStatus?.();
     this.app.refreshMenus?.();
-    this.announce(`${m === 'symbol' ? 'Symbol' : 'Footprint'} view`);
+    this.announce($t('{0} view', m === 'symbol' ? $t('Symbol') : $t('Footprint')));
   }
 
   setActiveLayer(l) {
@@ -191,32 +192,32 @@ export class LibEditor extends CanvasView {
     this.activeBar?.remove();
     const sym = this.mode === 'symbol';
     const tools = sym ? [
-      ['select', 'pointer', 'Select', () => this.endTool()],
+      ['select', 'pointer', $t('Select'), () => this.endTool()],
       ['|'],
-      ['pin', 'pin', 'Pin', () => this.startTool('pin')],
-      ['line', 'line-tool', 'Line', () => this.startTool('line')],
-      ['rect', 'square', 'Rectangle', () => this.startTool('rect')],
-      ['circle', 'circle', 'Circle', () => this.startTool('circle')],
-      ['arc', 'arc-tool', 'Arc', () => this.startTool('arc')],
-      ['poly', 'region', 'Polygon', () => this.startTool('poly')],
-      ['text', 'text', 'Text', () => this.startTool('text')],
+      ['pin', 'pin', $t('Pin'), () => this.startTool('pin')],
+      ['line', 'line-tool', $t('Line'), () => this.startTool('line')],
+      ['rect', 'square', $t('Rectangle'), () => this.startTool('rect')],
+      ['circle', 'circle', $t('Circle'), () => this.startTool('circle')],
+      ['arc', 'arc-tool', $t('Arc'), () => this.startTool('arc')],
+      ['poly', 'region', $t('Polygon'), () => this.startTool('poly')],
+      ['text', 'text', $t('Text'), () => this.startTool('text')],
       ['|'],
-      ['pins', 'table', 'Pin table', () => this.pinTableDialog()],
+      ['pins', 'table', $t('Pin table'), () => this.pinTableDialog()],
     ] : [
-      ['select', 'pointer', 'Select', () => this.endTool()],
+      ['select', 'pointer', $t('Select'), () => this.endTool()],
       ['|'],
-      ['pad', 'pad', 'Pad', () => this.startTool('pad')],
-      ['array', 'layout-grid', 'Pad array', () => this.padArrayDialog()],
-      ['line', 'line-tool', 'Line', () => this.startTool('line')],
-      ['rect', 'square', 'Rectangle', () => this.startTool('rect')],
-      ['circle', 'circle', 'Circle', () => this.startTool('circle')],
-      ['arc', 'arc-tool', 'Arc', () => this.startTool('arc')],
-      ['poly', 'region', 'Polygon', () => this.startTool('poly')],
-      ['text', 'text', 'Text', () => this.startTool('text')],
+      ['pad', 'pad', $t('Pad'), () => this.startTool('pad')],
+      ['array', 'layout-grid', $t('Pad array'), () => this.padArrayDialog()],
+      ['line', 'line-tool', $t('Line'), () => this.startTool('line')],
+      ['rect', 'square', $t('Rectangle'), () => this.startTool('rect')],
+      ['circle', 'circle', $t('Circle'), () => this.startTool('circle')],
+      ['arc', 'arc-tool', $t('Arc'), () => this.startTool('arc')],
+      ['poly', 'region', $t('Polygon'), () => this.startTool('poly')],
+      ['text', 'text', $t('Text'), () => this.startTool('text')],
       ['|'],
-      ['courtyard', 'select-rect', 'Fit courtyard', () => this.fitCourtyard()],
+      ['courtyard', 'select-rect', $t('Fit courtyard'), () => this.fitCourtyard()],
     ];
-    const bar = h('div.activebar', { role: 'toolbar', 'aria-label': sym ? 'Symbol tools' : 'Footprint tools' });
+    const bar = h('div.activebar', { role: 'toolbar', 'aria-label': sym ? $t('Symbol tools') : $t('Footprint tools') });
     this.toolButtons = new Map();
     for (const [id, ico, label, run] of tools) {
       if (id === '|') { bar.append(h('span.ab-sep', { role: 'separator' })); continue; }
@@ -268,7 +269,7 @@ export class LibEditor extends CanvasView {
       const s = mil(20);
       b.line(o.x - s, o.y, o.x + s, o.y, 0, c);
       b.line(o.x, o.y - s, o.x, o.y + s, 0, c);
-      b.text(o.which === 'designator' ? `${meta.prefix || 'U'}?` : meta.value || 'Value', o.x, o.y, SCH_TEXT, c);
+      b.text(o.which === 'designator' ? `${meta.prefix || 'U'}?` : meta.value || $t('Value'), o.x, o.y, SCH_TEXT, c);
       return;
     }
     if (GRAPHIC_TYPES.has(o.t)) {
@@ -375,7 +376,7 @@ export class LibEditor extends CanvasView {
     this._rebuildSelection();
     this.requestRender(true);
     this.emit('selection', this.selection);
-    if (ids.length) this.announce(`${ids.length} object${ids.length === 1 ? '' : 's'} selected`);
+    if (ids.length) this.announce($t('{0} object{1} selected', ids.length, ids.length === 1 ? '' : 's'));
   }
 
   toggleSelection(id) {
@@ -435,7 +436,7 @@ export class LibEditor extends CanvasView {
         ed._endMove();
         if (!dx && !dy && !ops.length) return;
         const objs = transformed();
-        store.transact(ids.length === 1 ? 'Move' : `Move ${ids.length} objects`, (s) => { for (const o of objs) s.update(o.id, o); });
+        store.transact(ids.length === 1 ? $t('Move') : $t('Move {0} objects', ids.length), (s) => { for (const o of objs) s.update(o.id, o); });
       },
       cancel() { ops = []; dx = dy = 0; ed._endMove(); },
     };
@@ -449,7 +450,7 @@ export class LibEditor extends CanvasView {
 
   nudge(dx, dy) {
     const ids = [...this.selection];
-    this.doc.store.transact('Nudge', (s) => { for (const id of ids) { const o = s.get(id); if (o) s.update(id, translateLib(o, dx, dy)); } }, { mergeKey: `nudge:${ids.join(',')}` });
+    this.doc.store.transact($t('Nudge'), (s) => { for (const id of ids) { const o = s.get(id); if (o) s.update(id, translateLib(o, dx, dy)); } }, { mergeKey: `nudge:${ids.join(',')}` });
   }
 
   _selectionCenter() {
@@ -463,19 +464,19 @@ export class LibEditor extends CanvasView {
   rotateSelection(deg = 90) {
     const c = this._selectionCenter();
     if (!c) return;
-    this.doc.store.transact('Rotate', (s) => { for (const o of this.selectedObjects()) s.update(o.id, rotateLib(o, c.x, c.y, deg)); });
+    this.doc.store.transact($t('Rotate'), (s) => { for (const o of this.selectedObjects()) s.update(o.id, rotateLib(o, c.x, c.y, deg)); });
   }
 
   mirrorSelection(axis) {
     const c = this._selectionCenter();
     if (!c) return;
-    this.doc.store.transact('Mirror', (s) => { for (const o of this.selectedObjects()) s.update(o.id, mirrorLib(o, c.x, c.y, axis)); });
+    this.doc.store.transact($t('Mirror'), (s) => { for (const o of this.selectedObjects()) s.update(o.id, mirrorLib(o, c.x, c.y, axis)); });
   }
 
   deleteSelection() {
     const ids = [...this.selection];
     if (!ids.length) return;
-    this.doc.store.transact(ids.length === 1 ? 'Delete' : `Delete ${ids.length} objects`, (s) => { for (const id of ids) s.remove(id); });
+    this.doc.store.transact(ids.length === 1 ? $t('Delete') : $t('Delete {0} objects', ids.length), (s) => { for (const id of ids) s.remove(id); });
     this.setSelection([]);
   }
 
@@ -494,10 +495,10 @@ export class LibEditor extends CanvasView {
     const ed = this;
     this.setTool({
       name: 'paste', cursor: 'crosshair',
-      hint: () => 'Click to paste. Esc cancels',
+      hint: () => $t('Click to paste. Esc cancels'),
       click(ev) {
         const ids = [];
-        ed.doc.store.transact('Paste', (s) => { for (const o of clip.objects) { const n = { ...translateLib(o, ev.x, ev.y), id: uid() }; s.add(n); ids.push(n.id); } });
+        ed.doc.store.transact($t('Paste'), (s) => { for (const o of clip.objects) { const n = { ...translateLib(o, ev.x, ev.y), id: uid() }; s.add(n); ids.push(n.id); } });
         ed.endTool();
         ed.setSelection(ids);
       },
@@ -551,7 +552,7 @@ export class LibEditor extends CanvasView {
     this.hidden.delete(v.id);
     this._dirtyMain = true;
     const o = this.doc.store.get(v.id);
-    if (commit && o) this.doc.store.transact('Move corner', (s) => s.update(v.id, this._moveVertex(o, v.index, v.x, v.y)));
+    if (commit && o) this.doc.store.transact($t('Move corner'), (s) => s.update(v.id, this._moveVertex(o, v.index, v.x, v.y)));
     this.requestRender(true);
   }
 
@@ -601,41 +602,41 @@ export class LibEditor extends CanvasView {
     const t = this.padTemplate;
     const len = (key, label, v) => ({
       key, label: `${label} (mm)`, type: 'text', value: formatLength(v, 'mm', { suffix: false }),
-      parse: (s) => { const n = parseLength(s, 'mm'); return n > 0 ? n : null; }, error: 'enter a length greater than zero',
+      parse: (s) => { const n = parseLength(s, 'mm'); return n > 0 ? n : null; }, error: $t('enter a length greater than zero'),
     });
     const count = (v) => (Number.isInteger(Number(v)) ? Number(v) : NaN);
     const form = buildForm([
-      { key: 'rows', label: 'Rows', type: 'number', value: 4, min: 1, max: 100, parse: count, error: 'enter a whole number from 1 to 100' },
-      { key: 'cols', label: 'Columns', type: 'number', value: 2, min: 1, max: 100, parse: count, error: 'enter a whole number from 1 to 100' },
-      len('pitchX', 'Column spacing', mm(7.62)),
-      len('pitchY', 'Row spacing', mm(2.54)),
-      { key: 'start', label: 'First number', type: 'number', value: Number(this.nextPadNumber()), min: 0, parse: count, error: 'enter a whole number' },
-      { key: 'order', label: 'Numbering', type: 'select', value: 'around', options: [['around', 'Around (down the left, up the right)'], ['rows', 'Row by row'], ['columns', 'Column by column']] },
-      { key: 'side', label: 'Pads', type: 'select', value: t.side === 'thru' ? 'thru' : 'top', options: [['thru', 'Through hole'], ['top', 'Surface mount']] },
-      len('w', 'Pad width', t.side === 'thru' ? t.w : mm(1.6)),
-      len('h', 'Pad height', t.side === 'thru' ? t.h : mm(1.6)),
-      len('drill', 'Hole (through hole)', t.drill || mm(0.8)),
+      { key: 'rows', label: $t('Rows'), type: 'number', value: 4, min: 1, max: 100, parse: count, error: $t('enter a whole number from 1 to 100') },
+      { key: 'cols', label: $t('Columns'), type: 'number', value: 2, min: 1, max: 100, parse: count, error: $t('enter a whole number from 1 to 100') },
+      len('pitchX', $t('Column spacing'), mm(7.62)),
+      len('pitchY', $t('Row spacing'), mm(2.54)),
+      { key: 'start', label: $t('First number'), type: 'number', value: Number(this.nextPadNumber()), min: 0, parse: count, error: $t('enter a whole number') },
+      { key: 'order', label: $t('Numbering'), type: 'select', value: 'around', options: [['around', $t('Around (down the left, up the right)')], ['rows', $t('Row by row')], ['columns', $t('Column by column')]] },
+      { key: 'side', label: $t('Pads'), type: 'select', value: t.side === 'thru' ? 'thru' : 'top', options: [['thru', $t('Through hole')], ['top', $t('Surface mount')]] },
+      len('w', $t('Pad width'), t.side === 'thru' ? t.w : mm(1.6)),
+      len('h', $t('Pad height'), t.side === 'thru' ? t.h : mm(1.6)),
+      len('drill', $t('Hole (through hole)'), t.drill || mm(0.8)),
     ]);
     const err = h('div.small.sev-error', { role: 'alert' });
     await openDialog({
-      title: 'Pad array',
-      body: [h('p.muted', 'Adds a grid of pads centred on the origin. The first pad of a through-hole array is square.'), form.el, err],
-      actions: [{ label: 'Cancel' }, {
-        label: 'Add pads', primary: true,
+      title: $t('Pad array'),
+      body: [h('p.muted', $t('Adds a grid of pads centred on the origin. The first pad of a through-hole array is square.')), form.el, err],
+      actions: [{ label: $t('Cancel') }, {
+        label: $t('Add pads'), primary: true,
         run: () => {
           const msg = form.validate();
           if (msg) { err.textContent = msg; return false; }
           const v = form.values();
           const thru = v.side === 'thru';
-          if (thru && v.drill >= Math.min(v.w, v.h)) { err.textContent = 'The hole must be smaller than the pad.'; return false; }
+          if (thru && v.drill >= Math.min(v.w, v.h)) { err.textContent = $t('The hole must be smaller than the pad.'); return false; }
           const pads = padArray({
             rows: v.rows, cols: v.cols, pitchX: v.pitchX, pitchY: v.pitchY, start: v.start, order: v.order,
             template: { shape: thru ? 'round' : 'roundrect', w: v.w, h: v.h, side: v.side, drill: thru ? v.drill : 0, plated: true, rot: 0, radius: 0.25, firstSquare: thru },
           });
           const clash = overlappingPads(pads);
-          if (clash) { err.textContent = `Pads ${clash[0]} and ${clash[1]} would overlap. Increase the spacing or make the pads smaller.`; return false; }
+          if (clash) { err.textContent = $t('Pads {0} and {1} would overlap. Increase the spacing or make the pads smaller.', clash[0], clash[1]); return false; }
           const ids = [];
-          this.doc.store.transact('Add pad array', (s) => { for (const p of pads) { const n = s.add({ ...p, id: uid() }); ids.push(n.id); } });
+          this.doc.store.transact($t('Add pad array'), (s) => { for (const p of pads) { const n = s.add({ ...p, id: uid() }); ids.push(n.id); } });
           this.setSelection(ids);
           this.fitAll();
           return true;
@@ -648,13 +649,13 @@ export class LibEditor extends CanvasView {
     if (this.mode !== 'footprint') this.setMode('footprint');
     const objs = [...this.doc.fpStore.all()];
     const c = courtyardFor(objs);
-    if (!c) { this.app.toast('Add pads first: the courtyard is fitted around them.', { kind: 'info' }); return; }
-    this.doc.fpStore.transact('Fit courtyard', (s) => {
+    if (!c) { this.app.toast($t('Add pads first: the courtyard is fitted around them.'), { kind: 'info' }); return; }
+    this.doc.fpStore.transact($t('Fit courtyard'), (s) => {
       for (const o of objs) if (o.layer === 'courtyard' && o.t === 'rect') s.remove(o.id);
       s.update('fpmeta', { courtyard: c, enabled: true });
       s.add({ t: 'rect', ...c, w: mm(0.05), layer: 'courtyard', id: uid() });
     });
-    this.app.toast('Courtyard fitted around the pads with a 0.25 mm margin.', { timeout: 2500 });
+    this.app.toast($t('Courtyard fitted around the pads with a 0.25 mm margin.'), { timeout: 2500 });
   }
 
   pinTableDialog() {
@@ -666,19 +667,19 @@ export class LibEditor extends CanvasView {
       clear(tbody);
       rows.forEach((p, i) => {
         const inp = (key, w, label) => {
-          const el = h('input', { type: 'text', value: key === 'length' ? formatLength(p.length, 'mil', { suffix: false }) : p[key] ?? '', 'aria-label': `${label} of pin ${i + 1}`, style: { width: w } });
+          const el = h('input', { type: 'text', value: key === 'length' ? formatLength(p.length, 'mil', { suffix: false }) : p[key] ?? '', 'aria-label': $t('{0} of pin {1}', label, i + 1), style: { width: w } });
           // On input, not change: Enter applies the table without the field losing focus.
           el.addEventListener('input', () => { if (key === 'length') { const v = parseLength(el.value, 'mil'); if (v > 0) p.length = v; } else p[key] = el.value.trim(); });
           return el;
         };
-        const type = h('select', { 'aria-label': `Type of pin ${i + 1}` }, PIN_TYPES.map((t) => h('option', { value: t, selected: t === p.type }, PIN_TYPE_LABELS[t])));
+        const type = h('select', { 'aria-label': $t('Type of pin {0}', i + 1) }, PIN_TYPES.map((t) => h('option', { value: t, selected: t === p.type }, pinTypeLabel(t))));
         type.addEventListener('change', () => { p.type = type.value; });
-        const side = h('select', { 'aria-label': `Side of pin ${i + 1}` }, SIDE_OPTIONS.map(([v, l]) => h('option', { value: v, selected: Number(v) === p.rot }, l)));
+        const side = h('select', { 'aria-label': $t('Side of pin {0}', i + 1) }, SIDE_OPTIONS.map(([v, l]) => h('option', { value: v, selected: Number(v) === p.rot }, l)));
         side.addEventListener('change', () => { p.rot = Number(side.value); });
-        const hid = h('input', { type: 'checkbox', checked: !!p.hidden, 'aria-label': `Hide pin ${i + 1}` });
+        const hid = h('input', { type: 'checkbox', checked: !!p.hidden, 'aria-label': $t('Hide pin {0}', i + 1) });
         hid.addEventListener('change', () => { p.hidden = hid.checked; });
-        tbody.append(h('tr', h('td', inp('num', '60px', 'Number')), h('td', inp('name', '140px', 'Name')), h('td', type), h('td', side), h('td', inp('length', '60px', 'Length')), h('td', hid),
-          h('td', h('button.icon-btn.sm', { type: 'button', 'aria-label': `Remove pin ${p.num}`, onClick: () => { rows.splice(i, 1); render(); } }, icon('trash', 13)))));
+        tbody.append(h('tr', h('td', inp('num', '60px', $t('Number'))), h('td', inp('name', '140px', $t('Name'))), h('td', type), h('td', side), h('td', inp('length', '60px', $t('Length'))), h('td', hid),
+          h('td', h('button.icon-btn.sm', { type: 'button', 'aria-label': $t('Remove pin {0}', p.num), onClick: () => { rows.splice(i, 1); render(); } }, icon('trash', 13)))));
       });
     };
     render();
@@ -694,16 +695,16 @@ export class LibEditor extends CanvasView {
       render();
     };
     openDialog({
-      title: 'Pin table', size: 'wide',
-      body: [h('p.muted', 'Edit every pin at once. Changing a side moves the pin direction; positions are kept, so tidy the layout on the canvas afterwards.'),
-        h('div.table-wrap', h('table.grid', h('thead', h('tr', h('th', 'Number'), h('th', 'Name'), h('th', 'Type'), h('th', 'Side'), h('th', 'Length (mil)'), h('th', 'Hidden'), h('th', h('span.sr-only', 'Actions')))), tbody))],
+      title: $t('Pin table'), size: 'wide',
+      body: [h('p.muted', $t('Edit every pin at once. Changing a side moves the pin direction; positions are kept, so tidy the layout on the canvas afterwards.')),
+        h('div.table-wrap', h('table.grid', h('thead', h('tr', h('th', $t('Number')), h('th', $t('Name')), h('th', $t('Type')), h('th', $t('Side')), h('th', $t('Length (mil)')), h('th', $t('Hidden')), h('th', h('span.sr-only', $t('Actions'))))), tbody))],
       actions: [
-        { label: 'Add pin', left: true, run: () => { add(); return false; } },
-        { label: 'Cancel' },
+        { label: $t('Add pin'), left: true, run: () => { add(); return false; } },
+        { label: $t('Cancel') },
         {
-          label: 'Apply', primary: true,
+          label: $t('Apply'), primary: true,
           run: () => {
-            store.transact('Edit pins', (s) => {
+            store.transact($t('Edit pins'), (s) => {
               const keep = new Set(rows.filter((r) => r.id).map((r) => r.id));
               for (const o of [...s.all()]) if (o.t === 'pin' && !keep.has(o.id)) s.remove(o.id);
               for (const r of rows) {
@@ -738,7 +739,7 @@ export class LibEditor extends CanvasView {
     this.doc.markSaved();
     this.app.renderTabs?.();
     this.app.updateTitle?.();
-    this.app.toast(errors.length ? `${def.name} saved with ${errors.length} problem${errors.length === 1 ? '' : 's'}: ${errors[0].message}` : `${def.name} saved to the project library.`, { kind: errors.length ? 'warning' : 'success', timeout: 4000 });
+    this.app.toast(errors.length ? $t('{0} saved with {1} problem{2}: {3}', def.name, errors.length, errors.length === 1 ? '' : 's', errors[0].message) : $t('{0} saved to the project library.', def.name), { kind: errors.length ? 'warning' : 'success', timeout: 4000 });
     return true;
   }
 
@@ -779,7 +780,7 @@ export class LibEditor extends CanvasView {
       sym ? null : { command: 'libed.courtyard' },
       { separator: true }, { command: sym ? 'libed.mode.footprint' : 'libed.mode.symbol' }, { command: 'view.fit' }, { command: 'libed.save' },
     ].filter(Boolean);
-    contextMenu(e, items, 'Component');
+    contextMenu(e, items, $t('Component'));
   }
 
   // ---- Properties ----
@@ -795,7 +796,7 @@ export class LibEditor extends CanvasView {
     const value = objs.every((o) => get(o) === v0) ? v0 : MIXED;
     return {
       label, type, options, value,
-      onChange: (v) => this.doc.store.transact(`Change ${label.toLowerCase()}`, (s) => {
+      onChange: (v) => this.doc.store.transact($t('Change {0}', label.toLowerCase()), (s) => {
         for (const o of objs) { const cur = s.get(o.id); if (cur) s.update(o.id, set(cur, v)); }
       }, { mergeKey: `${label}:${objs.map((o) => o.id).join(',')}` }),
     };
@@ -806,52 +807,52 @@ export class LibEditor extends CanvasView {
     const setMeta = (patch, label) => this.doc.symStore.transact(label, (s) => s.update('libmeta', patch), { mergeKey: `meta:${label}` });
     const setFp = (patch, label) => this.doc.fpStore.transact(label, (s) => s.update('fpmeta', patch), { mergeKey: `fp:${label}` });
     const body = fm.body || null;
-    const setBody = (patch) => setFp({ body: { w: mm(2), h: mm(2), height: mm(1), color: '#222222', shape: 'box', ...(fm.body || {}), ...patch } }, '3D body');
+    const setBody = (patch) => setFp({ body: { w: mm(2), h: mm(2), height: mm(1), color: '#222222', shape: 'box', ...(fm.body || {}), ...patch } }, $t('3D body'));
     const params = Object.entries(meta.params || {}).map(([k, v]) => `${k}=${v}`).join('\n');
     const def = this.doc.toDef();
     const cy = def.footprint?.courtyard;
     const issues = validateComponent(def);
     return {
-      title: 'Component',
+      title: $t('Component'),
       sections: [
         {
-          title: 'General',
+          title: $t('General'),
           fields: [
-            { label: 'Name', type: 'text', value: meta.name || '', onChange: (v) => setMeta({ name: v }, 'Name') },
-            { label: 'Designator prefix', type: 'text', value: meta.prefix || '', onChange: (v) => setMeta({ prefix: v.replace(/[^A-Za-z_]/g, '') }, 'Prefix') },
-            { label: 'Default value', type: 'text', value: meta.value || '', onChange: (v) => setMeta({ value: v }, 'Value') },
-            { label: 'Description', type: 'text', value: meta.description || '', onChange: (v) => setMeta({ description: v }, 'Description') },
-            { label: 'Category', type: 'select', value: meta.category || 'Miscellaneous', options: CATEGORIES.map((c) => [c, c]), onChange: (v) => setMeta({ category: v }, 'Category') },
-            { label: 'Keywords', type: 'text', value: (meta.keywords || []).join(', '), onChange: (v) => setMeta({ keywords: v.split(/[,\s]+/).filter(Boolean) }, 'Keywords') },
-            { label: 'Parameters', type: 'textarea', value: params, onChange: (v) => setMeta({ params: Object.fromEntries(v.split('\n').map((l) => l.split('=')).filter((p) => p[0]?.trim()).map(([k, ...r]) => [k.trim(), r.join('=').trim()])) }, 'Parameters') },
-            { label: 'Show pin names', type: 'bool', value: meta.showPinNames !== false, onChange: (v) => setMeta({ showPinNames: v ? undefined : false }, 'Pin names') },
-            { label: 'Show pin numbers', type: 'bool', value: meta.showPinNumbers !== false, onChange: (v) => setMeta({ showPinNumbers: v ? undefined : false }, 'Pin numbers') },
-            { label: 'Save', type: 'button', text: 'Save to project', onClick: () => this.save() },
+            { label: $t('Name'), type: 'text', value: meta.name || '', onChange: (v) => setMeta({ name: v }, $t('Name')) },
+            { label: $t('Designator prefix'), type: 'text', value: meta.prefix || '', onChange: (v) => setMeta({ prefix: v.replace(/[^A-Za-z_]/g, '') }, $t('Prefix')) },
+            { label: $t('Default value'), type: 'text', value: meta.value || '', onChange: (v) => setMeta({ value: v }, $t('Value')) },
+            { label: $t('Description'), type: 'text', value: meta.description || '', onChange: (v) => setMeta({ description: v }, $t('Description')) },
+            { label: $t('Category'), type: 'select', value: meta.category || 'Miscellaneous', options: CATEGORIES.map((c) => [c, categoryLabel(c)]), onChange: (v) => setMeta({ category: v }, $t('Category')) },
+            { label: $t('Keywords'), type: 'text', value: (meta.keywords || []).join(', '), onChange: (v) => setMeta({ keywords: v.split(/[,\s]+/).filter(Boolean) }, $t('Keywords')) },
+            { label: $t('Parameters'), type: 'textarea', value: params, onChange: (v) => setMeta({ params: Object.fromEntries(v.split('\n').map((l) => l.split('=')).filter((p) => p[0]?.trim()).map(([k, ...r]) => [k.trim(), r.join('=').trim()])) }, $t('Parameters')) },
+            { label: $t('Show pin names'), type: 'bool', value: meta.showPinNames !== false, onChange: (v) => setMeta({ showPinNames: v ? undefined : false }, $t('Pin names')) },
+            { label: $t('Show pin numbers'), type: 'bool', value: meta.showPinNumbers !== false, onChange: (v) => setMeta({ showPinNumbers: v ? undefined : false }, $t('Pin numbers')) },
+            { label: $t('Save'), type: 'button', text: $t('Save to project'), onClick: () => this.save() },
           ],
         },
         {
-          title: 'Footprint',
+          title: $t('Footprint'),
           fields: [
-            { label: 'Has a footprint', type: 'bool', value: !!def.footprint, onChange: (v) => setFp({ enabled: v }, 'Footprint') },
-            { label: 'Footprint name', type: 'text', value: fm.name || '', onChange: (v) => setFp({ name: v }, 'Footprint name') },
-            { label: 'Description', type: 'text', value: fm.description || '', onChange: (v) => setFp({ description: v }, 'Footprint description') },
-            { label: 'Courtyard', type: 'readonly', value: cy ? `${formatLength(cy.x2 - cy.x1, 'mm')} x ${formatLength(cy.y2 - cy.y1, 'mm')}` : 'None' },
-            { label: 'Fit', type: 'button', text: 'Fit courtyard to pads', onClick: () => this.fitCourtyard() },
+            { label: $t('Has a footprint'), type: 'bool', value: !!def.footprint, onChange: (v) => setFp({ enabled: v }, $t('Footprint')) },
+            { label: $t('Footprint name'), type: 'text', value: fm.name || '', onChange: (v) => setFp({ name: v }, $t('Footprint name')) },
+            { label: $t('Description'), type: 'text', value: fm.description || '', onChange: (v) => setFp({ description: v }, $t('Footprint description')) },
+            { label: $t('Courtyard'), type: 'readonly', value: cy ? `${formatLength(cy.x2 - cy.x1, 'mm')} x ${formatLength(cy.y2 - cy.y1, 'mm')}` : $t('None') },
+            { label: $t('Fit'), type: 'button', text: $t('Fit courtyard to pads'), onClick: () => this.fitCourtyard() },
           ],
         },
         {
-          title: '3D body',
+          title: $t('3D body'),
           fields: [
-            { label: 'Shape', type: 'select', value: body ? body.shape || 'box' : 'none', options: [['none', 'None'], ['box', 'Box'], ['cylinder', 'Cylinder']], onChange: (v) => (v === 'none' ? setFp({ body: undefined }, '3D body') : setBody({ shape: v })) },
-            body ? { label: 'Width', type: 'length', value: body.w, onChange: (v) => setBody({ w: Math.max(10_000, v) }) } : null,
-            body ? { label: 'Length', type: 'length', value: body.h, onChange: (v) => setBody({ h: Math.max(10_000, v) }) } : null,
-            body ? { label: 'Height', type: 'length', value: body.height, onChange: (v) => setBody({ height: Math.max(10_000, v) }) } : null,
-            body ? { label: 'Color', type: 'color', value: body.color || '#222222', onChange: (v) => setBody({ color: v }) } : null,
+            { label: $t('Shape'), type: 'select', value: body ? body.shape || 'box' : 'none', options: [['none', $t('None')], ['box', $t('Box')], ['cylinder', $t('Cylinder')]], onChange: (v) => (v === 'none' ? setFp({ body: undefined }, $t('3D body')) : setBody({ shape: v })) },
+            body ? { label: $t('Width'), type: 'length', value: body.w, onChange: (v) => setBody({ w: Math.max(10_000, v) }) } : null,
+            body ? { label: $t('Length'), type: 'length', value: body.h, onChange: (v) => setBody({ h: Math.max(10_000, v) }) } : null,
+            body ? { label: $t('Height'), type: 'length', value: body.height, onChange: (v) => setBody({ height: Math.max(10_000, v) }) } : null,
+            body ? { label: $t('Color'), type: 'color', value: body.color || '#222222', onChange: (v) => setBody({ color: v }) } : null,
           ].filter(Boolean),
         },
         {
-          title: 'Checks',
-          fields: issues.length ? issues.map((m) => ({ label: m.severity === 'error' ? 'Error' : m.severity === 'warning' ? 'Warning' : 'Note', type: 'readonly', value: m.message })) : [{ label: 'Status', type: 'readonly', value: 'No problems found' }],
+          title: $t('Checks'),
+          fields: issues.length ? issues.map((m) => ({ label: m.severity === 'error' ? $t('Error') : m.severity === 'warning' ? $t('Warning') : $t('Note'), type: 'readonly', value: m.message })) : [{ label: $t('Status'), type: 'readonly', value: $t('No problems found') }],
         },
       ],
     };
@@ -863,52 +864,52 @@ export class LibEditor extends CanvasView {
     const F = (o) => this._field(objs, o);
     const L = (label, key, min = 0) => F({ label, type: 'length', get: (o) => o[key], set: (o, v) => ({ [key]: Math.max(min, v) }) });
     const pos = [F({ label: 'X', type: 'length', get: (o) => o.x, set: (o, v) => ({ x: v }) }), F({ label: 'Y', type: 'length', get: (o) => o.y, set: (o, v) => ({ y: v }) })];
-    const names = { pin: 'Pin', pad: 'Pad', anchor: 'Label anchor', line: 'Line', rect: 'Rectangle', circle: 'Circle', arc: 'Arc', poly: 'Polygon', polyline: 'Polyline', text: 'Text' };
-    const title = t ? `${objs.length > 1 ? `${objs.length} ` : ''}${names[t]}${objs.length > 1 ? 's' : ''}` : `${objs.length} objects`;
+    const names = { pin: $t('Pin'), pad: $t('Pad'), anchor: $t('Label anchor'), line: $t('Line'), rect: $t('Rectangle'), circle: $t('Circle'), arc: $t('Arc'), poly: $t('Polygon'), polyline: $t('Polyline'), text: $t('Text') };
+    const title = t ? `${objs.length > 1 ? `${objs.length} ` : ''}${names[t]}${objs.length > 1 ? 's' : ''}` : $t('{0} objects', objs.length);
     const sections = [];
     if (t === 'pin') {
-      sections.push({ title: 'General', fields: [
-        objs.length === 1 ? F({ label: 'Number', get: (o) => o.num, set: (o, v) => ({ num: v.trim() }) }) : null,
-        F({ label: 'Name', get: (o) => o.name || '', set: (o, v) => ({ name: v }) }),
-        F({ label: 'Electrical type', type: 'select', options: PIN_TYPES.map((p) => [p, PIN_TYPE_LABELS[p]]), get: (o) => o.type, set: (o, v) => ({ type: v }) }),
-        F({ label: 'Side', type: 'select', options: SIDE_OPTIONS, get: (o) => String(o.rot), set: (o, v) => ({ rot: Number(v) }) }),
-        L('Length', 'length', mil(10)),
-        F({ label: 'Shape', type: 'select', options: [['none', 'Line'], ['dot', 'Inverted (dot)'], ['clock', 'Clock'], ['dotclock', 'Inverted clock']], get: (o) => o.shape || 'none', set: (o, v) => ({ shape: v === 'none' ? undefined : v }) }),
-        F({ label: 'Hide name', type: 'bool', get: (o) => !!o.hideName, set: (o, v) => ({ hideName: v || undefined }) }),
-        F({ label: 'Hide number', type: 'bool', get: (o) => !!o.hideNum, set: (o, v) => ({ hideNum: v || undefined }) }),
-        F({ label: 'Hidden power pin', type: 'bool', get: (o) => !!o.hidden, set: (o, v) => ({ hidden: v || undefined }) }),
+      sections.push({ title: $t('General'), fields: [
+        objs.length === 1 ? F({ label: $t('Number'), get: (o) => o.num, set: (o, v) => ({ num: v.trim() }) }) : null,
+        F({ label: $t('Name'), get: (o) => o.name || '', set: (o, v) => ({ name: v }) }),
+        F({ label: $t('Electrical type'), type: 'select', options: PIN_TYPES.map((p) => [p, pinTypeLabel(p)]), get: (o) => o.type, set: (o, v) => ({ type: v }) }),
+        F({ label: $t('Side'), type: 'select', options: SIDE_OPTIONS, get: (o) => String(o.rot), set: (o, v) => ({ rot: Number(v) }) }),
+        L($t('Length'), 'length', mil(10)),
+        F({ label: $t('Shape'), type: 'select', options: [['none', $t('Line')], ['dot', $t('Inverted (dot)')], ['clock', $t('Clock')], ['dotclock', $t('Inverted clock')]], get: (o) => o.shape || 'none', set: (o, v) => ({ shape: v === 'none' ? undefined : v }) }),
+        F({ label: $t('Hide name'), type: 'bool', get: (o) => !!o.hideName, set: (o, v) => ({ hideName: v || undefined }) }),
+        F({ label: $t('Hide number'), type: 'bool', get: (o) => !!o.hideNum, set: (o, v) => ({ hideNum: v || undefined }) }),
+        F({ label: $t('Hidden power pin'), type: 'bool', get: (o) => !!o.hidden, set: (o, v) => ({ hidden: v || undefined }) }),
       ].filter(Boolean) });
-      sections.push({ title: 'Location', fields: pos });
+      sections.push({ title: $t('Location'), fields: pos });
     } else if (t === 'pad') {
-      sections.push({ title: 'General', fields: [
-        objs.length === 1 ? F({ label: 'Number', get: (o) => o.num || '', set: (o, v) => ({ num: v.trim() }) }) : null,
-        F({ label: 'Shape', type: 'select', options: [['round', 'Round'], ['rect', 'Rectangle'], ['roundrect', 'Rounded rectangle'], ['oval', 'Oval']], get: (o) => o.shape, set: (o, v) => ({ shape: v, h: o.h || o.w }) }),
-        L('Width', 'w', 10_000), L('Height', 'h', 10_000),
-        F({ label: 'Rotation', type: 'angle', get: (o) => o.rot || 0, set: (o, v) => ({ rot: ((v % 360) + 360) % 360 }) }),
-        F({ label: 'Side', type: 'select', options: [['top', 'Top'], ['thru', 'Through hole'], ['bottom', 'Bottom']], get: (o) => o.side, set: (o, v) => ({ side: v, drill: v === 'thru' ? o.drill || Math.round(Math.min(o.w, o.h || o.w) * 0.5) : 0 }) }),
-        L('Hole', 'drill', 0),
-        F({ label: 'Plated', type: 'bool', get: (o) => o.plated !== false, set: (o, v) => ({ plated: v }) }),
-        F({ label: 'Corner radius (ratio)', type: 'number', get: (o) => o.radius ?? 0.25, set: (o, v) => ({ radius: Math.max(0, Math.min(0.5, v)) }) }),
-        F({ label: 'No paste', type: 'bool', get: (o) => !!o.noPaste, set: (o, v) => ({ noPaste: v || undefined }) }),
+      sections.push({ title: $t('General'), fields: [
+        objs.length === 1 ? F({ label: $t('Number'), get: (o) => o.num || '', set: (o, v) => ({ num: v.trim() }) }) : null,
+        F({ label: $t('Shape'), type: 'select', options: [['round', $t('Round')], ['rect', $t('Rectangle')], ['roundrect', $t('Rounded rectangle')], ['oval', $t('Oval')]], get: (o) => o.shape, set: (o, v) => ({ shape: v, h: o.h || o.w }) }),
+        L($t('Width'), 'w', 10_000), L($t('Height'), 'h', 10_000),
+        F({ label: $t('Rotation'), type: 'angle', get: (o) => o.rot || 0, set: (o, v) => ({ rot: ((v % 360) + 360) % 360 }) }),
+        F({ label: $t('Side'), type: 'select', options: [['top', $t('Top')], ['thru', $t('Through hole')], ['bottom', $t('Bottom')]], get: (o) => o.side, set: (o, v) => ({ side: v, drill: v === 'thru' ? o.drill || Math.round(Math.min(o.w, o.h || o.w) * 0.5) : 0 }) }),
+        L($t('Hole'), 'drill', 0),
+        F({ label: $t('Plated'), type: 'bool', get: (o) => o.plated !== false, set: (o, v) => ({ plated: v }) }),
+        F({ label: $t('Corner radius (ratio)'), type: 'number', get: (o) => o.radius ?? 0.25, set: (o, v) => ({ radius: Math.max(0, Math.min(0.5, v)) }) }),
+        F({ label: $t('No paste'), type: 'bool', get: (o) => !!o.noPaste, set: (o, v) => ({ noPaste: v || undefined }) }),
       ].filter(Boolean) });
-      sections.push({ title: 'Location', fields: pos });
+      sections.push({ title: $t('Location'), fields: pos });
     } else if (t === 'anchor') {
-      sections.push({ title: 'Location', fields: pos });
+      sections.push({ title: $t('Location'), fields: pos });
     } else if (t && GRAPHIC_TYPES.has(t)) {
       const fp = this.mode === 'footprint';
-      sections.push({ title: 'General', fields: [
-        fp ? F({ label: 'Layer', type: 'select', options: FP_LAYERS.map((l) => [l, LAYERS[l].name]), get: (o) => o.layer || 'topOverlay', set: (o, v) => ({ layer: v }) }) : null,
-        t !== 'text' ? L('Line width', 'w', 0) : null,
-        ['rect', 'circle', 'poly'].includes(t) ? F({ label: 'Fill', type: 'select', options: fp ? [['', 'None'], ['solid', 'Solid']] : [['', 'None'], ['body', 'Body color'], ['solid', 'Line color']], get: (o) => (o.fill === true ? 'solid' : o.fill || ''), set: (o, v) => ({ fill: v || undefined }) }) : null,
-        t === 'circle' || t === 'arc' ? L('Radius', 'r', 1000) : null,
-        t === 'arc' ? F({ label: 'Start angle', type: 'angle', get: (o) => o.a0, set: (o, v) => ({ a0: v }) }) : null,
-        t === 'arc' ? F({ label: 'Sweep', type: 'angle', get: (o) => o.sweep, set: (o, v) => ({ sweep: Math.max(1, Math.min(360, v)) }) }) : null,
-        t === 'text' ? F({ label: 'Text', type: 'textarea', get: (o) => o.text, set: (o, v) => ({ text: v }) }) : null,
-        t === 'text' ? L('Size', 'size', 100_000) : null,
-        t === 'text' ? F({ label: 'Rotation', type: 'angle', get: (o) => o.rot || 0, set: (o, v) => ({ rot: v }) }) : null,
+      sections.push({ title: $t('General'), fields: [
+        fp ? F({ label: $t('Layer'), type: 'select', options: FP_LAYERS.map((l) => [l, layerName(l)]), get: (o) => o.layer || 'topOverlay', set: (o, v) => ({ layer: v }) }) : null,
+        t !== 'text' ? L($t('Line width'), 'w', 0) : null,
+        ['rect', 'circle', 'poly'].includes(t) ? F({ label: $t('Fill'), type: 'select', options: fp ? [['', $t('None')], ['solid', $t('Solid')]] : [['', $t('None')], ['body', $t('Body color')], ['solid', $t('Line color')]], get: (o) => (o.fill === true ? 'solid' : o.fill || ''), set: (o, v) => ({ fill: v || undefined }) }) : null,
+        t === 'circle' || t === 'arc' ? L($t('Radius'), 'r', 1000) : null,
+        t === 'arc' ? F({ label: $t('Start angle'), type: 'angle', get: (o) => o.a0, set: (o, v) => ({ a0: v }) }) : null,
+        t === 'arc' ? F({ label: $t('Sweep'), type: 'angle', get: (o) => o.sweep, set: (o, v) => ({ sweep: Math.max(1, Math.min(360, v)) }) }) : null,
+        t === 'text' ? F({ label: $t('Text'), type: 'textarea', get: (o) => o.text, set: (o, v) => ({ text: v }) }) : null,
+        t === 'text' ? L($t('Size'), 'size', 100_000) : null,
+        t === 'text' ? F({ label: $t('Rotation'), type: 'angle', get: (o) => o.rot || 0, set: (o, v) => ({ rot: v }) }) : null,
       ].filter(Boolean) });
-      if (t === 'text') sections.push({ title: 'Location', fields: pos });
-    } else sections.push({ title: 'General', fields: [{ label: 'Selected', type: 'readonly', value: [...types].map((x) => names[x] || x).join(', ') }] });
+      if (t === 'text') sections.push({ title: $t('Location'), fields: pos });
+    } else sections.push({ title: $t('General'), fields: [{ label: $t('Selected'), type: 'readonly', value: [...types].map((x) => names[x] || x).join(', ') }] });
     return { title, sections };
   }
 

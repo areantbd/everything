@@ -1,5 +1,6 @@
 // Corner (vertex) editing for wires, lines, rectangles, polygons and tracks.
 
+import { $t } from '../i18n/index.js';
 import { simplifyPolyline } from '../core/geom.js';
 
 const POLY_TYPES = new Set(['wire', 'bus', 'gline', 'pour', 'region']);
@@ -100,7 +101,7 @@ export function installVertexEditing(Editor, drawPreview) {
       if (commit && o) {
         const next = moveVertex(o, v.index, v.x, v.y);
         const degenerate = next.pts ? next.pts.length < ((o.t === 'pour' || o.t === 'region') ? 6 : 4) : false;
-        if (!degenerate) this.doc.store.transact('Move corner', (s) => s.update(v.id, next));
+        if (!degenerate) this.doc.store.transact($t('Move corner'), (s) => s.update(v.id, next));
       }
       this.requestRender(true);
     },

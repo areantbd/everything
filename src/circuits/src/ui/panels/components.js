@@ -2,6 +2,7 @@
 // symbol and footprint, and place parts. Double click, Enter or the Place
 // button starts placement in the active schematic or board.
 
+import { $data, $menu, $t, language } from '../../i18n/index.js';
 import { h, clear, announce, isComposing } from '../dom.js';
 import { icon } from '../icons.js';
 import { BUILTIN_COMPONENTS, CATEGORIES, searchComponents } from '../../model/library/builtin.js';
@@ -19,16 +20,16 @@ export class ComponentsPanel {
     this.query = '';
     this.selected = null;
     this.el = h('section.panel', { 'aria-labelledby': 'comp-title' });
-    this.search = h('input', { type: 'search', placeholder: 'Search components', 'aria-label': 'Search components', autocomplete: 'off', spellcheck: 'false' });
-    this.cat = h('select.field', { 'aria-label': 'Category', style: { margin: '0 8px 6px', width: 'calc(100% - 16px)' } });
-    this.list = h('ul.list', { role: 'listbox', 'aria-label': 'Components', tabindex: 0 });
+    this.search = h('input', { type: 'search', placeholder: $t('Search components'), 'aria-label': $t('Search components'), autocomplete: 'off', spellcheck: 'false' });
+    this.cat = h('select.field', { 'aria-label': $t('Category'), style: { margin: '0 8px 6px', width: 'calc(100% - 16px)' } });
+    this.list = h('ul.list', { role: 'listbox', 'aria-label': $t('Components'), tabindex: 0 });
     this.symCanvas = h('canvas', { 'aria-hidden': 'true' });
     this.fpCanvas = h('canvas', { 'aria-hidden': 'true' });
     this.detail = h('div.comp-detail', { 'aria-live': 'polite' });
     this.el.append(
-      h('div.panel-head', h('h2#comp-title', 'Components'),
-        h('button.icon-btn.sm', { type: 'button', 'aria-label': 'New component', 'data-tip': 'New component', onClick: () => app.commands.run('lib.newComponent') }, icon('plus', 15)),
-        h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Footprint wizard', 'data-tip': 'Footprint wizard', onClick: () => app.commands.run('lib.footprintWizard') }, icon('wand', 15))),
+      h('div.panel-head', h('h2#comp-title', $t('Components')),
+        h('button.icon-btn.sm', { type: 'button', 'aria-label': $t('New component'), 'data-tip': $t('New component'), onClick: () => app.commands.run('lib.newComponent') }, icon('plus', 15)),
+        h('button.icon-btn.sm', { type: 'button', 'aria-label': $t('Footprint wizard'), 'data-tip': $t('Footprint wizard'), onClick: () => app.commands.run('lib.footprintWizard') }, icon('wand', 15))),
       h('label.panel-search', icon('search', 14), this.search),
       this.cat,
       h('div.comp-preview', this.symCanvas, this.fpCanvas),
@@ -59,8 +60,8 @@ export class ComponentsPanel {
     const user = this.app.userLibrary?.all() || [];
     const userIds = new Set(user.map((d) => d.id));
     const out = [];
-    if (this.source !== 'builtin') out.push(...proj.map((d) => ({ def: d, src: 'Project' })), ...user.filter((d) => !projIds.has(d.id)).map((d) => ({ def: d, src: 'My library' })));
-    if (this.source !== 'project') out.push(...BUILTIN_COMPONENTS.filter((d) => !projIds.has(d.id) && !userIds.has(d.id)).map((d) => ({ def: d, src: 'Built-in' })));
+    if (this.source !== 'builtin') out.push(...proj.map((d) => ({ def: d, src: $t('Project') })), ...user.filter((d) => !projIds.has(d.id)).map((d) => ({ def: d, src: $t('My library') })));
+    if (this.source !== 'project') out.push(...BUILTIN_COMPONENTS.filter((d) => !projIds.has(d.id) && !userIds.has(d.id)).map((d) => ({ def: d, src: $t('Built-in') })));
     return out;
   }
 
@@ -68,7 +69,7 @@ export class ComponentsPanel {
     const cats = new Set(CATEGORIES.map((c) => c.id || c.name || c));
     for (const { def } of this.defs()) if (def.category) cats.add(def.category);
     clear(this.cat);
-    this.cat.append(h('option', { value: '' }, 'All categories'), ...[...cats].map((c) => h('option', { value: c, selected: c === this.category }, catLabel(c))));
+    this.cat.append(h('option', { value: '' }, $t('All categories')), ...[...cats].map((c) => h('option', { value: c, selected: c === this.category }, catLabel(c))));
     this.renderList();
   }
 
@@ -76,10 +77,10 @@ export class ComponentsPanel {
     const entries = this.defs();
     const bySrc = new Map(entries.map((e) => [e.def, e.src]));
     let defs = entries.map((e) => e.def);
-    defs = this.query.trim() ? searchComponents(this.query, this.category || null, defs) : defs.filter((d) => !this.category || d.category === this.category);
+    defs = this.query.trim() ? searchComponents(this.query, this.category || null, defs, localText) : defs.filter((d) => !this.category || d.category === this.category);
     clear(this.list);
     if (!defs.length) {
-      this.list.append(h('li.panel-empty', { role: 'presentation' }, 'No components match. Try another search, or create a component with the footprint and symbol wizards.'));
+      this.list.append(h('li.panel-empty', { role: 'presentation' }, $t('No components match. Try another search, or create a component with the footprint and symbol wizards.')));
       this.select(null, false);
       return;
     }
@@ -89,16 +90,16 @@ export class ComponentsPanel {
       if (!this.query && src !== lastSrc) { this.list.append(h('li.list-group-head', { role: 'presentation' }, src)); lastSrc = src; }
       const li = h('li.list-row', { role: 'option', id: `cmp-${def.id}`, 'aria-selected': String(this.selected?.id === def.id) },
         icon(def.footprint ? 'component' : 'symbol', 15),
-        h('div.grow', h('div', def.name), h('div.sub', [def.footprint?.name, def.value, def.description].filter(Boolean).join(' . '))));
+        h('div.grow', h('div', $data(def.name)), h('div.sub', [def.footprint?.name, def.value, $data(def.description)].filter(Boolean).join(' . '))));
       li.addEventListener('click', () => this.select(def));
       li.addEventListener('dblclick', () => { this.select(def); this.place(); });
       li.addEventListener('contextmenu', (e) => { this.select(def); contextMenu(e, [
-        { label: '&Place', icon: 'plus', run: () => this.place() },
-        { label: '&Edit a copy', icon: 'pencil', run: () => this.app.openComponentEditor?.(def.id, { copyFrom: def }) },
+        { label: $menu('&Place'), icon: 'plus', run: () => this.place() },
+        { label: $menu('&Edit a copy'), icon: 'pencil', run: () => this.app.openComponentEditor?.(def.id, { copyFrom: def }) },
       ]); });
       this.list.append(li);
     }
-    if (defs.length > MAX_ROWS) this.list.append(h('li.panel-empty.small', { role: 'presentation' }, `${defs.length - MAX_ROWS} more. Refine the search to see them.`));
+    if (defs.length > MAX_ROWS) this.list.append(h('li.panel-empty.small', { role: 'presentation' }, $t('{0} more. Refine the search to see them.', defs.length - MAX_ROWS)));
     // Keep the selection by id: placing a built-in copies it into the project.
     const keep = this.selected && defs.find((d) => d.id === this.selected.id);
     if (!keep || keep !== this.selected) this.select(keep || defs[0], !!keep);
@@ -119,7 +120,7 @@ export class ComponentsPanel {
     const i = opts.findIndex((o) => o.getAttribute('aria-selected') === 'true');
     const next = opts[Math.max(0, Math.min(opts.length - 1, i + d))];
     const def = this.defs().map((e) => e.def).find((x) => `cmp-${x.id}` === next.id);
-    if (def) { this.select(def); announce(def.name); }
+    if (def) { this.select(def); announce($data(def.name)); }
   }
 
   _preview() {
@@ -130,13 +131,13 @@ export class ComponentsPanel {
     clear(this.detail);
     if (!def) return;
     this.detail.append(
-      h('h3', def.name),
-      def.description ? h('p', def.description) : null,
+      h('h3', $data(def.name)),
+      def.description ? h('p', $data(def.description)) : null,
       h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
-        def.footprint ? h('span.chip', def.footprint.name) : h('span.chip', 'No footprint'),
-        h('span.chip', `${def.symbol?.pins?.length || 0} pins`),
+        def.footprint ? h('span.chip', def.footprint.name) : h('span.chip', $t('No footprint')),
+        h('span.chip', $t('{0} pins', def.symbol?.pins?.length || 0)),
         h('span', { style: { flex: '1' } }),
-        h('button.btn.sm.primary', { type: 'button', onClick: () => this.place() }, 'Place')),
+        h('button.btn.sm.primary', { type: 'button', onClick: () => this.place() }, $t('Place'))),
     );
   }
 
@@ -144,17 +145,20 @@ export class ComponentsPanel {
     const def = this.selected;
     if (!def) return;
     const ed = this.app.activeEditor;
-    if (!ed) { this.app.toast('Open a schematic or board to place components.', { kind: 'info' }); return; }
+    if (!ed) { this.app.toast($t('Open a schematic or board to place components.'), { kind: 'info' }); return; }
     if (ed.kind === 'sch') ed.placePart(def);
     else if (ed.kind === 'pcb') {
-      if (!def.footprint) { this.app.toast(`${def.name} has no footprint to place on a board.`, { kind: 'warning' }); return; }
+      if (!def.footprint) { this.app.toast($t('{0} has no footprint to place on a board.', def.name), { kind: 'warning' }); return; }
       ed.placeComponent(def);
     } else return;
     if (this.app.isCompact) this.app.closeDrawers();
   }
 }
 
+/** What the panel shows of a component, so that a search finds it too. Empty in English, which is searched already. */
+const localText = language() === 'en' ? null : (d) => [d.name, d.description, d.category].map($data).join(' ');
+
 function catLabel(c) {
   const found = CATEGORIES.find((x) => (x.id || x.name || x) === c);
-  return found?.label || found?.name || c;
+  return $data(found?.label || found?.name || c);
 }

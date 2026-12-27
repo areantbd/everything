@@ -5,15 +5,16 @@
 // signed out with local storage, and import or download files at any time.
 // Files never go into the key-value store.
 
+import { $t } from '../i18n/index.js';
 import { puter, cloudAvailable, isMissing, toMs } from './puter.js';
 
 export const EXT = '.circuits';
-export const CLOUD_DIR = 'Projects';
+export const CLOUD_DIR = $t('Projects');
 const LOCAL_DIR = 'circuits-projects';
 const LOCAL_INDEX = 'circuits:local-projects';
 const RECENT_KEY = 'circuits:recent';
 
-const safeName = (name) => (name || 'Untitled').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled';
+const safeName = (name) => (name || $t('Untitled')).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120) || $t('Untitled');
 
 // ---- Local (OPFS) ----
 
@@ -36,7 +37,7 @@ export const localAvailable = async () => !!(await opfsDir());
 
 async function localWrite(id, name, text) {
   const dir = await opfsDir();
-  if (!dir) throw new Error('This browser cannot store projects locally. Download the project or sign in to save it to your Puter cloud.');
+  if (!dir) throw new Error($t('This browser cannot store projects locally. Download the project or sign in to save it to your Puter cloud.'));
   const fh = await dir.getFileHandle(`${id}${EXT}`, { create: true });
   const w = await fh.createWritable();
   await w.write(text);
@@ -62,7 +63,7 @@ async function localUnindexed(known) {
       try {
         const f = await handle.getFile();
         const name = JSON.parse(await f.text()).name;
-        out.push({ id, name: String(name ?? 'Untitled'), modified: f.lastModified, size: f.size });
+        out.push({ id, name: String(name ?? $t('Untitled')), modified: f.lastModified, size: f.size });
       } catch { /* not a readable project */ }
     }
   } catch { /* storage unavailable */ }
@@ -71,7 +72,7 @@ async function localUnindexed(known) {
 
 async function localRead(id) {
   const dir = await opfsDir();
-  if (!dir) throw new Error('Local storage is not available in this browser.');
+  if (!dir) throw new Error($t('Local storage is not available in this browser.'));
   const fh = await dir.getFileHandle(`${id}${EXT}`);
   return (await fh.getFile()).text();
 }
@@ -86,7 +87,7 @@ async function localDelete(id) {
 
 async function cloudWrite(path, text) {
   const fs = puter()?.fs;
-  if (!fs) throw new Error('Puter storage is not available.');
+  if (!fs) throw new Error($t('Puter storage is not available.'));
   return fs.write(path, new Blob([text], { type: 'application/json' }), { overwrite: true, createMissingParents: true });
 }
 
@@ -171,7 +172,7 @@ const validLocation = (l) => !!l && typeof l === 'object' && (l.type === 'cloud'
 export function recentProjects() {
   try {
     const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    return Array.isArray(v) ? v.filter((r) => r && validLocation(r.location)).map((r) => ({ ...r, name: String(r.name ?? 'Untitled') })) : [];
+    return Array.isArray(v) ? v.filter((r) => r && validLocation(r.location)).map((r) => ({ ...r, name: String(r.name ?? $t('Untitled')) })) : [];
   } catch { return []; }
 }
 
@@ -186,7 +187,7 @@ export function forgetRecent(location) {
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch { /* storage unavailable */ }
 }
 
-export const locationLabel = (loc) => (loc?.type === 'cloud' ? loc.path.replace(/^.*\/AppData\/[^/]+\//, '') : 'This browser');
+export const locationLabel = (loc) => (loc?.type === 'cloud' ? loc.path.replace(/^.*\/AppData\/[^/]+\//, '') : $t('This browser'));
 
 /** Opens a .circuits file chosen from Puter storage. Returns { text, location, name } or null. */
 export async function pickCloudFile() {

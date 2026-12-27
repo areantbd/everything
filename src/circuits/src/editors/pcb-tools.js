@@ -7,6 +7,8 @@
 // Esc or right click ends the trace (press again to leave the tool). In
 // "stop at first obstacle" mode the trace stops short of copper on other nets.
 
+import { $t } from '../i18n/index.js';
+import { layerName } from '../ui/names.js';
 import { uid } from '../core/emitter.js';
 import { pack } from '../render/color.js';
 import { cornerPoint, polyArea, simplifyPolyline } from '../core/geom.js';
@@ -18,7 +20,7 @@ import { promptDialog } from '../ui/dialog.js';
 import { rotatePcb, flipComp } from '../model/pcb.js';
 
 const CORNERS = ['45start', '45end', '90start', '90end', 'any'];
-const CORNER_LABEL = { '45start': '45 degrees start', '45end': '45 degrees end', '90start': '90 degrees start', '90end': '90 degrees end', any: 'any angle' };
+const CORNER_LABEL = { '45start': $t('45 degrees start'), '45end': $t('45 degrees end'), '90start': $t('90 degrees start'), '90end': $t('90 degrees end'), any: $t('any angle') };
 
 // Keys that turn what a placing tool holds. The drawing tools have nothing to
 // turn but still take them, or they would fall through to the commands that
@@ -53,9 +55,9 @@ export class RouteTool {
   get mode() { return this.editor.app.settings.get('routingMode'); }
 
   hint() {
-    if (!this.trace) return 'Click a pad, track or via to start routing. Esc leaves the tool';
+    if (!this.trace) return $t('Click a pad, track or via to start routing. Esc leaves the tool');
     const w = formatLength(this.trace.width, this.editor.units);
-    return `${this.trace.net || 'No net'} on ${LAYERS[this.trace.layer].name}, ${w}. Shift+Space: ${CORNER_LABEL[this.corner]}. * changes layer, 3 cycles width, Backspace undoes`;
+    return $t('{0} on {1}, {2}. Shift+Space: {3}. * changes layer, 3 cycles width, Backspace undoes', this.trace.net || $t('No net'), layerName(this.trace.layer), w, CORNER_LABEL[this.corner]);
   }
 
   widths(net) {
@@ -154,7 +156,7 @@ export class RouteTool {
     const t = this.trace;
     const o = this.editor.doc.store.get(objId);
     if (!t.net || !o || o.net || !['via', 'track', 'arc', 'pad'].includes(o.t)) return;
-    this.editor.doc.store.transact('Route', (s) => s.update(objId, { net: t.net }), { mergeKey: `route:${t.id}` });
+    this.editor.doc.store.transact($t('Route'), (s) => s.update(objId, { net: t.net }), { mergeKey: `route:${t.id}` });
   }
 
   _commitPath(path) {
@@ -166,7 +168,7 @@ export class RouteTool {
       segs.push({ id: uid(), t: 'track', layer: t.layer, x1: path[i - 2], y1: path[i - 1], x2: path[i], y2: path[i + 1], w: t.width, net: t.net || undefined });
     }
     if (!segs.length) return;
-    ed.doc.store.transact('Route', (s) => { for (const o of segs) s.add(o); }, { mergeKey: `route:${t.id || (t.id = uid())}` });
+    ed.doc.store.transact($t('Route'), (s) => { for (const o of segs) s.add(o); }, { mergeKey: `route:${t.id || (t.id = uid())}` });
     t.placed.push(...segs.map((o) => o.id));
     t.pts = [path[path.length - 2], path[path.length - 1]];
   }
@@ -174,7 +176,7 @@ export class RouteTool {
   _assignNet(net) {
     const t = this.trace;
     t.net = net;
-    this.editor.doc.store.transact('Route', (s) => { for (const id of t.placed) if (s.get(id)) s.update(id, { net }); }, { mergeKey: `route:${t.id}` });
+    this.editor.doc.store.transact($t('Route'), (s) => { for (const id of t.placed) if (s.get(id)) s.update(id, { net }); }, { mergeKey: `route:${t.id}` });
     if (t.start) this._adopt(t.start.objId);
   }
 
@@ -204,13 +206,13 @@ export class RouteTool {
         // Still at the via just dropped (stepping over an inner layer): it spans
         // every layer already. Back on the layer it left, it is not needed at all.
         if (next === t.viaFrom?.get(lastId)) {
-          ed.doc.store.transact('Route', (s) => s.remove(lastId), { mergeKey: `route:${t.id}` });
+          ed.doc.store.transact($t('Route'), (s) => s.remove(lastId), { mergeKey: `route:${t.id}` });
           t.placed.pop();
         }
       } else {
         const cls = ed.netClassOf(t.net);
         const via = { id: uid(), t: 'via', x, y, d: cls?.viaDiameter || ed.doc.rules.viaDiameter, drill: cls?.viaDrill || ed.doc.rules.viaDrill, from: layers[0], to: layers[layers.length - 1], net: t.net || undefined };
-        ed.doc.store.transact('Route', (s) => s.add(via), { mergeKey: `route:${t.id || (t.id = uid())}` });
+        ed.doc.store.transact($t('Route'), (s) => s.add(via), { mergeKey: `route:${t.id || (t.id = uid())}` });
         t.placed.push(via.id);
         (t.viaFrom ||= new Map()).set(via.id, t.layer);
       }
@@ -223,7 +225,7 @@ export class RouteTool {
   async _editWidth() {
     const t = this.trace;
     const ed = this.editor;
-    const v = await promptDialog({ title: 'Track width', label: `Width (${ed.units})`, value: formatLength(t ? t.width : ed.doc.rules.trackWidth, ed.units, { suffix: false }), validate: (s) => { const n = parseLength(s, ed.units); return n && n > 0 ? null : 'Enter a positive width'; } });
+    const v = await promptDialog({ title: $t('Track width'), label: $t('Width ({0})', ed.units), value: formatLength(t ? t.width : ed.doc.rules.trackWidth, ed.units, { suffix: false }), validate: (s) => { const n = parseLength(s, ed.units); return n && n > 0 ? null : $t('Enter a positive width'); } });
     // Before a trace starts, the width applies to the traces drawn next.
     if (v) { if (t) t.width = parseLength(v, ed.units); else this.width = parseLength(v, ed.units); }
     ed.updateHint();
@@ -253,7 +255,7 @@ export class RouteTool {
       const last = t.placed.pop();
       if (last) {
         const o = ed.doc.store.get(last);
-        ed.doc.store.transact('Route', (s) => s.remove(last), { mergeKey: `route:${t.id}` });
+        ed.doc.store.transact($t('Route'), (s) => s.remove(last), { mergeKey: `route:${t.id}` });
         if (o?.t === 'track') t.pts = [o.x1, o.y1];
         else if (o?.t === 'via') {
           // Removing the via returns the trace to the layer it came from.
@@ -267,7 +269,7 @@ export class RouteTool {
     if (combo === 'Escape') { if (this.trace) this.finish(); else ed.endTool(); return true; }
     if (combo === 'Shift+R') {
       ed.app.settings.set('routingMode', this.mode === 'stop' ? 'ignore' : 'stop');
-      ed.app.toast(this.mode === 'stop' ? 'Routing stops at the first obstacle' : 'Routing ignores obstacles', { timeout: 2000 });
+      ed.app.toast(this.mode === 'stop' ? $t('Routing stops at the first obstacle') : $t('Routing ignores obstacles'), { timeout: 2000 });
       return true;
     }
     return TURN_KEYS.has(combo);
@@ -318,7 +320,7 @@ export class PlacePcbTool {
       const hit = ed.copperAt(ev.x, ev.y, null, true);
       if (hit?.net) obj.net = hit.net;
     }
-    ed.doc.store.transact(`Place ${this.name}`, (s) => s.add(obj));
+    ed.doc.store.transact($t('Place {0}', $t(this.name)), (s) => s.add(obj));
     this.onPlaced?.(obj, this);
     if (!this.repeat) ed.endTool();
   }
@@ -357,8 +359,8 @@ export class PolygonTool {
   }
   hint() {
     return this.pts.length
-      ? `Click to add corners, double click or Enter to close. Shift+Space: ${CORNER_LABEL[this.corner]}. Backspace undoes`
-      : `Click to start the ${this.name} outline`;
+      ? $t('Click to add corners, double click or Enter to close. Shift+Space: {0}. Backspace undoes', CORNER_LABEL[this.corner])
+      : $t('Click to start the {0} outline', $t(this.name));
   }
   _path(x, y) {
     if (!this.pts.length) return [];
@@ -420,8 +422,8 @@ export class LineTool {
     this.noSnap = false;
   }
   hint() {
-    if (this.kind === 'measure') return this.start ? 'Click the second point. Esc clears' : 'Click the first point to measure from';
-    return this.start ? 'Click to finish' : `Click to start the ${this.name} on ${LAYERS[this.layer()].name}`;
+    if (this.kind === 'measure') return this.start ? $t('Click the second point. Esc clears') : $t('Click the first point to measure from');
+    return this.start ? $t('Click to finish') : $t('Click to start the {0} on {1}', $t(this.name), layerName(this.layer()));
   }
   layer() {
     const ed = this.editor;
@@ -440,14 +442,14 @@ export class LineTool {
     if (this.kind === 'measure') {
       const d = Math.hypot(ev.x - this.start.x, ev.y - this.start.y);
       const ed = this.editor;
-      ed.app.toast(`Distance ${formatLength(d, ed.units)} (dx ${formatLength(Math.abs(ev.x - this.start.x), ed.units)}, dy ${formatLength(Math.abs(ev.y - this.start.y), ed.units)})`, { title: 'Measure', timeout: 6000 });
+      ed.app.toast($t('Distance {0} (dx {1}, dy {2})', formatLength(d, ed.units), formatLength(Math.abs(ev.x - this.start.x), ed.units), formatLength(Math.abs(ev.y - this.start.y), ed.units)), { title: $t('Measure'), timeout: 6000 });
       this.start = null;
       return;
     }
     const o = this._obj(ev.x, ev.y);
     if ((o.t === 'track' || o.t === 'dim') && o.x1 === o.x2 && o.y1 === o.y2) return;
     if (o.t === 'fill' && (o.x1 === o.x2 || o.y1 === o.y2)) return;
-    this.editor.doc.store.transact(`Place ${this.name}`, (s) => s.add({ ...o, id: uid() }));
+    this.editor.doc.store.transact($t('Place {0}', $t(this.name)), (s) => s.add({ ...o, id: uid() }));
     // Lines chain: the next one starts where this one ended.
     this.start = this.kind === 'line' ? { x: ev.x, y: ev.y } : null;
     this.editor.updateHint();

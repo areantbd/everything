@@ -5,6 +5,7 @@
 // Common keys while placing: Space rotates, X / Y mirror, Tab edits the
 // object's properties before placing it, Esc or right click stops.
 
+import { $data, $t } from '../i18n/index.js';
 import { uid } from '../core/emitter.js';
 import { pack } from '../render/color.js';
 import { cornerPoint, simplifyPolyline } from '../core/geom.js';
@@ -15,7 +16,7 @@ import { nextDesignator } from '../model/annotate.js';
 import { promptDialog, formDialog } from '../ui/dialog.js';
 
 const CORNERS = ['90start', '90end', '45start', '45end', 'any'];
-const CORNER_LABEL = { '90start': '90 degrees, horizontal first', '90end': '90 degrees, vertical first', '45start': '45 degrees start', '45end': '45 degrees end', any: 'any angle' };
+const CORNER_LABEL = { '90start': $t('90 degrees, horizontal first'), '90end': $t('90 degrees, vertical first'), '45start': $t('45 degrees start'), '45end': $t('45 degrees end'), any: $t('any angle') };
 
 // Keys that turn what a placing tool holds. The drawing tools have nothing to
 // turn but still take them, or they would fall through to the commands that
@@ -53,9 +54,9 @@ class PlaceTool {
   }
   click(ev) {
     const obj = { ...this.template, x: ev.x, y: ev.y, id: uid() };
-    this.editor.doc.store.transact(`Place ${this.name}`, (s) => s.add(this.finalize(obj)));
+    this.editor.doc.store.transact($t('Place {0}', $t(this.name)), (s) => s.add(this.finalize(obj)));
     this.onPlaced?.(this);
-    this.editor.announce(`${this.name} placed`);
+    this.editor.announce($t('{0} placed', this.name));
   }
   finalize(o) { return o; }
   key(e, combo) {
@@ -79,7 +80,7 @@ export class PlacePartTool extends PlaceTool {
   constructor(editor, def, { repeat = true } = {}) {
     super(editor, {
       name: def.name,
-      hint: 'Click to place. Space rotates, X / Y mirror, Tab edits, Esc stops',
+      hint: $t('Click to place. Space rotates, X / Y mirror, Tab edits, Esc stops'),
       template: { t: 'part', comp: def.id, rot: 0, mirror: false, designator: '', value: def.value ?? '' },
     });
     this.def = def;
@@ -102,12 +103,12 @@ export class PlacePartTool extends PlaceTool {
   }
   async editTemplate() {
     const v = await formDialog({
-      title: `Place ${this.def.name}`,
+      title: $t('Place {0}', $data(this.def.name)),
       fields: [
-        { key: 'designator', label: 'Designator', type: 'text', value: this.template.designator, required: true },
-        { key: 'value', label: 'Value', type: 'text', value: this.template.value },
+        { key: 'designator', label: $t('Designator'), type: 'text', value: this.template.designator, required: true },
+        { key: 'value', label: $t('Value'), type: 'text', value: this.template.value },
       ],
-      confirm: 'Apply',
+      confirm: $t('Apply'),
     });
     if (v) {
       if (v.designator !== this.template.designator) this.customDes = true;
@@ -119,14 +120,14 @@ export class PlacePartTool extends PlaceTool {
 
 export class LabelTool extends PlaceTool {
   constructor(editor) {
-    super(editor, { name: 'net label', hint: 'Click on a wire or pin to name its net. Tab edits the name, Space rotates', template: { t: 'label', rot: 0, text: editor.lastLabel || 'NET1' } });
+    super(editor, { name: 'net label', hint: $t('Click on a wire or pin to name its net. Tab edits the name, Space rotates'), template: { t: 'label', rot: 0, text: editor.lastLabel || 'NET1' } });
   }
   click(ev) {
     super.click(ev);
     this.editor.lastLabel = this.template.text = incrementName(this.template.text);
   }
   async editTemplate() {
-    const v = await promptDialog({ title: 'Net label', label: 'Net name', value: this.template.text, validate: (t) => (!t ? 'Enter a net name' : /\s/.test(t) ? 'Net names cannot contain spaces' : null) });
+    const v = await promptDialog({ title: $t('Net label'), label: $t('Net name'), value: this.template.text, validate: (t) => (!t ? $t('Enter a net name') : /\s/.test(t) ? $t('Net names cannot contain spaces') : null) });
     if (v) this.template.text = v;
     this.editor.canvas.focus();
   }
@@ -134,16 +135,16 @@ export class LabelTool extends PlaceTool {
 
 export class PowerTool extends PlaceTool {
   constructor(editor, { net = 'VCC', style = 'bar' } = {}) {
-    super(editor, { name: style === 'gnd' ? 'ground port' : 'power port', hint: 'Click to place. Tab changes the net name and style, Space rotates', template: { t: 'power', rot: 0, net, style } });
+    super(editor, { name: style === 'gnd' ? 'ground port' : 'power port', hint: $t('Click to place. Tab changes the net name and style, Space rotates'), template: { t: 'power', rot: 0, net, style } });
   }
   async editTemplate() {
     const v = await formDialog({
-      title: 'Power port',
+      title: $t('Power port'),
       fields: [
-        { key: 'net', label: 'Net', type: 'text', value: this.template.net, required: true },
-        { key: 'style', label: 'Style', type: 'select', value: this.template.style, options: [['bar', 'Bar'], ['arrow', 'Arrow'], ['circle', 'Circle'], ['wave', 'Wave'], ['gnd', 'Power ground'], ['signalgnd', 'Signal ground'], ['earth', 'Earth']] },
+        { key: 'net', label: $t('Net'), type: 'text', value: this.template.net, required: true },
+        { key: 'style', label: $t('Style'), type: 'select', value: this.template.style, options: [['bar', $t('Bar')], ['arrow', $t('Arrow')], ['circle', $t('Circle')], ['wave', $t('Wave')], ['gnd', $t('Power ground')], ['signalgnd', $t('Signal ground')], ['earth', $t('Earth')]] },
       ],
-      confirm: 'Apply',
+      confirm: $t('Apply'),
     });
     if (v) Object.assign(this.template, v);
     this.editor.canvas.focus();
@@ -152,17 +153,17 @@ export class PowerTool extends PlaceTool {
 
 export class PortTool extends PlaceTool {
   constructor(editor) {
-    super(editor, { name: 'port', hint: 'Click to place. Ports join nets of the same name across sheets. Tab edits', template: { t: 'port', rot: 0, name: 'PORT1', io: 'bidir' } });
+    super(editor, { name: 'port', hint: $t('Click to place. Ports join nets of the same name across sheets. Tab edits'), template: { t: 'port', rot: 0, name: 'PORT1', io: 'bidir' } });
   }
   click(ev) { super.click(ev); this.template.name = incrementName(this.template.name); }
   async editTemplate() {
     const v = await formDialog({
-      title: 'Port',
+      title: $t('Port'),
       fields: [
-        { key: 'name', label: 'Name', type: 'text', value: this.template.name, required: true },
-        { key: 'io', label: 'Direction', type: 'select', value: this.template.io, options: [['unspec', 'Unspecified'], ['in', 'Input'], ['out', 'Output'], ['bidir', 'Bidirectional']] },
+        { key: 'name', label: $t('Name'), type: 'text', value: this.template.name, required: true },
+        { key: 'io', label: $t('Direction'), type: 'select', value: this.template.io, options: [['unspec', $t('Unspecified')], ['in', $t('Input')], ['out', $t('Output')], ['bidir', $t('Bidirectional')]] },
       ],
-      confirm: 'Apply',
+      confirm: $t('Apply'),
     });
     if (v) Object.assign(this.template, v);
     this.editor.canvas.focus();
@@ -171,24 +172,24 @@ export class PortTool extends PlaceTool {
 
 export class MarkerTool extends PlaceTool {
   constructor(editor, kind) {
-    super(editor, { name: kind === 'junction' ? 'junction' : 'no ERC marker', hint: kind === 'junction' ? 'Click where crossing wires should connect' : 'Click on a pin to suppress its unconnected warning', template: { t: kind } });
+    super(editor, { name: kind === 'junction' ? 'junction' : 'no ERC marker', hint: kind === 'junction' ? $t('Click where crossing wires should connect') : $t('Click on a pin to suppress its unconnected warning'), template: { t: kind } });
   }
   key(e, combo) { if (['Space', 'X', 'Y', 'Tab'].includes(combo)) return true; return super.key(e, combo); }
 }
 
 export class TextTool extends PlaceTool {
   constructor(editor) {
-    super(editor, { name: 'text', hint: 'Click to place text. Tab edits it first, Space rotates', template: { t: 'text', rot: 0, text: 'Text', size: SCH_TEXT } });
+    super(editor, { name: 'text', hint: $t('Click to place text. Tab edits it first, Space rotates'), template: { t: 'text', rot: 0, text: $t('Text'), size: SCH_TEXT } });
   }
   async click(ev) {
-    const text = await promptDialog({ title: 'Text', label: 'Text', value: this.template.text === 'Text' ? '' : this.template.text, validate: (t) => (!t ? 'Enter some text' : null) });
+    const text = await promptDialog({ title: $t('Text'), label: $t('Text'), value: this.template.text === 'Text' ? '' : this.template.text, validate: (t) => (!t ? $t('Enter some text') : null) });
     this.editor.canvas.focus();
     if (!text) return;
     this.template.text = text;
-    this.editor.doc.store.transact('Place text', (s) => s.add({ ...this.template, x: ev.x, y: ev.y, id: uid() }));
+    this.editor.doc.store.transact($t('Place text'), (s) => s.add({ ...this.template, x: ev.x, y: ev.y, id: uid() }));
   }
   async editTemplate() {
-    const v = await promptDialog({ title: 'Text', label: 'Text', value: this.template.text });
+    const v = await promptDialog({ title: $t('Text'), label: $t('Text'), value: this.template.text });
     if (v) this.template.text = v;
     this.editor.canvas.focus();
   }
@@ -214,8 +215,8 @@ export class WireTool {
   hint() {
     const what = this.kind === 'gline' ? 'line' : this.kind;
     return this.pts
-      ? `Click to add a corner, click a connection or double click to finish. Shift+Space: ${CORNER_LABEL[this.corner]}. Backspace undoes a corner`
-      : `Click to start a ${what}. Esc stops`;
+      ? $t('Click to add a corner, click a connection or double click to finish. Shift+Space: {0}. Backspace undoes a corner', CORNER_LABEL[this.corner])
+      : $t('Click to start a {0}. Esc stops', $t(what));
   }
   _path(x, y) {
     if (!this.pts) return null;
@@ -246,7 +247,7 @@ export class WireTool {
       const pts = simplifyPolyline(this.pts);
       if (pts.length >= 4) {
         const obj = this.kind === 'gline' ? { t: 'gline', pts, w: LINE_W } : { t: this.kind, pts };
-        this.editor.doc.store.transact(`Place ${this.kind === 'gline' ? 'line' : this.kind}`, (s) => s.add({ ...obj, id: uid() }));
+        this.editor.doc.store.transact($t('Place {0}', $t(this.kind === 'gline' ? 'line' : this.kind)), (s) => s.add({ ...obj, id: uid() }));
       }
     }
     this.pts = null;
@@ -301,7 +302,7 @@ export class ShapeTool {
     this.cursor = 'crosshair';
     this.start = null;
   }
-  hint() { return this.start ? 'Click to set the size' : `Click or drag to draw a ${this.name}`; }
+  hint() { return this.start ? $t('Click to set the size') : $t('Click or drag to draw a {0}', $t(this.name)); }
   _obj(x, y) {
     const s = this.start;
     if (this.kind === 'grect') return { t: 'grect', x1: s.x, y1: s.y, x2: x, y2: y, w: LINE_W };
@@ -311,7 +312,7 @@ export class ShapeTool {
     const o = this._obj(x, y);
     this.start = null;
     if ((o.t === 'grect' && (o.x1 === o.x2 || o.y1 === o.y2)) || (o.t === 'gcircle' && !o.r)) return;
-    this.editor.doc.store.transact(`Place ${this.name}`, (s) => s.add({ ...o, id: uid() }));
+    this.editor.doc.store.transact($t('Place {0}', $t(this.name)), (s) => s.add({ ...o, id: uid() }));
     this.editor.updateHint();
   }
   click(ev) {

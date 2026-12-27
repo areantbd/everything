@@ -3,6 +3,7 @@
 // (in the user's storage or this browser's private storage), never in the
 // key-value store. The newest 40 versions are kept.
 
+import { $data, $t } from '../i18n/index.js';
 import { h, clear } from '../ui/dom.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { puter, isMissing, toMs } from './puter.js';
@@ -97,20 +98,20 @@ async function prune(location, projectId) {
 export async function historyDialog(app) {
   const p = app.project;
   if (!p) return;
-  if (!app.location) { app.toast('Save the project first. Versions are kept each time you save.', { kind: 'info' }); return; }
-  const host = h('div', h('p.muted', 'Loading versions...'));
+  if (!app.location) { app.toast($t('Save the project first. Versions are kept each time you save.'), { kind: 'info' }); return; }
+  const host = h('div', h('p.muted', $t('Loading versions...')));
   let dlg;
   const render = async () => {
     let list = [];
-    try { list = await listVersions(app.location, p.id); } catch (err) { clear(host); host.append(h('p.sev-error', `Could not list versions: ${err.message}`)); return; }
+    try { list = await listVersions(app.location, p.id); } catch (err) { clear(host); host.append(h('p.sev-error', $t('Could not list versions: {0}', $data(err.message)))); return; }
     clear(host);
-    if (!list.length) { host.append(h('p.muted', 'No versions yet. A version is kept every time you save, and every ten minutes while autosaving.')); return; }
+    if (!list.length) { host.append(h('p.muted', $t('No versions yet. A version is kept every time you save, and every ten minutes while autosaving.'))); return; }
     const rows = list.map((v) => h('tr',
       h('td', new Date(v.date).toLocaleString()),
       h('td.muted', v.size ? `${Math.max(1, Math.round(v.size / 1024))} KB` : ''),
       h('td', { style: { textAlign: 'right' } },
         h('button.btn.sm', { type: 'button', onClick: async () => {
-          if (!(await confirmDialog({ title: 'Restore version', message: `Replace the open project with the version from ${new Date(v.date).toLocaleString()}? The current state is kept as a version first, so you can come back to it.`, confirm: 'Restore' }))) return;
+          if (!(await confirmDialog({ title: $t('Restore version'), message: $t('Replace the open project with the version from {0}? The current state is kept as a version first, so you can come back to it.', new Date(v.date).toLocaleString()), confirm: $t('Restore') }))) return;
           try {
             const current = JSON.stringify(p.toJSON());
             await recordVersion(app.location, p.id, current);
@@ -121,12 +122,12 @@ export async function historyDialog(app) {
             app.saveState = 'dirty';
             for (const d of restored.docs) d.store.revision++;
             await app.save();
-            app.toast('Version restored.', { kind: 'success' });
-          } catch (err) { app.toast(`Could not restore: ${err.message}`, { kind: 'error' }); }
-        } }, 'Restore'))));
-    host.append(h('div.table-wrap', h('table.grid', h('thead', h('tr', h('th', 'Saved'), h('th', 'Size'), h('th', h('span.sr-only', 'Actions')))), h('tbody', rows))));
+            app.toast($t('Version restored.'), { kind: 'success' });
+          } catch (err) { app.toast($t('Could not restore: {0}', $data(err.message)), { kind: 'error' }); }
+        } }, $t('Restore')))));
+    host.append(h('div.table-wrap', h('table.grid', h('thead', h('tr', h('th', $t('Saved')), h('th', $t('Size')), h('th', h('span.sr-only', $t('Actions'))))), h('tbody', rows))));
   };
   render();
-  dlg = openDialog({ title: `Version history: ${p.name}`, size: 'wide', body: host, actions: [{ label: 'Close', primary: true }] });
+  dlg = openDialog({ title: $t('Version history: {0}', p.name), size: 'wide', body: host, actions: [{ label: $t('Close'), primary: true }] });
   await dlg.result;
 }

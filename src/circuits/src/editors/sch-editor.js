@@ -2,6 +2,7 @@
 // implements editing operations (move with rubber-banding wires, rotate,
 // mirror, delete, clipboard, net highlighting).
 
+import { $menu, $t } from '../i18n/index.js';
 import { CanvasView } from './view.js';
 import { SelectTool } from './select-tool.js';
 import { PlacePartTool, WireTool, LabelTool, PowerTool, PortTool, MarkerTool, TextTool, ShapeTool } from './sch-tools.js';
@@ -22,7 +23,7 @@ import { installVertexEditing, dropFoldBacks } from './vertex.js';
 
 export class SchEditor extends CanvasView {
   constructor(app, project, doc) {
-    super(app, { label: `Schematic ${doc.name}` });
+    super(app, { label: $t('Schematic {0}', doc.name) });
     this.kind = 'sch';
     this.project = project;
     this.doc = doc;
@@ -148,7 +149,7 @@ export class SchEditor extends CanvasView {
     this._rebuildSelection();
     this.requestRender(true);
     this.emit('selection', this.selection);
-    if (ids.length) this.announce(`${ids.length} object${ids.length === 1 ? '' : 's'} selected`);
+    if (ids.length) this.announce($t('{0} object{1} selected', ids.length, ids.length === 1 ? '' : 's'));
   }
 
   toggleSelection(id) {
@@ -339,7 +340,7 @@ export class SchEditor extends CanvasView {
         for (const o of transformed()) drawSchObject(b, o, ed.lib, ed.palette, col);
         for (const w of draggedWires()) if (w.pts.length >= 4) b.polyline(w.pts, WIRE_W, pack(ed.palette.wire));
       },
-      commit({ label = ids.length === 1 ? 'Move' : `Move ${ids.length} objects`, mergeKey } = {}) {
+      commit({ label = ids.length === 1 ? $t('Move') : $t('Move {0} objects', ids.length), mergeKey } = {}) {
         ed._endMove();
         if (!dx && !dy && !ops.length) return;
         const objs = transformed();
@@ -368,7 +369,7 @@ export class SchEditor extends CanvasView {
     // being left disconnected.
     const move = this.beginMove(ids, { x: 0, y: 0 });
     move.update(dx, dy);
-    move.commit({ label: 'Nudge', mergeKey: `nudge:${ids.join(',')}` });
+    move.commit({ label: $t('Nudge'), mergeKey: `nudge:${ids.join(',')}` });
   }
 
   _selectionCenter() {
@@ -382,19 +383,19 @@ export class SchEditor extends CanvasView {
   rotateSelection(deg = 90) {
     const c = this._selectionCenter();
     if (!c) return;
-    this.doc.store.transact('Rotate', (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, rotateSch(o, c.x, c.y, deg)); });
+    this.doc.store.transact($t('Rotate'), (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, rotateSch(o, c.x, c.y, deg)); });
   }
 
   mirrorSelection(axis) {
     const c = this._selectionCenter();
     if (!c) return;
-    this.doc.store.transact('Mirror', (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, mirrorSch(o, c.x, c.y, axis)); });
+    this.doc.store.transact($t('Mirror'), (s) => { for (const o of this.selectedObjects()) if (!o.locked) s.update(o.id, mirrorSch(o, c.x, c.y, axis)); });
   }
 
   deleteSelection() {
     const ids = [...this.selection];
     if (!ids.length) return;
-    this.doc.store.transact(ids.length === 1 ? 'Delete' : `Delete ${ids.length} objects`, (s) => { for (const id of ids) s.remove(id); });
+    this.doc.store.transact(ids.length === 1 ? $t('Delete') : $t('Delete {0} objects', ids.length), (s) => { for (const id of ids) s.remove(id); });
     this.setSelection([]);
   }
 
@@ -452,7 +453,7 @@ export class SchEditor extends CanvasView {
     this.requestRender();
     this.emit('highlight', net);
     this.app.crossProbeNet?.(net, this);
-    this.announce(`Net ${net} highlighted`);
+    this.announce($t('Net {0} highlighted', net));
   }
 
   _recomputeHighlight() {
@@ -558,18 +559,18 @@ export class SchEditor extends CanvasView {
       { separator: true },
       { command: `${c}rotate` }, { command: `${c}mirrorX` }, { command: `${c}mirrorY` },
       { separator: true },
-      { label: 'Highlight net', icon: 'highlight-net', run: () => this.highlightNetAt(ev.rawX, ev.rawY) },
-      hit.t === 'part' ? { label: 'Edit component in library', icon: 'library', run: () => this.app.openComponentEditor?.(hit.comp) } : null,
-      hit.t === 'part' ? { label: 'Find on board', icon: 'cross-probe', run: () => this.app.crossProbePart?.(hit) } : null,
+      { label: $t('Highlight net'), icon: 'highlight-net', run: () => this.highlightNetAt(ev.rawX, ev.rawY) },
+      hit.t === 'part' ? { label: $t('Edit component in library'), icon: 'library', run: () => this.app.openComponentEditor?.(hit.comp) } : null,
+      hit.t === 'part' ? { label: $t('Find on board'), icon: 'cross-probe', run: () => this.app.crossProbePart?.(hit) } : null,
     ].filter(Boolean) : [
       { command: 'edit.paste' },
       { separator: true },
-      { label: '&Place', items: [{ command: 'sch.place.part' }, { command: 'sch.place.wire' }, { command: 'sch.place.label' }, { command: 'sch.place.power' }, { command: 'sch.place.ground' }, { command: 'sch.place.port' }, { command: 'sch.place.text' }] },
+      { label: $menu('&Place'), items: [{ command: 'sch.place.part' }, { command: 'sch.place.wire' }, { command: 'sch.place.label' }, { command: 'sch.place.power' }, { command: 'sch.place.ground' }, { command: 'sch.place.port' }, { command: 'sch.place.text' }] },
       { separator: true },
       { command: 'view.fit' }, { command: 'view.fitContent' },
       { command: 'sch.sheetOptions' },
     ];
-    contextMenu(e, items, 'Schematic');
+    contextMenu(e, items, $t('Schematic'));
   }
 
   dispose() {
@@ -591,7 +592,7 @@ class PasteTool {
     this.cursor = 'crosshair';
     this.ops = [];
   }
-  hint() { return 'Click to paste. Space rotates, X / Y mirror, Esc cancels'; }
+  hint() { return $t('Click to paste. Space rotates, X / Y mirror, Esc cancels'); }
   _objs(x, y) {
     let objs = this.clip.objects;
     for (const op of this.ops) objs = objs.map((o) => (op === 'rot' ? rotateSch(o, 0, 0, 90) : mirrorSch(o, 0, 0, op)));
@@ -609,7 +610,7 @@ class PasteTool {
       if (p.t === 'part') { uids.add(p.uid); designators.add(p.designator); }
     }
     const ids = [];
-    ed.doc.store.transact('Paste', (s) => {
+    ed.doc.store.transact($t('Paste'), (s) => {
       for (const o of this._objs(ev.x, ev.y)) {
         const n = { ...o, id: uid() };
         if (n.t === 'part') {

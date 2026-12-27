@@ -7,6 +7,7 @@
 // object moves the selection; Space rotates, X and Y mirror, L flips board
 // components, Esc cancels. Arrow keys nudge the selection by one grid step.
 
+import { $t } from '../i18n/index.js';
 import { pack } from '../render/color.js';
 
 export class SelectTool {
@@ -22,9 +23,9 @@ export class SelectTool {
   hint() {
     if (this.move) {
       // Only offer what this editor's move session supports.
-      const mirror = typeof this.move.mirror === 'function' ? ', X / Y mirror' : '';
-      const flip = typeof this.move.flip === 'function' ? ', L flips to the other side' : '';
-      return `Moving: Space rotates${mirror}${flip}, Esc cancels`;
+      const mirror = typeof this.move.mirror === 'function' ? $t(', X / Y mirror') : '';
+      const flip = typeof this.move.flip === 'function' ? $t(', L flips to the other side') : '';
+      return $t('Moving: Space rotates{0}{1}, Esc cancels', mirror, flip);
     }
     return null;
   }

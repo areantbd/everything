@@ -10,6 +10,7 @@
 //   { separator: true } | { heading: 'Text' }
 //   items may be a function returning an array (built when opened)
 
+import { $t } from '../i18n/index.js';
 import { h, shortcutLabel } from './dom.js';
 import { icon } from './icons.js';
 
@@ -62,7 +63,7 @@ function onOutside(e) {
  * Opens a menu at a point or under an anchor element.
  * @returns {{el:HTMLElement, close:Function}}
  */
-export function openMenu(items, { x, y, anchor, depth = 0, label = 'Menu', onClose, focusFirst = true, chord = false } = {}) {
+export function openMenu(items, { x, y, anchor, depth = 0, label = $t('Menu'), onClose, focusFirst = true, chord = false } = {}) {
   // Where focus goes back to when the menu closes from the keyboard or runs an
   // item: the element focused before the menu opened (the canvas for a chord),
   // kept while moving between menubar menus.
@@ -97,7 +98,7 @@ export function openMenu(items, { x, y, anchor, depth = 0, label = 'Menu', onClo
     btn.addEventListener('pointerenter', () => { focusEntry(entry); if (hasSub) openSub(entry); else closeMenus(depth + 1); });
     el.append(btn);
   }
-  if (!entries.length) el.append(h('div.menu-head', 'No items'));
+  if (!entries.length) el.append(h('div.menu-head', $t('No items')));
   document.body.append(el);
 
   // Position inside the viewport.
@@ -197,8 +198,8 @@ export const isMenuOpen = () => openStack.length > 0;
 export function createMenubar() {
   // The menubar sits in a navigation landmark (a role on the nav itself would
   // replace the landmark).
-  const bar = h('div.menubar', { role: 'menubar', 'aria-label': 'Main menu' });
-  const el = h('nav.menubar-nav', { 'aria-label': 'Main menu' }, bar);
+  const bar = h('div.menubar', { role: 'menubar', 'aria-label': $t('Main menu') });
+  const el = h('nav.menubar-nav', { 'aria-label': $t('Main menu') }, bar);
   let menus = [];
   let buttons = [];
   let current = -1;
@@ -244,7 +245,7 @@ export function createMenubar() {
 }
 
 /** Context menu at the pointer. */
-export function contextMenu(e, items, label = 'Context menu') {
+export function contextMenu(e, items, label = $t('Context menu')) {
   e.preventDefault?.();
   return openMenu(items, { x: e.clientX, y: e.clientY, label });
 }

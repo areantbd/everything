@@ -7,6 +7,7 @@
 // zoom at the cursor; two fingers pan and pinch on touch screens; a long
 // press opens the context menu.
 
+import { $t } from '../i18n/index.js';
 import { h, announce } from '../ui/dom.js';
 import { Renderer2D } from '../render/renderer2d.js';
 import { Batch } from '../render/batch.js';
@@ -21,7 +22,7 @@ export class CanvasView extends Emitter {
     super();
     this.app = app;
     this.wrap = h('div.canvas-wrap');
-    this.canvas = h('canvas.view', { tabindex: 0, role: 'application', 'aria-label': label, 'aria-roledescription': 'design canvas' });
+    this.canvas = h('canvas.view', { tabindex: 0, role: 'application', 'aria-label': label, 'aria-roledescription': $t('design canvas') });
     this.hud = h('div.hud', { 'aria-hidden': 'true' });
     this.hint = h('div.tool-hint', { hidden: true, 'aria-hidden': 'true' });
     this.wrap.append(this.canvas, this.hud, this.hint);
@@ -39,7 +40,7 @@ export class CanvasView extends Emitter {
     } catch (err) {
       this.renderer = null;
       this.wrap.append(h('div.panel-empty', { role: 'alert', style: { position: 'absolute', inset: '0', display: 'grid', placeItems: 'center' } },
-        'This view needs WebGL2, which is not available in this browser or is turned off. Try an up-to-date browser with hardware acceleration enabled.'));
+        $t('This view needs WebGL2, which is not available in this browser or is turned off. Try an up-to-date browser with hardware acceleration enabled.')));
       console.error(err);
     }
     this._ro = new ResizeObserver(() => this._resize());

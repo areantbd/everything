@@ -600,6 +600,12 @@ describe('starting while puter.js is slow to load', () => {
       return { app, ready: app.init() };
     };
     localStorage.clear();
+    // Signed in here before, so the SDK is waited for at the start; its script never answers.
+    localStorage.setItem('circuits:uses-puter', '1');
+    const script = document.createElement('script');
+    script.setAttribute('src', 'https://js.puter.com/v2/');
+    script.type = 'text/plain';
+    document.head.append(script);
     // An earlier visit left a project to reopen.
     const first = await start(10);
     await first.ready;
@@ -622,6 +628,8 @@ describe('starting while puter.js is slow to load', () => {
     await third.ready;
     expect(third.app.project?.name).toBe('Last time');
     shutDown(third.app);
+    script.remove();
+    localStorage.clear();
   });
 });
 

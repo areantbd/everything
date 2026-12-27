@@ -1,6 +1,7 @@
 // Electrical rules check for schematics. Each finding points at a location
 // on a sheet so the Messages panel can zoom to it.
 
+import { $t } from '../i18n/index.js';
 import { placeSymbol } from './place.js';
 import { connectionPoints } from './sch.js';
 
@@ -24,13 +25,13 @@ export function runErc(sheets, lib, netlist, opts = {}) {
   for (const s of sheets) for (const o of s.objects) {
     if (o.t !== 'part') continue;
     const def = lib[o.comp];
-    if (!def) { add('error', 'missing-component', `${o.designator}: component definition is missing from the project library`, s.id, o.x, o.y, [o.id]); continue; }
-    if (!o.designator || /\?$/.test(o.designator)) add('error', 'unannotated', `${o.designator || 'Part'} is not annotated`, s.id, o.x, o.y, [o.id]);
+    if (!def) { add('error', 'missing-component', $t('{0}: component definition is missing from the project library', o.designator), s.id, o.x, o.y, [o.id]); continue; }
+    if (!o.designator || /\?$/.test(o.designator)) add('error', 'unannotated', $t('{0} is not annotated', o.designator || $t('Part')), s.id, o.x, o.y, [o.id]);
     else if (seen.has(o.designator)) {
       const prev = seen.get(o.designator);
-      add('error', 'duplicate-designator', `Duplicate designator ${o.designator}`, s.id, o.x, o.y, [o.id, prev.id]);
+      add('error', 'duplicate-designator', $t('Duplicate designator {0}', o.designator), s.id, o.x, o.y, [o.id, prev.id]);
     } else seen.set(o.designator, o);
-    if (opts.requireFootprints !== false && !def.footprint && def.symbol.pins.length) add('warning', 'no-footprint', `${o.designator} has no footprint`, s.id, o.x, o.y, [o.id]);
+    if (opts.requireFootprints !== false && !def.footprint && def.symbol.pins.length) add('warning', 'no-footprint', $t('{0} has no footprint', o.designator), s.id, o.x, o.y, [o.id]);
   }
 
   // Pin connections.
@@ -48,12 +49,12 @@ export function runErc(sheets, lib, netlist, opts = {}) {
         const connected = n && (n.nodes.length > 1 || n.labels.some((l) => l.kind !== 'hidden'));
         const flagged = si?.noErc.has(key(p.x, p.y));
         if (p.type === 'nc') {
-          if (connected && !flagged) add('warning', 'nc-connected', `${o.designator} pin ${p.num} (${p.name}) is marked not connected but has a connection`, s.id, p.x, p.y, [o.id]);
+          if (connected && !flagged) add('warning', 'nc-connected', $t('{0} pin {1} ({2}) is marked not connected but has a connection', o.designator, p.num, p.name), s.id, p.x, p.y, [o.id]);
           continue;
         }
         if (!connected && !flagged) {
           const sev = p.type === 'input' || p.type === 'power' ? 'error' : 'warning';
-          add(sev, 'unconnected-pin', `Unconnected pin ${o.designator}-${p.num} (${p.name || p.type})`, s.id, p.x, p.y, [o.id]);
+          add(sev, 'unconnected-pin', $t('Unconnected pin {0}-{1} ({2})', o.designator, p.num, p.name || p.type), s.id, p.x, p.y, [o.id]);
         }
       }
     }
@@ -65,32 +66,32 @@ export function runErc(sheets, lib, netlist, opts = {}) {
     const outputs = n.nodes.filter((x) => x.type === 'output');
     if (outputs.length > 1) {
       const f = outputs[1];
-      add('error', 'output-conflict', `Net ${n.name} is driven by several outputs (${outputs.map((x) => `${x.ref}-${x.pin}`).join(', ')})`, f.sheetId, f.x, f.y, [f.partId]);
+      add('error', 'output-conflict', $t('Net {0} is driven by several outputs ({1})', n.name, outputs.map((x) => `${x.ref}-${x.pin}`).join(', ')), f.sheetId, f.x, f.y, [f.partId]);
     }
     const inputs = n.nodes.filter((x) => x.type === 'input');
     const hasDriver = n.nodes.some((x) => DRIVERS.has(x.type) || x.type === 'bidir' || x.type === 'tristate' || x.type === 'passive' || x.type === 'opencollector' || x.type === 'openemitter')
       || n.labels.some((l) => l.kind === 'power' || l.kind === 'port');
     if (inputs.length && !hasDriver) {
       const f = inputs[0];
-      add('warning', 'undriven-input', `Net ${n.name} has inputs but no driver`, f.sheetId, f.x, f.y, [f.partId]);
+      add('warning', 'undriven-input', $t('Net {0} has inputs but no driver', n.name), f.sheetId, f.x, f.y, [f.partId]);
     }
     if (pins.length === 1 && n.labels.some((l) => l.kind === 'label')) {
       const l = n.labels.find((x) => x.kind === 'label');
-      add('warning', 'single-pin-net', `Net ${n.name} connects to only one pin`, l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
+      add('warning', 'single-pin-net', $t('Net {0} connects to only one pin', n.name), l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
     }
     if (!pins.length && n.labels.length) {
-      for (const l of n.labels) if (l.obj && l.kind === 'label' && l.attached) add('warning', 'floating-label', `Net label ${l.name} is not connected to any pin`, l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
+      for (const l of n.labels) if (l.obj && l.kind === 'label' && l.attached) add('warning', 'floating-label', $t('Net label {0} is not connected to any pin', l.name), l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
     }
     // A name that touches nothing still joins its net by name, so the wire
     // or pin it was meant for silently stays on another net.
     for (const l of n.labels) {
       if (!l.obj || l.attached) continue;
-      const what = l.kind === 'label' ? 'Net label' : l.kind === 'power' ? 'Power port' : 'Port';
-      add('warning', 'floating-label', `${what} ${l.name} is not attached to a wire or pin`, l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
+      const what = l.kind === 'label' ? $t('Net label') : l.kind === 'power' ? $t('Power port') : $t('Port');
+      add('warning', 'floating-label', $t('{0} {1} is not attached to a wire or pin', what, l.name), l.sheetId, l.obj.x, l.obj.y, [l.obj.id]);
     }
     if (n.aliases.length) {
       const l = n.labels.find((x) => x.obj) || n.nodes[0];
-      if (l) add('warning', 'multiple-names', `Net ${n.name} also has the names ${n.aliases.join(', ')}`, l.sheetId, l.obj?.x ?? l.x, l.obj?.y ?? l.y, l.obj ? [l.obj.id] : []);
+      if (l) add('warning', 'multiple-names', $t('Net {0} also has the names {1}', n.name, n.aliases.join(', ')), l.sheetId, l.obj?.x ?? l.x, l.obj?.y ?? l.y, l.obj ? [l.obj.id] : []);
     }
   }
 
@@ -107,7 +108,7 @@ export function runErc(sheets, lib, netlist, opts = {}) {
         const k = key(x, y);
         const count = si.pointCount.get(k) || 0;
         if (count < 2 && !junctionSet.has(k) && !si.noErc.has(k) && !named.has(k)) {
-          add('warning', 'dangling-wire', 'Wire end is not connected', s.id, x, y, [o.id]);
+          add('warning', 'dangling-wire', $t('Wire end is not connected'), s.id, x, y, [o.id]);
         }
       }
     }

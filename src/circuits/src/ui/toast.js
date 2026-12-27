@@ -1,5 +1,6 @@
 // Non-blocking notifications and the hover tooltip.
 
+import { $t } from '../i18n/index.js';
 import { h, announce, shortcutLabel } from './dom.js';
 import { icon } from './icons.js';
 
@@ -7,7 +8,7 @@ let host = null;
 
 function ensureHost() {
   if (!host || !document.body.contains(host)) {
-    host = h('div.toasts', { role: 'region', 'aria-label': 'Notifications' });
+    host = h('div.toasts', { role: 'region', 'aria-label': $t('Notifications') });
     document.body.append(host);
   }
   return host;
@@ -24,7 +25,7 @@ export function toast(message, { kind = 'info', title, timeout = kind === 'error
     icon(KIND_ICON[kind] || 'info', 18),
     h('div.grow', title ? h('div.title', title) : null, h('div', message),
       actions.length ? h('div.actions', actions.map((a) => h(`button.btn.sm${a.primary ? '.primary' : ''}`, { type: 'button', onClick: () => { a.run?.(); close(); } }, a.label))) : null),
-    h('button.icon-btn.sm', { type: 'button', 'aria-label': 'Dismiss notification', onClick: () => close() }, icon('x', 14)));
+    h('button.icon-btn.sm', { type: 'button', 'aria-label': $t('Dismiss notification'), onClick: () => close() }, icon('x', 14)));
   ensureHost().append(node);
   if (kind !== 'error') announce(title ? `${title}. ${message}` : message);
   let timer = timeout ? setTimeout(() => close(), timeout) : null;

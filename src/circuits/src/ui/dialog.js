@@ -1,5 +1,6 @@
 // Modal dialogs with focus trapping, plus confirm/prompt/form helpers.
 
+import { $t } from '../i18n/index.js';
 import { h, nextId, trapFocus, isComposing } from './dom.js';
 import { icon } from './icons.js';
 import { closeMenus } from './menu.js';
@@ -11,7 +12,7 @@ const stack = [];
  * actions: [{ label, primary?, danger?, left?, run?: () => (false | Promise<false>) keeps it open }]
  * Returns { el, body, close(result), result: Promise }.
  */
-export function openDialog({ title, body, actions = [{ label: 'Close', primary: true }], size = '', onClose, initialFocus, describedBy } = {}) {
+export function openDialog({ title, body, actions = [{ label: $t('Close'), primary: true }], size = '', onClose, initialFocus, describedBy } = {}) {
   closeMenus();
   const prevFocus = document.activeElement;
   const titleId = nextId('dlg-title');
@@ -22,7 +23,7 @@ export function openDialog({ title, body, actions = [{ label: 'Close', primary: 
   const left = h('div.left');
   const dialog = h(`div.dialog${size ? `.${size}` : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, 'aria-describedby': describedBy || null },
     h('div.dialog-head', h('h2', { id: titleId }, title),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Close dialog', onClick: () => close(undefined) }, icon('x', 16))),
+      h('button.icon-btn', { type: 'button', 'aria-label': $t('Close dialog'), onClick: () => close(undefined) }, icon('x', 16))),
     bodyEl, foot);
   const backdrop = h('div.dialog-backdrop', dialog);
   let closed = false;
@@ -92,7 +93,7 @@ export function openDialog({ title, body, actions = [{ label: 'Close', primary: 
 
 export const dialogOpen = () => stack.length > 0;
 
-export async function confirmDialog({ title, message, confirm = 'OK', cancel = 'Cancel', danger = false }) {
+export async function confirmDialog({ title, message, confirm = 'OK', cancel = $t('Cancel'), danger = false }) {
   const r = await openDialog({
     title, body: h('p', message),
     actions: [{ label: cancel, value: false }, { label: confirm, primary: !danger, danger, value: true }],
@@ -113,7 +114,7 @@ export async function promptDialog({ title, label, value = '', confirm = 'OK', v
   const r = await openDialog({
     title,
     body: h('div.form-grid', h('label', { for: id }, label), input, h('div.full', err)),
-    actions: [{ label: 'Cancel', value: null }, {
+    actions: [{ label: $t('Cancel'), value: null }, {
       label: confirm, primary: true,
       run: () => {
         const v = input.value.trim();
@@ -174,7 +175,7 @@ export function buildForm(fields) {
       let v = raw;
       if (f.parse) v = f.parse(raw);
       const bad = (f.parse && (v === null || Number.isNaN(v))) || (f.type === 'number' && (raw === '' || Number.isNaN(Number(raw)) || (f.min != null && Number(raw) < f.min) || (f.max != null && Number(raw) > f.max))) || (f.required && !String(raw).trim());
-      if (bad) { input.setAttribute('aria-invalid', 'true'); if (focus) input.focus(); return `${f.label}: ${f.error || 'enter a valid value'}`; }
+      if (bad) { input.setAttribute('aria-invalid', 'true'); if (focus) input.focus(); return `${f.label}: ${f.error || $t('enter a valid value')}`; }
     }
     return null;
   };
@@ -189,7 +190,7 @@ export async function formDialog({ title, fields, confirm = 'OK', size = '', int
   await openDialog({
     title, size,
     body: [intro ? h('p.muted', intro) : null, form.el, err],
-    actions: [{ label: 'Cancel', value: null }, {
+    actions: [{ label: $t('Cancel'), value: null }, {
       label: confirm, primary: true,
       run: () => {
         const msg = form.validate();

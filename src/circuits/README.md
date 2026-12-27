@@ -43,9 +43,15 @@ The WebAssembly kernel is committed prebuilt at `src/kernel/kernel.wasm`, so bui
 - `src/app/`: the application shell, commands and menus, keyboard handling, dialogs, settings, storage and the Puter integration.
 - `src/ui/`: DOM helpers, icons, menus, dialogs, toasts and panels.
 
+## Languages
+
+The interface is in English and Spanish. It follows the browser's language, and can be changed under View > Language or in Preferences.
+
+English texts are the keys: `$t('Save')`, `$t('Opened {0}.', name)`, and `$menu('&Place')` for menu labels, whose accelerator letters are the same in every language. Translations are in `src/i18n/es.js`. What is stored in a project (component definitions, layer ids, net names) and what is written to fabrication files stays in English; `$data()` shows such text, and the messages of the background worker, in the interface language.
+
 ## Storage
 
-Signed-in users' projects are `.circuits` files (JSON) in the app's folder of their Puter storage, and can be opened from or saved anywhere in it. Signed out, projects stay in the browser's private file storage. Preferences are a single small key-value entry. Projects can always be downloaded and opened from the device. On the Puter desktop, double-click a `.circuits` or KiCad file (or use Open with) to open it in Circuits, or drag files onto the app from a Puter folder window or your computer.
+Signed-in users' projects are `.circuits` files (JSON) in the app's folder of their Puter storage, and can be opened from or saved anywhere in it. Signed out, projects stay in the browser's private file storage. Nothing is requested from Puter until you sign in, unless you signed in before in this browser or opened the app from the Puter desktop. Preferences are a single small key-value entry. Projects can always be downloaded and opened from the device. On the Puter desktop, double-click a `.circuits` or KiCad file (or use Open with) to open it in Circuits, or drag files onto the app from a Puter folder window or your computer.
 
 ## License
 

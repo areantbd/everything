@@ -2,12 +2,14 @@
 // is one undo step. Space rotates, Tab edits the next object's settings,
 // Esc or right click stops.
 
+import { $t } from '../i18n/index.js';
 import { uid } from '../core/emitter.js';
 import { pack } from '../render/color.js';
 import { mm, formatLength, parseLength } from '../core/units.js';
 import { polyArea, simplifyPolyline } from '../core/geom.js';
 import { formDialog, promptDialog } from '../ui/dialog.js';
-import { PIN_TYPES, PIN_TYPE_LABELS } from '../model/schema.js';
+import { PIN_TYPES } from '../model/schema.js';
+import { pinTypeLabel } from '../ui/names.js';
 import { SCH_TEXT } from '../model/sch.js';
 import { nextLabel } from './lib-model.js';
 
@@ -25,7 +27,7 @@ function crosshair(b, ed, x, y) {
 const lengthField = (key, label, value, units, min = 1) => ({
   key, label: `${label} (${units})`, type: 'text', value: formatLength(value, units, { suffix: false }),
   parse: (v) => { const n = parseLength(v, units); return n !== null && n >= min ? n : null; },
-  error: min > 0 ? 'enter a length greater than zero' : 'enter a length',
+  error: min > 0 ? $t('enter a length greater than zero') : $t('enter a length'),
 });
 
 /** Places pins; numbers and names count up after each one. */
@@ -37,22 +39,22 @@ export class PinTool {
     this.cursor = 'crosshair';
     this.template = editor.nextPinTemplate();
   }
-  hint() { return `Click to place pin ${this.template.num} (${this.template.name || 'no name'}). Space rotates, Tab edits, Esc stops`; }
+  hint() { return $t('Click to place pin {0} ({1}). Space rotates, Tab edits, Esc stops', this.template.num, this.template.name || $t('no name')); }
   click(ev) {
     const pin = { ...this.template, id: uid(), x: ev.x, y: ev.y };
-    this.editor.doc.store.transact('Place pin', (s) => s.add(pin));
+    this.editor.doc.store.transact($t('Place pin'), (s) => s.add(pin));
     this.template = { ...this.template, num: nextLabel(this.template.num), name: nextLabel(this.template.name) };
     this.editor.updateHint();
   }
   async edit() {
     const t = this.template;
     const v = await formDialog({
-      title: 'Next pin', confirm: 'Apply',
+      title: $t('Next pin'), confirm: $t('Apply'),
       fields: [
-        { key: 'num', label: 'Number', type: 'text', value: t.num, required: true },
-        { key: 'name', label: 'Name', type: 'text', value: t.name },
-        { key: 'type', label: 'Electrical type', type: 'select', value: t.type, options: PIN_TYPES.map((p) => [p, PIN_TYPE_LABELS[p]]) },
-        lengthField('length', 'Length', t.length, 'mil'),
+        { key: 'num', label: $t('Number'), type: 'text', value: t.num, required: true },
+        { key: 'name', label: $t('Name'), type: 'text', value: t.name },
+        { key: 'type', label: $t('Electrical type'), type: 'select', value: t.type, options: PIN_TYPES.map((p) => [p, pinTypeLabel(p)]) },
+        lengthField('length', $t('Length'), t.length, 'mil'),
       ],
     });
     if (v) this.template = { ...t, ...v };
@@ -86,16 +88,16 @@ export class PadTool {
   get template() { return this.editor.padTemplate; }
   hint() {
     const t = this.template;
-    return `Click to place pad ${t.num}: ${t.shape}, ${formatLength(t.w, 'mm')} x ${formatLength(t.shape === 'round' ? t.w : t.h, 'mm')}${t.side === 'thru' ? `, hole ${formatLength(t.drill, 'mm')}` : ''}. Tab edits, Space rotates`;
+    return $t('Click to place pad {0}: {1}, {2} x {3}{4}. Tab edits, Space rotates', t.num, t.shape, formatLength(t.w, 'mm'), formatLength(t.shape === 'round' ? t.w : t.h, 'mm'), t.side === 'thru' ? $t(', hole {0}', formatLength(t.drill, 'mm')) : '');
   }
   click(ev) {
     const pad = { ...this.template, t: 'pad', id: uid(), x: ev.x, y: ev.y };
-    this.editor.doc.store.transact('Place pad', (s) => s.add(pad));
+    this.editor.doc.store.transact($t('Place pad'), (s) => s.add(pad));
     this.editor.padTemplate = { ...this.template, num: nextLabel(this.template.num) };
     this.editor.updateHint();
   }
   async edit() {
-    const v = await padDialog(this.template, 'Next pad');
+    const v = await padDialog(this.template, $t('Next pad'));
     if (v) this.editor.padTemplate = { ...this.template, ...v };
     this.editor.updateHint();
     this.editor.canvas.focus();
@@ -115,18 +117,18 @@ export class PadTool {
   }
 }
 
-export async function padDialog(t, title = 'Pad') {
+export async function padDialog(t, title = $t('Pad')) {
   const v = await formDialog({
-    title, confirm: 'Apply',
+    title, confirm: $t('Apply'),
     fields: [
-      { key: 'num', label: 'Number', type: 'text', value: t.num ?? '' },
-      { key: 'shape', label: 'Shape', type: 'select', value: t.shape, options: [['round', 'Round'], ['rect', 'Rectangle'], ['roundrect', 'Rounded rectangle'], ['oval', 'Oval']] },
-      lengthField('w', 'Width', t.w, 'mm'),
-      lengthField('h', 'Height', t.h ?? t.w, 'mm'),
-      { key: 'rot', label: 'Rotation (degrees)', type: 'number', value: t.rot || 0 },
-      { key: 'side', label: 'Side', type: 'select', value: t.side, options: [['top', 'Top (surface mount)'], ['thru', 'Through hole'], ['bottom', 'Bottom (surface mount)']] },
-      lengthField('drill', 'Hole', t.drill || 0, 'mm', 0),
-      { key: 'plated', label: 'Plated hole', type: 'bool', value: t.plated !== false },
+      { key: 'num', label: $t('Number'), type: 'text', value: t.num ?? '' },
+      { key: 'shape', label: $t('Shape'), type: 'select', value: t.shape, options: [['round', $t('Round')], ['rect', $t('Rectangle')], ['roundrect', $t('Rounded rectangle')], ['oval', $t('Oval')]] },
+      lengthField('w', $t('Width'), t.w, 'mm'),
+      lengthField('h', $t('Height'), t.h ?? t.w, 'mm'),
+      { key: 'rot', label: $t('Rotation (degrees)'), type: 'number', value: t.rot || 0 },
+      { key: 'side', label: $t('Side'), type: 'select', value: t.side, options: [['top', $t('Top (surface mount)')], ['thru', $t('Through hole')], ['bottom', $t('Bottom (surface mount)')]] },
+      lengthField('drill', $t('Hole'), t.drill || 0, 'mm', 0),
+      { key: 'plated', label: $t('Plated hole'), type: 'bool', value: t.plated !== false },
     ],
   });
   if (!v) return null;
@@ -151,11 +153,11 @@ export class ShapeTool {
   }
   hint() {
     const k = this.kind, n = this.pts.length / 2;
-    if (k === 'arc') return ['Click the arc center', 'Click the start point (sets the radius)', 'Click the end point (counter-clockwise)'][n];
-    if (k === 'poly') return n ? 'Click to add corners, double click or Enter to close' : 'Click the first corner';
-    if (k === 'text') return 'Click to place text';
-    if (k === 'circle') return n ? 'Click to set the radius' : 'Click the circle center';
-    return n ? 'Click to finish' : `Click to start the ${k === 'rect' ? 'rectangle' : 'line'}`;
+    if (k === 'arc') return [$t('Click the arc center'), $t('Click the start point (sets the radius)'), $t('Click the end point (counter-clockwise)')][n];
+    if (k === 'poly') return n ? $t('Click to add corners, double click or Enter to close') : $t('Click the first corner');
+    if (k === 'text') return $t('Click to place text');
+    if (k === 'circle') return n ? $t('Click to set the radius') : $t('Click the circle center');
+    return n ? $t('Click to finish') : $t('Click to start the {0}', $t(k === 'rect' ? 'rectangle' : 'line'));
   }
   _style() { return this.editor.graphicStyle(this.kind); }
   _shape(x, y) {
@@ -182,9 +184,9 @@ export class ShapeTool {
     const { x, y } = ev;
     const k = this.kind;
     if (k === 'text') {
-      const text = await promptDialog({ title: 'Text', label: 'Text', value: '', validate: (v) => (!v ? 'Enter some text' : null) });
+      const text = await promptDialog({ title: $t('Text'), label: $t('Text'), value: '', validate: (v) => (!v ? $t('Enter some text') : null) });
       this.editor.canvas.focus();
-      if (text) this._commit({ t: 'text', x, y, text, size: this.editor.mode === 'symbol' ? SCH_TEXT : mm(1), rot: 0, ...this._style() }, 'Place text');
+      if (text) this._commit({ t: 'text', x, y, text, size: this.editor.mode === 'symbol' ? SCH_TEXT : mm(1), rot: 0, ...this._style() }, $t('Place text'));
       return;
     }
     if (!this.pts.length) { this.pts = [x, y]; this.editor.updateHint(); return; }
@@ -203,7 +205,7 @@ export class ShapeTool {
     }
     const o = this._shape(x, y);
     const empty = (o.t === 'line' && o.x1 === o.x2 && o.y1 === o.y2) || (o.t === 'rect' && (o.x1 === o.x2 || o.y1 === o.y2)) || ((o.t === 'circle' || o.t === 'arc') && !o.r);
-    if (!empty) this._commit(o, `Place ${k}`);
+    if (!empty) this._commit(o, $t('Place {0}', $t(k)));
     // Lines chain from the last point.
     this.pts = k === 'line' && !empty ? [x, y] : [];
     this.editor.updateHint();
@@ -211,7 +213,7 @@ export class ShapeTool {
   finish() {
     if (this.kind === 'poly' && this.pts.length >= 6) {
       const pts = simplifyPolyline(this.pts);
-      if (pts.length >= 6 && Math.abs(polyArea(pts)) > 0) this._commit({ t: 'poly', pts, ...this._style() }, 'Place polygon');
+      if (pts.length >= 6 && Math.abs(polyArea(pts)) > 0) this._commit({ t: 'poly', pts, ...this._style() }, $t('Place polygon'));
     }
     this.pts = [];
     this.editor.updateHint();

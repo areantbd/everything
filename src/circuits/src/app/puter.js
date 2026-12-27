@@ -3,19 +3,74 @@
 
 let sdk = null;
 
+const SDK_URL = 'https://js.puter.com/v2/';
+const USED_KEY = 'circuits:uses-puter';
+
 /**
- * Waits briefly for the SDK script (loaded async) and returns it or null.
- * Stops at once when the script failed to load (offline, or blocked), which
- * index.html records in window.__puterFailed.
+ * Whether to load the SDK at the start: only where Puter is already in use,
+ * that is in a window or tab the Puter desktop opened, or in a browser that
+ * signed in before. Anywhere else nothing is requested from Puter until the
+ * person signs in.
+ */
+export function puterWanted() {
+  try {
+    if ([...new URLSearchParams(location.search).keys()].some((k) => k.startsWith('puter.'))) return true;
+    return localStorage.getItem(USED_KEY) === '1' || !!localStorage.getItem('puter.auth.token');
+  } catch { return false; }
+}
+
+/** Remembers in this browser whether the person uses Puter here. */
+export function rememberPuter(used) {
+  try {
+    if (used) localStorage.setItem(USED_KEY, '1');
+    else localStorage.removeItem(USED_KEY);
+  } catch { /* the SDK then loads again at the next sign-in */ }
+}
+
+let script = null;
+
+function addScript() {
+  if (script?.isConnected) return script;
+  // A deployment may still have the tag in its index.html.
+  let el = document.querySelector(`script[src^="${SDK_URL}"]`);
+  if (!el) {
+    el = document.createElement('script');
+    el.src = SDK_URL;
+    el.async = true;
+  }
+  // A failed load leaves nothing behind, so the next request tries again.
+  el.addEventListener('error', () => { el.remove(); if (script === el) script = null; }, { once: true });
+  script = el;
+  if (!el.isConnected) document.head.append(el);
+  return el;
+}
+
+/** Resolves true once the script has run, false when it fails or takes longer than `timeoutMs`. */
+function scriptLoaded(el, timeoutMs) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    const done = (ok) => () => { clearTimeout(timer); resolve(ok); };
+    el.addEventListener('load', done(true), { once: true });
+    el.addEventListener('error', done(false), { once: true });
+  });
+}
+
+/**
+ * The SDK at the start: loaded and waited for briefly where Puter is in use
+ * (see puterWanted), or null.
  */
 export async function loadPuter(timeoutMs = 5000) {
+  if (sdk || typeof window === 'undefined') return sdk;
+  if (!window.puter && puterWanted() && navigator.onLine !== false) await scriptLoaded(addScript(), timeoutMs);
+  sdk = window.puter || null;
+  return sdk;
+}
+
+/** Loads the SDK because the person asked to sign in. Returns it, or null when Puter cannot be reached. */
+export async function connectPuter(timeoutMs = 20000) {
   if (sdk) return sdk;
-  const start = Date.now();
-  const waiting = () => !window.puter && !window.__puterFailed && Date.now() - start < timeoutMs;
-  while (typeof window !== 'undefined' && waiting()) {
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  sdk = typeof window !== 'undefined' && window.puter ? window.puter : null;
+  if (!window.puter && navigator.onLine !== false) await scriptLoaded(addScript(), timeoutMs);
+  sdk = window.puter || null;
   return sdk;
 }
 
@@ -25,9 +80,8 @@ export async function loadPuter(timeoutMs = 5000) {
  * and cloud storage.
  */
 export function onPuterArrived(fn) {
-  if (sdk || typeof document === 'undefined') return;
-  const script = document.querySelector('script[src^="https://js.puter.com/"]');
-  script?.addEventListener('load', () => {
+  if (sdk || !script) return;
+  script.addEventListener('load', () => {
     if (sdk || !window.puter) return;
     sdk = window.puter;
     fn(sdk);

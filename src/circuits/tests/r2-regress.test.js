@@ -186,11 +186,12 @@ describe('a Puter SDK that arrives after the app has started', () => {
   it('is taken up: signing in becomes possible without reloading', async () => {
     const script = document.createElement('script');
     script.setAttribute('src', 'https://js.puter.com/v2/');
-    script.type = 'text/plain'; // never fetched in tests; it only stands for the tag in index.html
+    script.type = 'text/plain'; // never fetched in tests; it only stands for the tag puter.js adds
     document.head.append(script);
+    // Opened from the Puter desktop, so the SDK is loaded at the start.
+    history.replaceState(null, '', '?puter.app_instance_id=1');
     const { app } = await bootLocal();
     expect(app.env).toBe('none');
-    expect(document.querySelector('.start-page').textContent).not.toMatch(/Sign in to Puter/);
     window.puter = sdkMock();
     script.dispatchEvent(new Event('load'));
     await tick(5);
@@ -198,6 +199,7 @@ describe('a Puter SDK that arrives after the app has started', () => {
     expect(document.querySelectorAll('.start-page')).toHaveLength(1);
     expect(document.querySelector('.start-page').textContent).toMatch(/Sign in to Puter/);
     script.remove();
+    history.replaceState(null, '', location.pathname);
     delete window.puter;
     setPuterForTests(null);
     app.kernel.dispose();

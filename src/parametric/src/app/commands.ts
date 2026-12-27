@@ -30,6 +30,9 @@ export interface Command {
 /** Commands Repeat Last Command (Enter) does not run again. */
 const NOT_REPEATED = new Set(['repeat', 'undo', 'redo', 'redo2', 'delete']);
 
+/** Lower case without accents, so "seccion" finds "Sección". */
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 export class CommandRegistry {
   private map = new Map<string, Command>();
   private listeners = new Set<() => void>();
@@ -86,15 +89,15 @@ export class CommandRegistry {
   }
 
   search(q: string): Command[] {
-    const s = q.trim().toLowerCase();
+    const s = fold(q.trim());
     if (!s) return [];
     const words = s.split(/\s+/);
     return this.all()
       .filter((c) => !c.hidden)
       .map((c) => {
-        const hay = `${c.label} ${c.keywords ?? ''} ${c.description ?? ''}`.toLowerCase();
-        if (!words.every((w) => hay.includes(w))) return null;
-        const score = c.label.toLowerCase().startsWith(s) ? 0 : c.label.toLowerCase().includes(s) ? 1 : 2;
+        const hay = `${c.label} ${c.keywords ?? ''} ${c.description ?? ''}`;
+        if (!words.every((w) => fold(hay).includes(w))) return null;
+        const score = fold(c.label).startsWith(s) ? 0 : fold(c.label).includes(s) ? 1 : 2;
         return { c, score };
       })
       .filter((x): x is { c: Command; score: number } => !!x)

@@ -2,11 +2,12 @@
 // Move and Rotate Component, Explode Step, Interference Detection, Bill of
 // Materials and the assembly's Mass Properties.
 
+import { $data, $t } from '../../i18n';
 import type { MeshData } from '../../kernel/protocol';
 import type { AsmMassResult, InterferencePair } from '../../kernel/assembly';
 import { type Vec3, add, normalize, qAxisAngle, qMul, scale } from '../../math/vec';
 import { allocateId, newDocument, parseDocument, serializeDocument } from '../../model/document';
-import { defaultName } from '../../model/features';
+import { defaultName } from '../names';
 import { BASE_PLANE_NAMES } from '../../model/planes';
 import type { FaceRef, Id, Param, PartDocument } from '../../model/types';
 import { UNIT_SYSTEMS } from '../../model/units';
@@ -53,11 +54,11 @@ function partFrom(text: string, name: string): PartDocument | null {
   try {
     doc = parseAnyDocument(text);
   } catch (e) {
-    toast({ kind: 'error', title: 'Could not insert the part', message: (e as Error).message });
+    toast({ kind: 'error', title: $t('Could not insert the part'), message: $data((e as Error).message) });
     return null;
   }
   if (isAssembly(doc)) {
-    toast({ kind: 'error', title: 'Could not insert the part', message: `${name} is an assembly. Insert its parts instead: assemblies inside assemblies are not supported yet.` });
+    toast({ kind: 'error', title: $t('Could not insert the part'), message: $t('{0} is an assembly. Insert its parts instead: assemblies inside assemblies are not supported yet.', name) });
     return null;
   }
   return doc;
@@ -76,7 +77,7 @@ export async function pickPart(app: App): Promise<PickedPart | null> {
   const list = h('div', { class: 'file-list', role: 'list' });
   let chosen: FileEntry | null = null;
   let close: ((v: string | null) => void) | null = null;
-  if (!entries.length) list.replaceChildren(h('p', {}, 'No saved parts yet. Save a part first, or insert a part, STEP or IGES file from this device.'));
+  if (!entries.length) list.replaceChildren(h('p', {}, $t('No saved parts yet. Save a part first, or insert a part, STEP or IGES file from this device.')));
   for (const e of entries) {
     const b = h('button', { class: 'file-item', type: 'button' },
       h('span', { 'aria-hidden': 'true', style: { color: e.location.type === 'cloud' ? 'var(--accent)' : 'var(--text-3)' } }, icon(e.location.type === 'cloud' ? 'cloud' : 'device', 18)),
@@ -84,12 +85,12 @@ export async function pickPart(app: App): Promise<PickedPart | null> {
     b.addEventListener('click', () => { chosen = e; close?.('pick'); });
     list.append(h('div', { class: 'file-row', role: 'listitem' }, b));
   }
-  const body = h('div', {}, h('p', { class: 'field-label' }, 'Choose a part to place in the assembly. The assembly keeps a copy, and picks up changes to the part file when it is opened.'),
-    cloudError ? h('p', { role: 'alert' }, `Your cloud parts could not be listed: ${cloudError}`) : null, list);
-  const buttons: { label: string; value: string; left?: boolean }[] = [{ label: 'From device...', value: 'device', left: true }];
-  if (cloudAvailable() && puter()?.ui?.showOpenFilePicker) buttons.push({ label: 'Browse Puter...', value: 'browse', left: true });
-  buttons.push({ label: 'Cancel', value: 'cancel' });
-  const v = await showDialog({ title: 'Insert Components', signal, body, buttons, wide: true, onReady: (c) => { close = c; } });
+  const body = h('div', {}, h('p', { class: 'field-label' }, $t('Choose a part to place in the assembly. The assembly keeps a copy, and picks up changes to the part file when it is opened.')),
+    cloudError ? h('p', { role: 'alert' }, $t('Your cloud parts could not be listed: {0}', cloudError)) : null, list);
+  const buttons: { label: string; value: string; left?: boolean }[] = [{ label: $t('From device...'), value: 'device', left: true }];
+  if (cloudAvailable() && puter()?.ui?.showOpenFilePicker) buttons.push({ label: $t('Browse Puter...'), value: 'browse', left: true });
+  buttons.push({ label: $t('Cancel'), value: 'cancel' });
+  const v = await showDialog({ title: $t('Insert Components'), signal, body, buttons, wide: true, onReady: (c) => { close = c; } });
   if (signal.aborted) return null;
   if (v === 'pick' && chosen) {
     const e = chosen as FileEntry;
@@ -100,7 +101,7 @@ export async function pickPart(app: App): Promise<PickedPart | null> {
       if (e.location.type === 'cloud') doc.name = e.name;
       return { doc, source: e.location, version: read.version ?? localVersion(e.location) ?? (e.modified ? { modified: e.modified, size: e.size ?? null } : null) };
     } catch (err) {
-      toast({ kind: 'error', title: 'Could not insert the part', message: storageError(err) });
+      toast({ kind: 'error', title: $t('Could not insert the part'), message: storageError(err) });
       return null;
     }
   }
@@ -120,20 +121,20 @@ export async function pickPart(app: App): Promise<PickedPart | null> {
 async function fromFile(app: App, blob: Blob, fileName: string, loc: Location | null, version: FileVersion | null): Promise<PickedPart | null> {
   const base = safeName(fileName.replace(/\.[^.]+$/, ''));
   if (isStepFile(fileName) || isIgesFile(fileName) || isSolidWorksFile(fileName)) {
-    if (/\.(sldasm|slddrw)$/i.test(fileName)) { toast({ kind: 'error', message: `${fileName} is not a SolidWorks part. Insert parts (.sldprt) one by one.` }); return null; }
+    if (/\.(sldasm|slddrw)$/i.test(fileName)) { toast({ kind: 'error', message: $t('{0} is not a SolidWorks part. Insert parts (.sldprt) one by one.', fileName) }); return null; }
     let step: string;
     try {
       step = isStepFile(fileName) ? await blob.text()
-        : isIgesFile(fileName) ? await readIges(app, blob, fileName, base || 'Part')
+        : isIgesFile(fileName) ? await readIges(app, blob, fileName, base || $t('Part'))
         : (await app.kernel.convertSolidWorks(new Uint8Array(await blob.arrayBuffer()), fileName)).step;
     } catch (e) {
-      toast({ kind: 'error', title: 'Could not insert the file', message: (e as Error).message });
+      toast({ kind: 'error', title: $t('Could not insert the file'), message: $data((e as Error).message) });
       return null;
     }
-    const err = step.trim() ? await app.kernel.checkImport(step).catch((e) => (e as Error).message) : `${fileName} is empty.`;
-    if (err) { toast({ kind: 'error', title: 'Could not insert the file', message: err }); return null; }
+    const err = step.trim() ? await app.kernel.checkImport(step).catch((e) => $data((e as Error).message)) : $t('{0} is empty.', fileName);
+    if (err) { toast({ kind: 'error', title: $t('Could not insert the file'), message: err }); return null; }
     // A model file becomes a part kept inside the assembly, its solid as an imported body.
-    const doc = newDocument(base || 'Part', app.settings.defaultUnits);
+    const doc = newDocument(base || $t('Part'), app.settings.defaultUnits);
     const blobId = `b${Math.random().toString(36).slice(2, 10)}`;
     doc.blobs[blobId] = step;
     doc.features.push({ id: allocateId(doc), name: defaultName(doc, 'import'), type: 'import', format: 'step', blob: blobId, fileName });
@@ -147,7 +148,7 @@ async function fromFile(app: App, blob: Blob, fileName: string, loc: Location | 
 
 /** An IGES file as STEP text, saying what the import left out (as opening it does). */
 async function readIges(app: App, blob: Blob, fileName: string, name: string): Promise<string> {
-  const done = toast({ message: `Reading ${fileName}...`, timeout: 0 });
+  const done = toast({ message: $t('Reading {0}...', fileName), timeout: 0 });
   try {
     const r = await app.kernel.convertIges(await blob.text(), name);
     const warning = igesWarning(r, fileName);
@@ -174,7 +175,7 @@ export function insertComponent(mode: AssemblyMode, picked: PickedPart) {
   const b = app.bbox;
   const gap = b ? Math.max(20, 0.25 * Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2])) : 0;
   let compId = '';
-  mode.commit('Insert component', (d) => {
+  mode.commit($t('Insert component'), (d) => {
     if (!part) {
       part = { id: nextAsmId(d, 'p'), name: picked.doc.name, source: picked.source, version: picked.version, blob: blob!, color: nextPartColor(d) };
       d.parts.push(part);
@@ -195,7 +196,7 @@ export function insertComponent(mode: AssemblyMode, picked: PickedPart) {
   // The new component is placed beside the others: show them all.
   mode.fitPending = true;
   const c = mode.component(compId);
-  app.setStatus(c?.fixed ? `${c.name} is fixed at the origin. Insert more components and mate them to it.` : `Inserted ${c?.name}. Drag it into place, or add mates (Mate).`, true);
+  app.setStatus(c?.fixed ? $t('{0} is fixed at the origin. Insert more components and mate them to it.', c.name) : $t('Inserted {0}. Drag it into place, or add mates (Mate).', c?.name), true);
 }
 
 // ---------- Mate ----------
@@ -205,33 +206,33 @@ const STANDARD_MATES: MateType[] = ['coincident', 'parallel', 'perpendicular', '
 /** The selection boxes of a mechanical mate: their labels, what each takes, and how many entities. */
 const MECH_BOXES: Record<MechanicalMateType, { label: string; placeholder: string; count: number; filter: PickFilter }[]> = {
   hinge: [
-    { label: 'Concentric selections', placeholder: 'Select the pin and its hole (round faces or edges)', count: 2, filter: { face: true, edge: true } },
-    { label: 'Coincident selections', placeholder: 'Select two planar faces that touch', count: 2, filter: { face: true, plane: true } },
+    { label: $t('Concentric selections'), placeholder: $t('Select the pin and its hole (round faces or edges)'), count: 2, filter: { face: true, edge: true } },
+    { label: $t('Coincident selections'), placeholder: $t('Select two planar faces that touch'), count: 2, filter: { face: true, plane: true } },
   ],
-  gear: [{ label: 'Gears', placeholder: 'Select a round face or edge of each gear', count: 2, filter: { face: true, edge: true } }],
-  rackPinion: [{ label: 'Rack and pinion', placeholder: 'Select a straight edge of the rack and a round face or edge of the pinion', count: 2, filter: { face: true, edge: true } }],
-  screw: [{ label: 'Screw selections', placeholder: 'Select a round face or edge of the screw and of the nut', count: 2, filter: { face: true, edge: true } }],
+  gear: [{ label: $t('Gears'), placeholder: $t('Select a round face or edge of each gear'), count: 2, filter: { face: true, edge: true } }],
+  rackPinion: [{ label: $t('Rack and pinion'), placeholder: $t('Select a straight edge of the rack and a round face or edge of the pinion'), count: 2, filter: { face: true, edge: true } }],
+  screw: [{ label: $t('Screw selections'), placeholder: $t('Select a round face or edge of the screw and of the nut'), count: 2, filter: { face: true, edge: true } }],
   width: [
-    { label: 'Width selections', placeholder: 'Select the two faces of the groove', count: 2, filter: { face: true, plane: true } },
-    { label: 'Tab selections', placeholder: 'Select the two faces of the tab', count: 2, filter: { face: true } },
+    { label: $t('Width selections'), placeholder: $t('Select the two faces of the groove'), count: 2, filter: { face: true, plane: true } },
+    { label: $t('Tab selections'), placeholder: $t('Select the two faces of the tab'), count: 2, filter: { face: true } },
   ],
   slot: [
-    { label: 'Slot ends', placeholder: 'Select the two round ends of the slot', count: 2, filter: { face: true, edge: true } },
-    { label: 'Pin', placeholder: 'Select the pin (a round face or edge)', count: 1, filter: { face: true, edge: true } },
+    { label: $t('Slot ends'), placeholder: $t('Select the two round ends of the slot'), count: 2, filter: { face: true, edge: true } },
+    { label: $t('Pin'), placeholder: $t('Select the pin (a round face or edge)'), count: 1, filter: { face: true, edge: true } },
   ],
   slider: [
-    { label: 'First component', placeholder: 'Select a straight edge or axis, or two planar faces, of one component', count: 2, filter: { face: true, edge: true, plane: true } },
-    { label: 'Second component', placeholder: 'Select the same on the component that slides', count: 2, filter: { face: true, edge: true } },
+    { label: $t('First component'), placeholder: $t('Select a straight edge or axis, or two planar faces, of one component'), count: 2, filter: { face: true, edge: true, plane: true } },
+    { label: $t('Second component'), placeholder: $t('Select the same on the component that slides'), count: 2, filter: { face: true, edge: true } },
   ],
   cam: [
-    { label: 'Cam faces', placeholder: 'Select the faces around the cam (its profile)', count: 500, filter: { face: true } },
-    { label: 'Follower', placeholder: 'Select the follower: a vertex, a roller (round face or edge) or a flat face', count: 1, filter: { face: true, edge: true, vertex: true } },
+    { label: $t('Cam faces'), placeholder: $t('Select the faces around the cam (its profile)'), count: 500, filter: { face: true } },
+    { label: $t('Follower'), placeholder: $t('Select the follower: a vertex, a roller (round face or edge) or a flat face'), count: 1, filter: { face: true, edge: true, vertex: true } },
   ],
-  universal: [{ label: 'Shafts', placeholder: 'Select a round face or edge of each shaft (the input first)', count: 2, filter: { face: true, edge: true } }],
+  universal: [{ label: $t('Shafts'), placeholder: $t('Select a round face or edge of each shaft (the input first)'), count: 2, filter: { face: true, edge: true } }],
 };
 
 export class MatePanel extends PropertyPanel {
-  title = 'Mate';
+  title = $t('Mate');
   icon = 'mate';
   private box!: SelectionBox;
   private refs: MateRef[] = [];
@@ -253,7 +254,7 @@ export class MatePanel extends PropertyPanel {
 
   constructor(private mode: AssemblyMode, private existing: Mate | null = null) {
     super();
-    this.helpText = 'Select two faces, edges or planes of different components (or of a component and the assembly). Mates keep them together as you move things. Mechanical mates (hinge, slider, gear, rack and pinion, screw, width, slot, cam, universal joint) are in the list of mate types.';
+    this.helpText = $t('Select two faces, edges or planes of different components (or of a component and the assembly). Mates keep them together as you move things. Mechanical mates (hinge, slider, gear, rack and pinion, screw, width, slot, cam, universal joint) are in the list of mate types.');
     if (existing) {
       this.editingId = existing.id;
       this.type = existing.type;
@@ -267,7 +268,7 @@ export class MatePanel extends PropertyPanel {
       this.by = existing.by ?? null;
       this.reverse = !!existing.reverse;
       this.auto = false;
-      this.title = `Mate: ${existing.name}`;
+      this.title = $t('Mate: {0}', existing.name);
       const t = existing.type;
       if (t === 'width' || t === 'slot') { this.refs = [existing.a, existing.a2!]; this.refs2 = [existing.b, ...(existing.b2 ? [existing.b2] : [])]; }
       else if (t === 'slider') { this.refs = [existing.a, ...(existing.a2 ? [existing.a2] : [])]; this.refs2 = [existing.b, ...(existing.b2 ? [existing.b2] : [])]; }
@@ -288,11 +289,11 @@ export class MatePanel extends PropertyPanel {
   }
 
   private label(r: MateRef): string {
-    if ('plane' in r) return BASE_PLANE_NAMES[r.plane];
+    if ('plane' in r) return $data(BASE_PLANE_NAMES[r.plane]);
     const c = this.mode.component(r.comp)?.name ?? '?';
-    if ('face' in r) return `Face (${r.face.sig.type}) of ${c}`;
-    if ('edge' in r) return `Edge (${r.edge.sig.type}) of ${c}`;
-    if ('point' in r) return `Vertex of ${c}`;
+    if ('face' in r) return $t('Face ({0}) of {1}', r.face.sig.type, c);
+    if ('edge' in r) return $t('Edge ({0}) of {1}', r.edge.sig.type, c);
+    if ('point' in r) return $t('Vertex of {0}', c);
     return c;
   }
 
@@ -384,22 +385,22 @@ export class MatePanel extends PropertyPanel {
         made.push(box);
       });
       this.box = made[0];
-      sections.push(section('Mate Selections', made.map((b) => b.el)));
+      sections.push(section($t('Mate Selections'), made.map((b) => b.el)));
     } else {
-      this.box = new SelectionBox(this, 'Entities to mate', { face: true, edge: true, plane: true, feature: true }, (it) => this.convert(it), (items) => {
+      this.box = new SelectionBox(this, $t('Entities to mate'), { face: true, edge: true, plane: true, feature: true }, (it) => this.convert(it), (items) => {
         if (items.length > 2) { this.box.setItems(items.slice(-2)); return; }
         this.refs = items.map((x) => x.data as MateRef);
         if (!this.existing) this.pickDefaults();
         this.mode.app.refreshPanel();
         this.update();
-      }, { placeholder: 'Select two faces, edges or planes', icon: 'mate' });
+      }, { placeholder: $t('Select two faces, edges or planes'), icon: 'mate' });
       this.box.setItems(this.refs.map((r) => ({ item: this.mode.itemOf(r), data: r, label: this.label(r) })));
-      sections.push(section('Mate Selections', [this.box.el]));
+      sections.push(section($t('Mate Selections'), [this.box.el]));
     }
     const geos = !mech && this.refs.length === 2 ? this.refs.map((r) => this.geo(r)) : null;
     const fits = geos && geos[0] && geos[1] ? STANDARD_MATES.filter((t) => t === 'lock' || !mateProblem(t, geos[0]!, geos[1]!)) : STANDARD_MATES;
     const type = this.type ?? 'coincident';
-    const typeSel = selectField<MateType>('Mate type', type, [...fits, ...MECHANICAL_MATES].map((t) => ({ value: t, label: MATE_LABELS[t] })), (v) => this.setType(v), `mate:${type}`);
+    const typeSel = selectField<MateType>($t('Mate type'), type, [...fits, ...MECHANICAL_MATES].map((t) => ({ value: t, label: $data(MATE_LABELS[t]) })), (v) => this.setType(v), `mate:${type}`);
     // The two kinds of mates in groups of their own.
     const sel = typeSel.querySelector('select')!;
     const group = (label: string, types: readonly MateType[]) => {
@@ -407,11 +408,11 @@ export class MatePanel extends PropertyPanel {
       for (const o of [...sel.options]) if (types.includes(o.value as MateType)) g.append(o);
       return g;
     };
-    sel.append(group('Standard', STANDARD_MATES), group('Mechanical', MECHANICAL_MATES));
+    sel.append(group($t('Standard'), STANDARD_MATES), group($t('Mechanical'), MECHANICAL_MATES));
     sel.value = type;
-    sections.push(section('Mate Type', [typeSel]));
+    sections.push(section($t('Mate Type'), [typeSel]));
     const extra = mech ? this.mechOptions(mech, ctx) : this.standardOptions(type, ctx);
-    if (extra.length) sections.push(section('Options', extra));
+    if (extra.length) sections.push(section($t('Options'), extra));
     sections.push(h('section', { class: 'pm-section' }, this.result));
     queueMicrotask(() => this.update());
     return sections;
@@ -441,7 +442,7 @@ export class MatePanel extends PropertyPanel {
     const extra: HTMLElement[] = [];
     const kind = type === 'distance' ? 'length' : 'angle';
     if (type === 'distance' || type === 'angle') {
-      extra.push(checkbox(type === 'distance' ? 'Limit the distance (between two values)' : 'Limit the angle (between two values)', this.limitOn, (v) => {
+      extra.push(checkbox(type === 'distance' ? $t('Limit the distance (between two values)') : $t('Limit the angle (between two values)'), this.limitOn, (v) => {
         this.limitOn = v;
         if (v) {
           const [a, b] = this.refs.map((r) => this.geo(r));
@@ -453,26 +454,26 @@ export class MatePanel extends PropertyPanel {
       }));
       if (this.limitOn) extra.push(...this.limitFields(kind, ctx));
       else extra.push(numberField({
-        label: type === 'distance' ? 'Distance' : 'Angle', icon: type === 'distance' ? 'smartDimension' : 'angle', value: this.value, kind, ctx, min: 0, max: type === 'angle' ? 180 : undefined,
+        label: type === 'distance' ? $t('Distance') : $t('Angle'), icon: type === 'distance' ? 'smartDimension' : 'angle', value: this.value, kind, ctx, min: 0, max: type === 'angle' ? 180 : undefined,
         onChange: (v) => { this.value = v; this.update(); },
       }));
     }
-    if (type === 'distance' || type === 'tangent') extra.push(checkbox('Flip dimension (other side)', this.flip, (v) => { this.flip = v; this.update(); }));
+    if (type === 'distance' || type === 'tangent') extra.push(checkbox($t('Flip dimension (other side)'), this.flip, (v) => { this.flip = v; this.update(); }));
     if (type !== 'perpendicular' && type !== 'lock' && type !== 'tangent') extra.push(...this.alignment());
     return extra;
   }
 
   private alignment(): HTMLElement[] {
-    return [h('div', { class: 'field-label' }, 'Mate alignment'), segmented('Mate alignment', this.aligned ? 'aligned' : 'anti', [
-      { value: 'aligned', label: 'Aligned' }, { value: 'anti', label: 'Anti-Aligned' },
+    return [h('div', { class: 'field-label' }, $t('Mate alignment')), segmented($t('Mate alignment'), this.aligned ? 'aligned' : 'anti', [
+      { value: 'aligned', label: $t('Aligned') }, { value: 'anti', label: $t('Anti-Aligned') },
     ], (v) => { this.aligned = v === 'aligned'; this.update(); })];
   }
 
   private limitFields(kind: 'length' | 'angle', ctx: ReturnType<App['unitContext']>): HTMLElement[] {
     const angle = kind === 'angle' && this.type === 'angle';
     return [
-      numberField({ label: 'Maximum', icon: kind === 'length' ? 'smartDimension' : 'angle', value: this.max, kind, ctx, min: angle ? 0 : undefined, max: angle ? 180 : undefined, onChange: (v) => { this.max = v; this.update(); } }),
-      numberField({ label: 'Minimum', icon: kind === 'length' ? 'smartDimension' : 'angle', value: this.min, kind, ctx, min: angle ? 0 : undefined, max: angle ? 180 : undefined, onChange: (v) => { this.min = v; this.update(); } }),
+      numberField({ label: $t('Maximum'), icon: kind === 'length' ? 'smartDimension' : 'angle', value: this.max, kind, ctx, min: angle ? 0 : undefined, max: angle ? 180 : undefined, onChange: (v) => { this.max = v; this.update(); } }),
+      numberField({ label: $t('Minimum'), icon: kind === 'length' ? 'smartDimension' : 'angle', value: this.min, kind, ctx, min: angle ? 0 : undefined, max: angle ? 180 : undefined, onChange: (v) => { this.min = v; this.update(); } }),
     ];
   }
 
@@ -481,7 +482,7 @@ export class MatePanel extends PropertyPanel {
     const reverse = (label: string) => checkbox(label, this.reverse, (v) => { this.reverse = v; this.update(); });
     switch (t) {
       case 'hinge':
-        out.push(...this.alignment(), checkbox('Limit the angle (from where it is now)', this.limitOn, (v) => {
+        out.push(...this.alignment(), checkbox($t('Limit the angle (from where it is now)'), this.limitOn, (v) => {
           this.limitOn = v;
           if (v) this.limitAround(0);
           this.mode.app.refreshPanel();
@@ -491,7 +492,7 @@ export class MatePanel extends PropertyPanel {
         break;
       case 'gear': {
         const teeth = this.by === 'ratio';
-        out.push(h('div', { class: 'field-label' }, 'Ratio from'), segmented('Ratio from', teeth ? 'ratio' : 'diameter', [{ value: 'diameter', label: 'Pitch diameters' }, { value: 'ratio', label: 'Teeth' }], (v) => {
+        out.push(h('div', { class: 'field-label' }, $t('Ratio from')), segmented($t('Ratio from'), teeth ? 'ratio' : 'diameter', [{ value: 'diameter', label: $t('Pitch diameters') }, { value: 'ratio', label: $t('Teeth') }], (v) => {
           this.by = v === 'ratio' ? 'ratio' : null;
           if (v === 'ratio') { this.value = 20; this.value2 = 40; } else this.mechDefaults('gear');
           this.mode.app.refreshPanel();
@@ -499,15 +500,15 @@ export class MatePanel extends PropertyPanel {
         }));
         const kind = teeth ? 'count' : 'length';
         out.push(
-          numberField({ label: teeth ? 'Teeth of the first gear' : 'Pitch diameter of the first gear', value: this.value, kind, ctx, min: teeth ? 1 : 0, onChange: (v) => { this.value = v; this.update(); } }),
-          numberField({ label: teeth ? 'Teeth of the second gear' : 'Pitch diameter of the second gear', value: this.value2, kind, ctx, min: teeth ? 1 : 0, onChange: (v) => { this.value2 = v; this.update(); } }),
-          reverse('Reverse (an internal gear: both turn the same way)'),
+          numberField({ label: teeth ? $t('Teeth of the first gear') : $t('Pitch diameter of the first gear'), value: this.value, kind, ctx, min: teeth ? 1 : 0, onChange: (v) => { this.value = v; this.update(); } }),
+          numberField({ label: teeth ? $t('Teeth of the second gear') : $t('Pitch diameter of the second gear'), value: this.value2, kind, ctx, min: teeth ? 1 : 0, onChange: (v) => { this.value2 = v; this.update(); } }),
+          reverse($t('Reverse (an internal gear: both turn the same way)')),
         );
         break;
       }
       case 'rackPinion': {
         const per = this.by === 'revolution';
-        out.push(h('div', { class: 'field-label' }, 'Rack travel from'), segmented('Rack travel from', per ? 'revolution' : 'diameter', [{ value: 'diameter', label: 'Pitch diameter' }, { value: 'revolution', label: 'Travel per turn' }], (v) => {
+        out.push(h('div', { class: 'field-label' }, $t('Rack travel from')), segmented($t('Rack travel from'), per ? 'revolution' : 'diameter', [{ value: 'diameter', label: $t('Pitch diameter') }, { value: 'revolution', label: $t('Travel per turn') }], (v) => {
           this.by = v === 'revolution' ? 'revolution' : null;
           // (An equation is converted too, as its value: a pitch diameter is not a travel per turn.)
           let now: number | null = null;
@@ -517,20 +518,20 @@ export class MatePanel extends PropertyPanel {
           this.update();
         }));
         out.push(
-          numberField({ label: per ? 'Rack travel per turn of the pinion' : 'Pinion pitch diameter', icon: 'smartDimension', value: this.value, kind: 'length', ctx, min: 0, onChange: (v) => { this.value = v; this.update(); } }),
-          reverse('Reverse the direction'),
+          numberField({ label: per ? $t('Rack travel per turn of the pinion') : $t('Pinion pitch diameter'), icon: 'smartDimension', value: this.value, kind: 'length', ctx, min: 0, onChange: (v) => { this.value = v; this.update(); } }),
+          reverse($t('Reverse the direction')),
         );
         break;
       }
       case 'screw':
         out.push(
-          numberField({ label: 'Pitch (travel per turn)', icon: 'smartDimension', value: this.value, kind: 'length', ctx, min: 0, onChange: (v) => { this.value = v; this.update(); } }),
-          h('div', { class: 'field-label' }, 'Thread'), segmented('Thread', this.reverse ? 'left' : 'right', [{ value: 'right', label: 'Right-hand' }, { value: 'left', label: 'Left-hand' }], (v) => { this.reverse = v === 'left'; this.update(); }),
+          numberField({ label: $t('Pitch (travel per turn)'), icon: 'smartDimension', value: this.value, kind: 'length', ctx, min: 0, onChange: (v) => { this.value = v; this.update(); } }),
+          h('div', { class: 'field-label' }, $t('Thread')), segmented($t('Thread'), this.reverse ? 'left' : 'right', [{ value: 'right', label: $t('Right-hand') }, { value: 'left', label: $t('Left-hand') }], (v) => { this.reverse = v === 'left'; this.update(); }),
           ...this.alignment(),
         );
         break;
       case 'slider':
-        out.push(...this.alignment(), checkbox('Limit the travel (from where it is now)', this.limitOn, (v) => {
+        out.push(...this.alignment(), checkbox($t('Limit the travel (from where it is now)'), this.limitOn, (v) => {
           this.limitOn = v;
           if (v) this.limitAround(0);
           this.mode.app.refreshPanel();
@@ -539,11 +540,11 @@ export class MatePanel extends PropertyPanel {
         if (this.limitOn) out.push(...this.limitFields('length', ctx));
         break;
       case 'cam':
-        if (this.refs2[0] && this.geo(this.refs2[0])?.kind === 'plane') out.push(checkbox('Flip the follower face (the cam on its other side)', this.flip, (v) => { this.flip = v; this.update(); }));
+        if (this.refs2[0] && this.geo(this.refs2[0])?.kind === 'plane') out.push(checkbox($t('Flip the follower face (the cam on its other side)'), this.flip, (v) => { this.flip = v; this.update(); }));
         break;
       case 'universal':
-        out.push(checkbox('Joint point: the shafts\' axes meet', this.by === 'point', (v) => { this.by = v ? 'point' : null; this.mode.app.refreshPanel(); this.update(); }));
-        if (this.by === 'point') out.push(numberField({ label: 'Joint point offset (along the first shaft)', icon: 'smartDimension', value: this.value, kind: 'length', ctx, onChange: (v) => { this.value = v; this.update(); } }));
+        out.push(checkbox($t('Joint point: the shafts\' axes meet'), this.by === 'point', (v) => { this.by = v ? 'point' : null; this.mode.app.refreshPanel(); this.update(); }));
+        if (this.by === 'point') out.push(numberField({ label: $t('Joint point offset (along the first shaft)'), icon: 'smartDimension', value: this.value, kind: 'length', ctx, onChange: (v) => { this.value = v; this.update(); } }));
         break;
       default:
         break;
@@ -669,7 +670,7 @@ export class MatePanel extends PropertyPanel {
       m.id = nextAsmId(d, 'm');
       // Limit mates are named for what they limit, as in "LimitDistance1".
       const limited = !!m.limit && (m.type === 'distance' || m.type === 'angle');
-      const kind = limited ? `Limit${MATE_LABELS[m.type]}` : MATE_LABELS[m.type];
+      const kind = limited ? $t('Limit{0}', $data(MATE_LABELS[m.type])) : $data(MATE_LABELS[m.type]);
       const n = d.mates.filter((x) => x.type === m.type && (!!x.limit && (x.type === 'distance' || x.type === 'angle')) === limited).length + 1;
       let name = `${kind}${n}`;
       for (let k = n + 1; d.mates.some((x) => x.name === name); k++) name = `${kind}${k}`;
@@ -684,7 +685,7 @@ export class MatePanel extends PropertyPanel {
     const mode = this.mode;
     if (!m) {
       const mech = this.mech;
-      this.result.textContent = mech ? `Select ${MECH_BOXES[mech].map((b) => b.label.toLowerCase()).join(' and ')}.` : this.refs.length < 2 ? 'Select two entities to mate.' : '';
+      this.result.textContent = mech ? $t('Select {0}.', MECH_BOXES[mech].map((b) => b.label.toLowerCase()).join($t(' and '))) : this.refs.length < 2 ? $t('Select two entities to mate.') : '';
       this.result.className = 'pm-msg';
       mode.previewPlacements(null);
       return;
@@ -693,28 +694,28 @@ export class MatePanel extends PropertyPanel {
     this.withMate(d, m);
     const r = mode.solveDoc(d);
     const id = this.existing?.id ?? d.mates[d.mates.length - 1].id;
-    const problem = r.invalid.get(id) ?? (r.conflicts.has(id) ? 'This mate cannot hold with the existing mates (over defined). Change it, or delete or suppress a mate it conflicts with.' : null);
+    const problem = r.invalid.get(id) ?? (r.conflicts.has(id) ? $t('This mate cannot hold with the existing mates (over defined). Change it, or delete or suppress a mate it conflicts with.') : null);
     if (problem) {
       this.result.className = 'pm-msg error';
-      this.result.textContent = problem;
+      this.result.textContent = $data(problem);
     } else {
       this.result.className = 'pm-msg info';
-      this.result.textContent = r.status === 'full' ? 'The assembly is fully defined.' : `The mate holds. ${r.dof} degrees of freedom are left.`;
+      this.result.textContent = r.status === 'full' ? $t('The assembly is fully defined.') : $t('The mate holds. {0} degrees of freedom are left.', r.dof);
     }
     mode.previewPlacements(r.placements);
   }
 
   ok(): boolean {
     const m = this.mate();
-    if (!m) { this.setMessage('error', this.mech ? `Select ${MECH_BOXES[this.mech].map((b) => b.label.toLowerCase()).join(' and ')}.` : 'Select two entities to mate.'); return false; }
+    if (!m) { this.setMessage('error', this.mech ? $t('Select {0}.', MECH_BOXES[this.mech].map((b) => b.label.toLowerCase()).join($t(' and '))) : $t('Select two entities to mate.')); return false; }
     const d = structuredClone({ ...this.mode.doc, blobs: {} }) as AssemblyDocument;
     this.withMate(d, m);
     const r = this.mode.solveDoc(d);
     const id = this.existing?.id ?? d.mates[d.mates.length - 1].id;
     const problem = r.invalid.get(id);
-    if (problem) { this.setMessage('error', problem); return false; }
+    if (problem) { this.setMessage('error', $data(problem)); return false; }
     this.mode.previewPlacements(null);
-    this.mode.commit(this.existing ? `Edit ${m.name}` : 'Add mate', (doc) => this.withMate(doc, m));
+    this.mode.commit(this.existing ? $t('Edit {0}', m.name) : $t('Add mate'), (doc) => this.withMate(doc, m));
     return true;
   }
 
@@ -739,27 +740,27 @@ export class MovePanel extends PropertyPanel {
 
   constructor(private mode: AssemblyMode, private rotate: boolean) {
     super();
-    this.title = rotate ? 'Rotate Component' : 'Move Component';
+    this.title = rotate ? $t('Rotate Component') : $t('Move Component');
     this.icon = rotate ? 'rotateComponent' : 'moveComponent';
     mode.rotateMode = rotate;
     this.helpText = rotate
-      ? 'Drag a component to turn it; mates are kept (a component on a hinge turns about it). Fixed components do not move. Outside this command, Alt+drag turns a component too.'
-      : 'Drag a component to move it; mates are kept, so a mated component slides or turns only as its mates allow. Fixed components do not move. Alt+drag turns a component.';
+      ? $t('Drag a component to turn it; mates are kept (a component on a hinge turns about it). Fixed components do not move. Outside this command, Alt+drag turns a component too.')
+      : $t('Drag a component to move it; mates are kept, so a mated component slides or turns only as its mates allow. Fixed components do not move. Alt+drag turns a component.');
   }
 
   render(): HTMLElement[] {
     const app = this.mode.app;
     const ctx = app.unitContext();
     const sel = this.target();
-    const apply = h('button', { class: 'btn small', type: 'button', disabled: !sel }, this.rotate ? 'Rotate' : 'Move');
+    const apply = h('button', { class: 'btn small', type: 'button', disabled: !sel }, this.rotate ? $t('Rotate') : $t('Move'));
     apply.addEventListener('click', () => this.apply());
     const fields = this.rotate
-      ? [selectField('About axis', this.axis, [{ value: 'x', label: 'Assembly X' }, { value: 'y', label: 'Assembly Y' }, { value: 'z', label: 'Assembly Z' }], (v) => { this.axis = v; }),
-        numberField({ label: 'Angle', icon: 'angle', value: this.angle, kind: 'angle', ctx, allowExpr: false, onChange: (v) => { this.angle = Number(v); } })]
-      : (['X', 'Y', 'Z'] as const).map((k, i) => numberField({ label: `Delta ${k}`, value: this.delta[i], kind: 'length', ctx, allowExpr: false, onChange: (v) => { this.delta[i] = Number(v); } }));
+      ? [selectField($t('About axis'), this.axis, [{ value: 'x', label: $t('Assembly X') }, { value: 'y', label: $t('Assembly Y') }, { value: 'z', label: $t('Assembly Z') }], (v) => { this.axis = v; }),
+        numberField({ label: $t('Angle'), icon: 'angle', value: this.angle, kind: 'angle', ctx, allowExpr: false, onChange: (v) => { this.angle = Number(v); } })]
+      : (['X', 'Y', 'Z'] as const).map((k, i) => numberField({ label: $t('Delta {0}', k), value: this.delta[i], kind: 'length', ctx, allowExpr: false, onChange: (v) => { this.delta[i] = Number(v); } }));
     return [
-      section(this.rotate ? 'Rotate by' : 'Move by', [
-        h('p', { class: 'field-label' }, sel ? `Selected: ${sel.name}` : 'Select a floating component (a face of it, or its row in the tree) to move it by exact amounts.'),
+      section(this.rotate ? $t('Rotate by') : $t('Move by'), [
+        h('p', { class: 'field-label' }, sel ? $t('Selected: {0}', sel.name) : $t('Select a floating component (a face of it, or its row in the tree) to move it by exact amounts.')),
         ...fields, apply,
       ]),
     ];
@@ -786,7 +787,7 @@ export class MovePanel extends PropertyPanel {
       const target = add(add(pl.p, rotateLocal(pl.q, center)), this.delta);
       result = mode.dragSolve({ kind: 'move', body: c.id, local: center, target }, mode.solved);
     }
-    mode.commitPlacements(this.rotate ? 'Rotate component' : 'Move component', result);
+    mode.commitPlacements(this.rotate ? $t('Rotate component') : $t('Move component'), result);
   }
 
   onPick(item: SelItem): boolean {
@@ -815,7 +816,7 @@ function rotateLocal(q: [number, number, number, number], v: Vec3): Vec3 {
 // ---------- Exploded view ----------
 
 export class ExplodePanel extends PropertyPanel {
-  title = 'Explode Step';
+  title = $t('Explode Step');
   icon = 'explode';
   private comps: Id[] = [];
   private dirKind: 'x' | 'y' | 'z' | 'pick' = 'y';
@@ -826,15 +827,15 @@ export class ExplodePanel extends PropertyPanel {
 
   constructor(private mode: AssemblyMode, private existing: ExplodeStep | null = null) {
     super();
-    this.helpText = 'Select the components to move, a direction (an assembly axis, or a face or straight edge) and how far. Explode/Collapse switches between the exploded and assembled views.';
+    this.helpText = $t('Select the components to move, a direction (an assembly axis, or a face or straight edge) and how far. Explode/Collapse switches between the exploded and assembled views.');
     if (existing) {
       this.editingId = existing.id;
-      this.title = `Explode Step: ${existing.name}`;
+      this.title = $t('Explode Step: {0}', existing.name);
       this.comps = [...existing.comps];
       this.distance = existing.distance;
       const d = existing.dir;
       const axis = (['x', 'y', 'z'] as const).find((_, i) => Math.abs(Math.abs(d[i]) - 1) < 1e-9);
-      if (axis) { this.dirKind = axis; this.reverse = d[['x', 'y', 'z'].indexOf(axis)] < 0; } else { this.dirKind = 'pick'; this.picked = d; this.pickedLabel = 'Direction of the step'; }
+      if (axis) { this.dirKind = axis; this.reverse = d[['x', 'y', 'z'].indexOf(axis)] < 0; } else { this.dirKind = 'pick'; this.picked = d; this.pickedLabel = $t('Direction of the step'); }
     } else {
       const sel = mode.app.selection.items.map((it) => this.compOf(it)).filter((x): x is Id => !!x);
       this.comps = [...new Set(sel)];
@@ -850,17 +851,17 @@ export class ExplodePanel extends PropertyPanel {
 
   render(): HTMLElement[] {
     const ctx = this.mode.app.unitContext();
-    const box = new SelectionBox(this, 'Components to explode', { face: true, feature: true }, (it) => {
+    const box = new SelectionBox(this, $t('Components to explode'), { face: true, feature: true }, (it) => {
       const id = this.compOf(it);
       return id ? { item: { kind: 'feature', id }, data: id, label: this.mode.component(id)!.name } : null;
-    }, (items) => { this.comps = items.map((x) => x.data as Id); this.showStep(); }, { placeholder: 'Select components', icon: 'part' });
+    }, (items) => { this.comps = items.map((x) => x.data as Id); this.showStep(); }, { placeholder: $t('Select components'), icon: 'part' });
     box.setItems(this.comps.map((id) => ({ item: { kind: 'feature', id }, data: id, label: this.mode.component(id)?.name ?? id })));
-    const dirBox = new SelectionBox(this, 'Direction from a face or edge', { face: true, edge: true }, (it) => {
+    const dirBox = new SelectionBox(this, $t('Direction from a face or edge'), { face: true, edge: true }, (it) => {
       const f = it.kind === 'face' ? this.mode.app.faces[it.index] : null;
       const e = it.kind === 'edge' ? this.mode.app.edges[it.index] : null;
       const d = f?.normal ?? f?.axis?.d ?? e?.dir ?? e?.axis;
       if (!d) return null;
-      return { item: it, data: d, label: f ? `Face (${f.type})` : `Edge (${e!.type})` };
+      return { item: it, data: d, label: f ? $t('Face ({0})', f.type) : $t('Edge ({0})', e!.type) };
     }, (items) => {
       const it = items[0];
       this.picked = it ? it.data as Vec3 : null;
@@ -868,18 +869,18 @@ export class ExplodePanel extends PropertyPanel {
       if (it) this.dirKind = 'pick';
       this.showStep();
       this.mode.app.refreshPanel();
-    }, { single: true, placeholder: 'Optional: select a face or edge', icon: 'axis' });
+    }, { single: true, placeholder: $t('Optional: select a face or edge'), icon: 'axis' });
     if (this.picked && this.dirKind === 'pick') dirBox.setItems([{ item: null, data: this.picked, label: this.pickedLabel }]);
     queueMicrotask(() => this.showStep());
     return [
-      section('Components', [box.el]),
-      section('Direction', [
-        selectField('Explode direction', this.dirKind, [
-          { value: 'x', label: 'Along X' }, { value: 'y', label: 'Along Y' }, { value: 'z', label: 'Along Z' }, { value: 'pick', label: 'Along the selected face or edge' },
+      section($t('Components'), [box.el]),
+      section($t('Direction'), [
+        selectField($t('Explode direction'), this.dirKind, [
+          { value: 'x', label: $t('Along X') }, { value: 'y', label: $t('Along Y') }, { value: 'z', label: $t('Along Z') }, { value: 'pick', label: $t('Along the selected face or edge') },
         ], (v) => { this.dirKind = v; this.showStep(); }, 'axis'),
         dirBox.el,
-        checkbox('Reverse direction', this.reverse, (v) => { this.reverse = v; this.showStep(); }),
-        numberField({ label: 'Distance', icon: 'smartDimension', value: this.distance, kind: 'length', ctx, onChange: (v) => { this.distance = v; this.showStep(); } }),
+        checkbox($t('Reverse direction'), this.reverse, (v) => { this.reverse = v; this.showStep(); }),
+        numberField({ label: $t('Distance'), icon: 'smartDimension', value: this.distance, kind: 'length', ctx, onChange: (v) => { this.distance = v; this.showStep(); } }),
       ]),
     ];
   }
@@ -901,16 +902,16 @@ export class ExplodePanel extends PropertyPanel {
 
   ok(): boolean {
     const s = this.step();
-    if (!s) { this.setMessage('error', this.comps.length ? 'Choose a direction: select a face or edge, or an axis.' : 'Select the components to explode.'); return false; }
+    if (!s) { this.setMessage('error', this.comps.length ? $t('Choose a direction: select a face or edge, or an axis.') : $t('Select the components to explode.')); return false; }
     this.mode.previewExplode(null, null);
-    this.mode.commit(this.existing ? `Edit ${s.name}` : 'Add explode step', (d) => {
+    this.mode.commit(this.existing ? $t('Edit {0}', s.name) : $t('Add explode step'), (d) => {
       if (this.existing) d.explode = d.explode.map((x) => (x.id === s.id ? s : x));
       else {
         s.id = nextAsmId(d, 'x');
         // The next number no step has (a step deleted before it leaves a gap).
         let k = d.explode.length + 1;
-        while (d.explode.some((x) => x.name.toLowerCase() === `explode step${k}`)) k++;
-        s.name = `Explode Step${k}`;
+        while (d.explode.some((x) => x.name.toLowerCase() === $t('Explode Step{0}', k).toLowerCase())) k++;
+        s.name = $t('Explode Step{0}', k);
         d.explode.push(s);
       }
       d.exploded = true;
@@ -926,7 +927,7 @@ export class ExplodePanel extends PropertyPanel {
 // ---------- Interference ----------
 
 export class InterferencePanel extends PropertyPanel {
-  title = 'Interference Detection';
+  title = $t('Interference Detection');
   icon = 'interference';
   confirm = false;
   private out = h('div', { class: 'sec-body' });
@@ -934,20 +935,20 @@ export class InterferencePanel extends PropertyPanel {
 
   constructor(private mode: AssemblyMode) {
     super();
-    this.helpText = 'Overlapping volumes are shown in red. Click a result to select its components.';
+    this.helpText = $t('Overlapping volumes are shown in red. Click a result to select its components.');
   }
 
   render(): HTMLElement[] {
-    const again = h('button', { class: 'btn small', type: 'button' }, icon('rebuild', 14), 'Calculate again');
+    const again = h('button', { class: 'btn small', type: 'button' }, icon('rebuild', 14), $t('Calculate again'));
     again.addEventListener('click', () => void this.run());
     queueMicrotask(() => void this.run());
-    return [section('Results', [this.out, again])];
+    return [section($t('Results'), [this.out, again])];
   }
 
   async run() {
     const app = this.mode.app;
     const seq = ++this.seq;
-    this.out.replaceChildren(h('div', { class: 'field-label', role: 'status' }, 'Calculating...'));
+    this.out.replaceChildren(h('div', { class: 'field-label', role: 'status' }, $t('Calculating...')));
     await app.whenBuilt();
     if (seq !== this.seq) return;
     this.checked = this.key();
@@ -956,7 +957,7 @@ export class InterferencePanel extends PropertyPanel {
       pairs = await app.kernel.assembly<InterferencePair[]>({ op: 'interference' });
     } catch (e) {
       if (seq !== this.seq) return;
-      this.out.replaceChildren(h('div', { class: 'pm-msg error', role: 'alert' }, (e as Error).message));
+      this.out.replaceChildren(h('div', { class: 'pm-msg error', role: 'alert' }, $data((e as Error).message)));
       return;
     }
     if (seq !== this.seq || app.panel !== this) return;
@@ -967,30 +968,30 @@ export class InterferencePanel extends PropertyPanel {
     const vol = (v: number) => `${formatGroup([v / u.scale ** 3], Math.max(2, app.store.doc.decimals))[0]} ${u.length}³`;
     app.renderer.setPreview(mergeMeshes(pairs.map((p) => p.mesh)), 'tool', true);
     // Checked where the components are shown: exploded, they are apart.
-    const exploded = this.mode.doc.exploded ? h('div', { class: 'pm-msg warn' }, 'The exploded view is shown: collapse it (Explode/Collapse) to check the assembled position.') : null;
+    const exploded = this.mode.doc.exploded ? h('div', { class: 'pm-msg warn' }, $t('The exploded view is shown: collapse it (Explode/Collapse) to check the assembled position.')) : null;
     // Pairs whose overlap could not be computed are not called clear.
     const failed = pairs.filter((p) => p.failed);
     const found = pairs.filter((p) => !p.failed);
     const unchecked = failed.length
-      ? h('div', { class: 'pm-msg error', role: 'alert' }, `Could not check ${failed.map((p) => `${name(p.a)} / ${name(p.b)}`).join(', ')}: the overlap could not be computed.`)
+      ? h('div', { class: 'pm-msg error', role: 'alert' }, $t('Could not check {0}: the overlap could not be computed.', failed.map((p) => `${name(p.a)} / ${name(p.b)}`).join(', ')))
       : null;
     // Only solids are checked: say so when a part has surface bodies, so they are not taken as clear.
     const parts = new Set((this.mode.model?.comps ?? []).map((id) => this.mode.component(id)?.part));
     const surfaced = [...parts].some((p) => !!p && !!this.mode.geometryOf(p)?.faces.some((f) => f.body));
-    const surfaces = surfaced ? h('div', { class: 'pm-msg info' }, 'Surface bodies are not checked: interference is found between solids only.') : null;
+    const surfaces = surfaced ? h('div', { class: 'pm-msg info' }, $t('Surface bodies are not checked: interference is found between solids only.')) : null;
     const notes = [...(unchecked ? [unchecked] : []), ...(surfaces ? [surfaces] : []), ...(exploded ? [exploded] : [])];
     if (!found.length) {
-      this.out.replaceChildren(...(failed.length ? [] : [h('div', { class: 'pm-msg info', role: 'status' }, 'No interference: no two components overlap.')]), ...notes);
+      this.out.replaceChildren(...(failed.length ? [] : [h('div', { class: 'pm-msg info', role: 'status' }, $t('No interference: no two components overlap.'))]), ...notes);
       return;
     }
-    const list = h('div', { class: 'file-list', role: 'list', 'aria-label': 'Interferences' });
+    const list = h('div', { class: 'file-list', role: 'list', 'aria-label': $t('Interferences') });
     for (const p of found) {
       const b = h('button', { class: 'file-item', type: 'button' }, h('span', { 'aria-hidden': 'true', style: { color: 'var(--danger)' } }, icon('interference', 16)),
-        h('span', { class: 'txt' }, h('span', { class: 'n' }, `${name(p.a)} and ${name(p.b)}`), h('span', { class: 'meta' }, `Interference volume ${vol(p.volume)}`)));
+        h('span', { class: 'txt' }, h('span', { class: 'n' }, $t('{0} and {1}', name(p.a), name(p.b))), h('span', { class: 'meta' }, $t('Interference volume {0}', vol(p.volume)))));
       b.addEventListener('click', () => app.selection.set([{ kind: 'feature', id: comps[p.a] }, { kind: 'feature', id: comps[p.b] }]));
       list.append(h('div', { class: 'file-row', role: 'listitem' }, b));
     }
-    this.out.replaceChildren(h('div', { class: 'pm-msg warn', role: 'status' }, `${found.length} ${found.length === 1 ? 'interference' : 'interferences'} found.`), list, ...notes);
+    this.out.replaceChildren(h('div', { class: 'pm-msg warn', role: 'status' }, found.length === 1 ? $t('1 interference found.') : $t('{0} interferences found.', found.length)), list, ...notes);
   }
 
   private timer = 0;
@@ -1040,28 +1041,28 @@ export async function bomDialog(mode: AssemblyMode) {
   const csv = bomCsv(rows);
   const table = rows.length
     ? h('table', { class: 'table' },
-      h('thead', {}, h('tr', {}, ['Item No.', 'Part Name', 'Quantity', 'Material'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', {}, h('tr', {}, [$t('Item No.'), $t('Part Name'), $t('Quantity'), $t('Material')].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, rows.map((r) => h('tr', {}, h('td', { class: 'num' }, String(r.item)), h('td', {}, r.name), h('td', { class: 'num' }, String(r.quantity)), h('td', {}, r.material || '—')))))
-    : h('p', {}, 'The assembly has no components yet.');
+    : h('p', {}, $t('The assembly has no components yet.'));
   const v = await showDialog({
-    title: 'Bill of Materials', wide: true, signal: mode.app.documentSignal,
-    body: [h('p', { class: 'field-label' }, `${doc.name}: ${rows.reduce((s, r) => s + r.quantity, 0)} components of ${rows.length} ${rows.length === 1 ? 'part' : 'parts'} (suppressed components are not counted).`), table],
-    buttons: [{ label: 'Copy', value: 'copy', left: true, disabled: !rows.length }, { label: 'Download CSV', value: 'csv', left: true, disabled: !rows.length }, { label: 'Close', value: 'close', primary: true }],
+    title: $t('Bill of Materials'), wide: true, signal: mode.app.documentSignal,
+    body: [h('p', { class: 'field-label' }, $t('{0}: {1} components of {2} {3} (suppressed components are not counted).', doc.name, rows.reduce((s, r) => s + r.quantity, 0), rows.length, rows.length === 1 ? 'part' : 'parts')), table],
+    buttons: [{ label: $t('Copy'), value: 'copy', left: true, disabled: !rows.length }, { label: $t('Download CSV'), value: 'csv', left: true, disabled: !rows.length }, { label: $t('Close'), value: 'close', primary: true }],
     onAction: async (value) => {
       if (value === 'copy') {
         try {
           // Tab-separated, as spreadsheets paste it (a comma in a part name stays in its cell).
           await navigator.clipboard.writeText(bomCsv(rows, '\t'));
-          toast({ message: 'Copied to the clipboard', timeout: 1800 });
+          toast({ message: $t('Copied to the clipboard'), timeout: 1800 });
         } catch {
-          toast({ kind: 'error', message: 'Could not copy to the clipboard.' });
+          toast({ kind: 'error', message: $t('Could not copy to the clipboard.') });
         }
         return false;
       }
       return true;
     },
   });
-  if (v === 'csv') download(csv, `${safeName(doc.name)} BOM.csv`, 'text/csv');
+  if (v === 'csv') download(csv, $t('{0} BOM.csv', safeName(doc.name)), 'text/csv');
 }
 
 // ---------- Mass properties ----------
@@ -1071,16 +1072,16 @@ export async function assemblyMassDialog(mode: AssemblyMode) {
   await app.whenBuilt();
   // Hidden components weigh as much as shown ones (suppressed ones are left out).
   const comps = mode.sceneComps;
-  if (!comps.length) { toast({ kind: 'warning', message: 'There is no solid body yet.' }); return; }
+  if (!comps.length) { toast({ kind: 'warning', message: $t('There is no solid body yet.') }); return; }
   const densities = comps.map((id) => mode.partDoc(mode.component(id)!.part)?.material?.density ?? 1000);
   let r: AsmMassResult | null;
   try {
     r = await app.kernel.assembly<AsmMassResult | null>({ op: 'mass', densities });
   } catch (e) {
-    toast({ kind: 'error', message: (e as Error).message });
+    toast({ kind: 'error', message: $data((e as Error).message) });
     return;
   }
-  if (!r) { toast({ kind: 'warning', message: 'There is no solid body yet.' }); return; }
+  if (!r) { toast({ kind: 'warning', message: $t('There is no solid body yet.') }); return; }
   const doc = app.store.doc;
   const u = UNIT_SYSTEMS[doc.units];
   const dec = Math.max(2, doc.decimals);
@@ -1091,23 +1092,23 @@ export async function assemblyMassDialog(mode: AssemblyMode) {
   const k = 1 / u.massScale / (s * s);
   const tensor = formatGroup(r.inertia.map((x) => x * k), 3);
   const rows: [string, string][] = [
-    ['Mass', `${fmt(r.mass / u.massScale)} ${u.mass}`],
-    ['Volume', `${fmt(r.volume / s ** 3)} ${u.length}³`],
-    ['Surface area', `${fmt(r.area / s ** 2)} ${u.length}²`],
-    ['Center of mass', `${formatGroup(r.center.map((c) => c / s), dec).join(', ')} ${u.length}`],
-    ['Principal moments', formatGroup(r.principal.moments.map((x) => x * k), 3).join(', ')],
+    [$t('Mass'), `${fmt(r.mass / u.massScale)} ${u.mass}`],
+    [$t('Volume'), `${fmt(r.volume / s ** 3)} ${u.length}³`],
+    [$t('Surface area'), `${fmt(r.area / s ** 2)} ${u.length}²`],
+    [$t('Center of mass'), `${formatGroup(r.center.map((c) => c / s), dec).join(', ')} ${u.length}`],
+    [$t('Principal moments'), formatGroup(r.principal.moments.map((x) => x * k), 3).join(', ')],
   ];
   await showDialog({
-    title: 'Mass Properties', wide: true, signal: app.documentSignal,
+    title: $t('Mass Properties'), wide: true, signal: app.documentSignal,
     body: [
-      ...(unspecified.length ? [h('p', { class: 'pm-msg warn' }, `No material on ${unspecified.join(', ')}: 1000 kg/m³ is used for ${unspecified.length === 1 ? 'it' : 'them'}.`)] : []),
-      ...(r.open.length ? [h('p', { class: 'pm-msg warn' }, `${r.open.join(', ')} ${r.open.length === 1 ? 'has' : 'have'} no closed solid and ${r.open.length === 1 ? 'is' : 'are'} left out.`)] : []),
-      h('p', { class: 'field-label' }, `Mass properties of ${doc.name}, every component with its part's material (hidden components count; suppressed ones do not).`),
+      ...(unspecified.length ? [h('p', { class: 'pm-msg warn' }, $t('No material on {0}: 1000 kg/m³ is used for {1}.', unspecified.join(', '), unspecified.length === 1 ? 'it' : 'them'))] : []),
+      ...(r.open.length ? [h('p', { class: 'pm-msg warn' }, $t('{0} {1} no closed solid and {2} left out.', r.open.join(', '), r.open.length === 1 ? 'has' : 'have', r.open.length === 1 ? 'is' : 'are'))] : []),
+      h('p', { class: 'field-label' }, $t('Mass properties of {0}, every component with its part\'s material (hidden components count; suppressed ones do not).', doc.name)),
       h('table', { class: 'table' }, h('tbody', {}, rows.map(([a, b]) => h('tr', {}, h('th', {}, a), h('td', { class: 'num' }, b))))),
-      h('div', { class: 'field-label' }, `Moments of inertia about the center of mass, assembly axes (${u.mass}·${u.length}²)`),
+      h('div', { class: 'field-label' }, $t('Moments of inertia about the center of mass, assembly axes ({0}·{1}²)', u.mass, u.length)),
       h('table', { class: 'table' }, h('tbody', {}, [0, 1, 2].map((row) => h('tr', {}, [0, 1, 2].map((c) => h('td', { class: 'num' }, `I${'xyz'[row]}${'xyz'[c]} = ${tensor[row * 3 + c]}`)))))),
     ],
-    buttons: [{ label: 'Close', value: 'ok', primary: true }],
+    buttons: [{ label: $t('Close'), value: 'ok', primary: true }],
   });
 }
 
@@ -1157,7 +1158,7 @@ export async function updateParts(mode: AssemblyMode, force = false): Promise<{ 
   mode.missingParts = missingIds;
   if (updates.length) {
     for (const u of updates) mode.doc.blobs[u.blob] = u.text;
-    mode.commit('Update parts', (d) => {
+    mode.commit($t('Update parts'), (d) => {
       for (const u of updates) {
         const p = d.parts.find((x) => x.id === u.id);
         if (p) { p.blob = u.blob; p.version = u.version; p.name = u.name || p.name; }

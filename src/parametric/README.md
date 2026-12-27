@@ -10,7 +10,7 @@
 
 Parametric models solid parts the way mechanical engineers expect: you draw constrained 2D sketches on planes or faces, turn them into 3D features (extrude, revolve, fillet, shell, pattern...), and every feature stays editable in a history tree. Change a dimension and the part rebuilds.
 
-It runs entirely in the browser. The geometry kernel is OpenCascade compiled to WebAssembly, running in a Web Worker so the interface never freezes. Storage, sign-in and settings use [Puter](https://puter.com); you can also work without an account, in which case parts are kept in your browser.
+It runs entirely in the browser. The geometry kernel is OpenCascade compiled to WebAssembly, running in a Web Worker so the interface never freezes. Storage, sign-in and settings use [Puter](https://puter.com); you can also work without an account, in which case parts are kept in your browser. Nothing is requested from Puter until you sign in, unless you signed in before in this browser or opened the app from the Puter desktop.
 
 ## Features
 
@@ -112,6 +112,12 @@ It runs entirely in the browser. The geometry kernel is OpenCascade compiled to 
 4. Double-click a feature in the tree, or a face in the graphics area, to change it.
 
 Navigation: middle or right drag rotates, Ctrl + middle drag or Shift + right drag pans, the wheel zooms at the cursor, F fits the view, Ctrl+1 to Ctrl+8 select standard views and Space opens the view orientation menu. On touch screens, drag with one finger to rotate and use two fingers to pan and zoom. Press F1 for all shortcuts.
+
+## Languages
+
+The interface is in English and Spanish. It follows the browser's language, and can be changed under View > Language or in Options.
+
+English texts are the keys: `$t('Save')`, `$t('Saved to {0}', where)`. Translations are in `src/i18n/es.ts`. The model, the workers, the files written and what the assistant is told stay in English and do not import the translations: `$data()` shows their labels and messages in the interface language. New features are named in the interface language ("Croquis1"); the names are then part of the document.
 
 ## Development
 

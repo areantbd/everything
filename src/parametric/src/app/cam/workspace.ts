@@ -3,6 +3,7 @@
 // its tool or its setup changes), generation in the CAM worker, and the
 // toolpaths, stock and work origin drawn in the graphics area.
 
+import { $data, $t } from '../../i18n';
 import { CamCancelled, CamClient } from '../../cam/client';
 import { type GenerateJob, type ModelCylinder, type SimulateJob, stlTriangles } from '../../cam/engine';
 import type { SimResult } from '../../cam/simulate';
@@ -132,9 +133,9 @@ export class CamWorkspace {
   /** Can CAM work on the part now (a body, not rolled back to a feature being edited)? */
   ready(): string | null {
     const app = this.app;
-    if (app.assembly) return 'CAM works on parts. Open the part to machine it.';
-    if (!app.bbox) return 'The part has no solid body to machine yet.';
-    if (app.panel?.editingId || app.sketchEditor) return 'Finish the feature or sketch being edited first.';
+    if (app.assembly) return $t('CAM works on parts. Open the part to machine it.');
+    if (!app.bbox) return $t('The part has no solid body to machine yet.');
+    if (app.panel?.editingId || app.sketchEditor) return $t('Finish the feature or sketch being edited first.');
     return null;
   }
 
@@ -215,16 +216,16 @@ export class CamWorkspace {
 
   jobFor(setup: CamSetup, op: CamOperation): GenerateJob {
     const tool = this.toolOf(op);
-    if (!tool) throw new Error('The operation\'s tool is no longer in the tool library. Choose another tool.');
+    if (!tool) throw new Error($t('The operation\'s tool is no longer in the tool library. Choose another tool.'));
     const job: GenerateJob = { setup, op, tool };
     if (op.type === 'pocket') {
       job.floors = op.faces.map((f) => this.faceIndex(f)).filter((i) => i >= 0).map((i) => this.faceTriangles(i)).filter((t) => t.length);
-      if (op.faces.length && job.floors.length < op.faces.length) throw new Error('A picked floor is no longer in the part. Pick the floors again.');
+      if (op.faces.length && job.floors.length < op.faces.length) throw new Error($t('A picked floor is no longer in the part. Pick the floors again.'));
     }
     if (op.type === 'drill' || op.type === 'bore') {
       job.cylinders = this.cylinders();
       const names = op.holes.map((h) => this.faceIndex(h.face)).filter((i) => i >= 0).map((i) => this.app.faces[i].name);
-      if (op.holes.length && !names.length) throw new Error('The picked holes are no longer in the part. Pick them again.');
+      if (op.holes.length && !names.length) throw new Error($t('The picked holes are no longer in the part. Pick them again.'));
       job.picked = names;
     }
     return job;
@@ -273,7 +274,7 @@ export class CamWorkspace {
       if (why) { this.app.setStatus(why, true); return; }
       const tris = await this.mesh();
       if (gen !== this.generation) return;
-      if (!tris) { this.app.setStatus('The part has no solid body to machine.', true); return; }
+      if (!tris) { this.app.setStatus($t('The part has no solid body to machine.'), true); return; }
       const cam = this.cam;
       if (!cam) return;
       const list = cam.setups.flatMap((s) => s.ops.filter((o) => !o.suppressed && (!ids || ids.includes(o.id) || ids.includes(s.id))).map((o) => ({ s, o })));
@@ -286,26 +287,26 @@ export class CamWorkspace {
         const key = this.keyOf(now.setup, now.op);
         if (this.results.get(o.id)?.key === key) continue;
         let job: GenerateJob;
-        try { job = this.jobFor(now.setup, now.op); } catch (e) { this.results.set(o.id, { key, error: (e as Error).message }); failed++; this.changed(); continue; }
+        try { job = this.jobFor(now.setup, now.op); } catch (e) { this.results.set(o.id, { key, error: $data((e as Error).message) }); failed++; this.changed(); continue; }
         const frame = this.frameOf(now.setup);
         this.busy = { id: o.id, progress: 0 };
         this.changed();
-        this.app.setStatus(`Generating ${now.op.name}...`);
+        this.app.setStatus($t('Generating {0}...', now.op.name));
         try {
           const tp = await this.client.generate(job, (v) => {
-            if (this.busy?.id === o.id) { this.busy.progress = v; this.app.setStatus(`Generating ${now.op.name}... ${Math.round(v * 100)}%`); for (const fn of this.listeners) fn(); }
+            if (this.busy?.id === o.id) { this.busy.progress = v; this.app.setStatus($t('Generating {0}... {1}%', now.op.name, Math.round(v * 100))); for (const fn of this.listeners) fn(); }
           });
           if (gen !== this.generation) return;
           this.results.set(o.id, { key, toolpath: tp, frame });
         } catch (e) {
           if (e instanceof CamCancelled) { this.busy = null; this.changed(); return; }
-          this.results.set(o.id, { key, error: (e as Error).message });
+          this.results.set(o.id, { key, error: $data((e as Error).message) });
           failed++;
         }
         this.busy = null;
         this.changed();
       }
-      this.app.setStatus(failed ? `${failed} operation${failed === 1 ? '' : 's'} could not be generated` : 'Toolpaths are up to date', !!failed);
+      this.app.setStatus(failed ? $t('{0} operation{1} could not be generated', failed, failed === 1 ? '' : 's') : $t('Toolpaths are up to date'), !!failed);
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
@@ -322,7 +323,7 @@ export class CamWorkspace {
   /** Generates a toolpath for an operation being edited (not stored), for its panel's preview. */
   async previewOf(setup: CamSetup, op: CamOperation): Promise<Toolpath> {
     const tris = await this.mesh();
-    if (!tris) throw new Error('The part has no solid body to machine.');
+    if (!tris) throw new Error($t('The part has no solid body to machine.'));
     // Only the newest preview matters.
     this.previewClient.cancel();
     return this.previewClient.generate(this.jobFor(setup, op));

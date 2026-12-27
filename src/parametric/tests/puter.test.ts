@@ -85,10 +85,10 @@ it('does not retain signed-out writes for a later sign-in', async () => {
   expect(calls).toEqual(['online']);
 });
 
-it('stops waiting for the SDK once its script failed to load', async () => {
+it('does not load or wait for the SDK where Puter is not in use', async () => {
   const g = globalThis as { window?: unknown };
   const previous = g.window;
-  g.window = { __puterFailed: true };
+  g.window = {};
   try {
     const started = Date.now();
     expect(await loadPuter(60_000)).toBeNull();
@@ -109,4 +109,35 @@ it('explains the errors the SDK rejects with when Puter cannot be reached', asyn
   expect(storageError({ status: 401, message: 'Unauthorized' })).toMatch(/session has ended/);
   // Error bodies keep their own messages.
   expect(storageError({ code: 'item_with_same_name_exists', message: 'An entry named `a` already exists' })).toBe('An entry named `a` already exists');
+});
+
+it('wants the SDK at the start only where Puter is in use', async () => {
+  const { puterWanted } = await import('../src/platform/puter');
+  const g = globalThis as Record<string, unknown>;
+  const kept = [Object.getOwnPropertyDescriptor(g, 'location'), Object.getOwnPropertyDescriptor(g, 'localStorage')];
+  const store = new Map<string, string>();
+  const at = (search: string) => Object.defineProperty(g, 'location', { value: { search }, configurable: true });
+  Object.defineProperty(g, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null }, configurable: true });
+  try {
+    at('');
+    expect(puterWanted()).toBe(false);
+    at('?puter.app_instance_id=1');
+    expect(puterWanted()).toBe(true);
+    at('');
+    store.set('parametric:uses-puter', '1');
+    expect(puterWanted()).toBe(true);
+    store.clear();
+    store.set('puter.auth.token', 'x');
+    expect(puterWanted()).toBe(true);
+  } finally {
+    for (const [i, k] of ['location', 'localStorage'].entries()) {
+      if (kept[i]) Object.defineProperty(g, k, kept[i]!);
+      else delete g[k];
+    }
+  }
+});
+
+it('leaves index.html without a script from Puter', async () => {
+  const { readFileSync } = await import('node:fs');
+  expect(new TextDecoder().decode(readFileSync(new URL('../index.html', import.meta.url)))).not.toMatch(/js\.puter\.com/);
 });

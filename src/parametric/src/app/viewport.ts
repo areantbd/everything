@@ -2,6 +2,7 @@
 // picking and hover pre-selection, and the reference-geometry overlays
 // (planes, origin, sketches) drawn over the model.
 
+import { $data, $t } from '../i18n';
 import type { Frame, Vec2, Vec3 } from '../math/vec';
 import { add, cross, dot, normalize, rayPlaneT, scale, sub, toWorld, qAxisAngle } from '../math/vec';
 import type { BasePlane, Id, SketchFeature } from '../model/types';
@@ -63,7 +64,7 @@ interface PlaneVis {
 
 const DRAG_PX = 4;
 /** The standard view each triad axis looks along, and its shortcut. */
-const TRIAD_VIEWS: Record<string, [string, string]> = { x: ['Right', 'Ctrl+4'], y: ['Top', 'Ctrl+5'], z: ['Front', 'Ctrl+1'] };
+const TRIAD_VIEWS: Record<string, [string, string]> = { x: [$t('Right'), 'Ctrl+4'], y: [$t('Top'), 'Ctrl+5'], z: [$t('Front'), 'Ctrl+1'] };
 /** Turn of two fingers (radians) before the view rolls with them. */
 const TWIST = 0.2;
 
@@ -99,7 +100,7 @@ export class Viewport {
 
   constructor(private app: App, root: HTMLElement) {
     this.root = root;
-    this.canvas = h('canvas', { class: 'gl', tabindex: '0', role: 'application', 'aria-label': `3D view. Use arrow keys to rotate, ${isMac ? 'Command' : 'Ctrl'} and arrow keys to pan, F to fit, plus and minus to zoom.` }) as HTMLCanvasElement;
+    this.canvas = h('canvas', { class: 'gl', tabindex: '0', role: 'application', 'aria-label': $t('3D view. Use arrow keys to rotate, {0} and arrow keys to pan, F to fit, plus and minus to zoom.', isMac ? $t('Command') : 'Ctrl') }) as HTMLCanvasElement;
     this.overlay = h('div', { class: 'dims', 'aria-hidden': 'true' });
     this.triad = this.buildTriad();
     this.viewLabel = h('div', { class: 'view-label', 'aria-live': 'off' });
@@ -185,11 +186,11 @@ export class Viewport {
     this.lostNotice?.remove();
     this.lostNotice = null;
     if (!on) return;
-    const reload = h('button', { class: 'btn small', type: 'button' }, 'Reload');
+    const reload = h('button', { class: 'btn small', type: 'button' }, $t('Reload'));
     reload.addEventListener('click', () => location.reload());
     this.lostNotice = h('div', { class: 'viewport-empty' },
       h('div', { class: 'pm-msg error', role: 'alert', style: { pointerEvents: 'auto', maxWidth: '360px', display: 'grid', gap: '8px', justifyItems: 'start' } },
-        h('div', {}, 'The 3D view stopped working because the graphics processor was reset. Your part is not affected: save your changes, then reload to get the view back.'),
+        h('div', {}, $t('The 3D view stopped working because the graphics processor was reset. Your part is not affected: save your changes, then reload to get the view back.')),
         reload));
     this.root.append(this.lostNotice);
   }
@@ -992,12 +993,12 @@ export class Viewport {
       text.textContent = it.a.toUpperCase();
       const title = document.createElementNS(ns, 'title');
       const [view, key] = TRIAD_VIEWS[it.a];
-      title.textContent = `Look along ${it.a.toUpperCase()}: ${view} view (${formatShortcut(key)})`;
+      title.textContent = $t('Look along {0}: {1} view ({2})', it.a.toUpperCase(), view, formatShortcut(key));
       g.append(title, hit, line, text);
       this.triad.append(g);
     }
     const name = cam.viewName();
-    this.viewLabel.textContent = name ? VIEW_LABELS[name] : '';
+    this.viewLabel.textContent = name ? $data(VIEW_LABELS[name]) : '';
   }
 
   /** Projects a world point to CSS pixels in the viewport. */

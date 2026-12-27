@@ -1,6 +1,7 @@
 // Drawing commands for assemblies, sheet metal and weldments: balloons, the bill of materials
 // and cut list tables, and the flat pattern view.
 
+import { $t } from '../i18n';
 import { addIcons } from '../ui/icons';
 import type { App } from './app';
 import type { Command } from './commands';
@@ -18,30 +19,30 @@ export function drawingCommands(app: App): Command[] {
   const sheetMetal = () => !app.assembly && !!app.bbox && app.store.doc.features.some((f) => f.type === 'baseFlange');
   return [
     {
-      id: 'drawing:balloon', label: 'Balloon', icon: 'balloon', keywords: 'drawing item number bill of materials bom cut list annotate',
-      description: 'Label a component (or a structural member) with its item number from the bill of materials (or the cut list).',
+      id: 'drawing:balloon', label: $t('Balloon'), icon: 'balloon', keywords: 'drawing item number bill of materials bom cut list annotate',
+      description: $t('Label a component (or a structural member) with its item number from the bill of materials (or the cut list).'),
       enabled: () => views() && (!!app.assembly || members()), checked: () => app.inDrawing && app.drawing.tool?.kind === 'balloon',
       run: () => app.drawing.startTool('balloon'),
     },
     {
-      id: 'drawing:autoBalloon', label: 'Auto Balloon', icon: 'autoBalloon', keywords: 'drawing balloons item numbers bill of materials bom',
-      description: 'Add a balloon to every component a view shows, numbered from the bill of materials.',
+      id: 'drawing:autoBalloon', label: $t('Auto Balloon'), icon: 'autoBalloon', keywords: 'drawing balloons item numbers bill of materials bom',
+      description: $t('Add a balloon to every component a view shows, numbered from the bill of materials.'),
       enabled: () => views() && !!app.assembly, checked: () => app.inDrawing && app.drawing.tool?.kind === 'autoBalloon',
       run: () => app.drawing.startTool('autoBalloon'),
     },
     {
-      id: 'drawing:bom', label: 'Bill of Materials', icon: 'drawingBom', keywords: 'drawing bom parts list table quantity',
-      description: 'Put the assembly’s bill of materials on the sheet: item number, part, material and quantity. It follows the assembly.',
+      id: 'drawing:bom', label: $t('Bill of Materials'), icon: 'drawingBom', keywords: 'drawing bom parts list table quantity',
+      description: $t('Put the assembly’s bill of materials on the sheet: item number, part, material and quantity. It follows the assembly.'),
       enabled: () => app.inDrawing && !!app.assembly, run: () => app.drawing.addTable('bom'),
     },
     {
-      id: 'drawing:cutList', label: 'Cut List', icon: 'cutList', keywords: 'drawing weldment table lengths angles members',
-      description: 'Put the weldment’s cut list on the sheet: item, quantity, description, length and end angles. It follows the part.',
+      id: 'drawing:cutList', label: $t('Cut List'), icon: 'cutList', keywords: 'drawing weldment table lengths angles members',
+      description: $t('Put the weldment’s cut list on the sheet: item, quantity, description, length and end angles. It follows the part.'),
       enabled: () => app.inDrawing && members(), run: () => app.drawing.addTable('cutList'),
     },
     {
-      id: 'drawing:flat', label: 'Flat Pattern', icon: 'drawingFlat', keywords: 'drawing sheet metal flat pattern unfold bend lines',
-      description: 'Add a view of the sheet metal part’s flat pattern, with bend lines, bend notes and its overall size.',
+      id: 'drawing:flat', label: $t('Flat Pattern'), icon: 'drawingFlat', keywords: 'drawing sheet metal flat pattern unfold bend lines',
+      description: $t('Add a view of the sheet metal part’s flat pattern, with bend lines, bend notes and its overall size.'),
       enabled: () => app.inDrawing && sheetMetal(), run: () => void app.drawing.addFlatView(),
     },
   ];

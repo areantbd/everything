@@ -1,6 +1,7 @@
 // CAM in the interface: the CAM tab of the CommandManager, its commands,
 // the CAM rows of the design tree and their menus.
 
+import { $data, $t, $tc, language } from '../../i18n';
 import type { CamOperation, CamSetup, CamOpType } from '../../model/cam';
 import { CAM_OP_ICONS, CAM_OP_LABELS, findOp, newCamDoc, nextCamName } from '../../model/cam';
 import { allocateId } from '../../model/document';
@@ -60,7 +61,7 @@ function newSetup(app: App, ws: CamWorkspace): CamSetup {
   const prev = cam?.setups[cam.setups.length - 1];
   const flip: Record<string, CamSetup['axis']> = { '+X': '-X', '-X': '+X', '+Y': '-Y', '-Y': '+Y', '+Z': '-Z', '-Z': '+Z' };
   return {
-    id: '', name: nextCamName(cam?.setups.map((s) => s.name) ?? [], 'Setup'),
+    id: '', name: nextCamName(cam?.setups.map((s) => s.name) ?? [], $t('Setup')),
     axis: prev ? flip[prev.axis] : '+Y', rotation: 0, origin: 'topFrontLeft',
     stock: prev ? structuredClone(prev.stock) : { mode: 'offset', side: inch ? 2.54 : 2, top: inch ? 1.27 : 1, bottom: 0, size: [0, 0, 0] },
     clearance: inch ? 12.7 : 10, retract: inch ? 2.54 : 3, workOffset: prev ? Math.min(59, prev.workOffset + 1) : 54, ops: [],
@@ -94,7 +95,7 @@ export function installCam(app: App, hooks: AppHooks): CamWorkspace {
     if (!setup) {
       // A first operation comes with the tool library and a setup from the top (one undo step).
       const s = newSetup(app, ws);
-      app.store.change(ws.cam ? 'New setup' : 'Start CAM', (d) => {
+      app.store.change(ws.cam ? $t('New setup') : $t('Start CAM'), (d) => {
         d.cam ??= newCamDoc((p) => allocateId(d, p), d.units === 'IPS');
         s.id = allocateId(d, 's');
         d.cam.setups.push(s);
@@ -103,8 +104,8 @@ export function installCam(app: App, hooks: AppHooks): CamWorkspace {
     }
     const cam = ws.cam!;
     const tool = defaultTool(cam.tools, type, cam.setups);
-    if (!tool) { toast({ kind: 'warning', message: 'Add a tool to the tool library first.' }); void toolLibraryDialog(app, ws); return; }
-    const op = newOperation(type, allocateId(app.store.doc, 'op'), nextCamName(cam.setups.flatMap((s) => s.ops.map((o) => o.name)), CAM_OP_LABELS[type].replace(/^\d+D /, '').replace(/\s+/g, '')), tool);
+    if (!tool) { toast({ kind: 'warning', message: $t('Add a tool to the tool library first.') }); void toolLibraryDialog(app, ws); return; }
+    const op = newOperation(type, allocateId(app.store.doc, 'op'), nextCamName(cam.setups.flatMap((s) => s.ops.map((o) => o.name)), $tc('cam', CAM_OP_LABELS[type]).replace(/^\d+D | \d+D$/g, '').replace(/\s+/g, language() === 'en' ? '' : ' ')), tool);
     // Pocket floors and holes picked beforehand go in.
     const faces = app.selection.ofKind('face').map((it) => app.faces[it.index]).filter(Boolean);
     if (op.type === 'pocket') op.faces = faces.filter((f) => f.type === 'plane').map((f) => ({ name: f.name, sig: { type: f.type, c: f.center, n: f.normal, area: f.area } }));
@@ -114,27 +115,27 @@ export function installCam(app: App, hooks: AppHooks): CamWorkspace {
   };
 
   const opCommand = (type: CamOpType, desc: string, keywords: string): Command => ({
-    id: `cam:${type}`, label: CAM_OP_LABELS[type], icon: CAM_OP_ICONS[type], description: desc, keywords: `cam machining cnc toolpath ${keywords}`,
+    id: `cam:${type}`, label: $tc('cam', CAM_OP_LABELS[type]), icon: CAM_OP_ICONS[type], description: desc, keywords: `cam machining cnc toolpath ${keywords}`,
     enabled: partOnly, run: () => startOp(type),
   });
 
   const commands: Command[] = [
-    { id: 'cam:setup', label: 'Setup', icon: 'camSetup', keywords: 'cam machining cnc stock work origin wcs g54 fixture', description: 'Set how the part sits on the machine: the tool direction, the stock and the work origin.', enabled: partOnly, run: startSetup },
-    { id: 'cam:tools', label: 'Tool Library', icon: 'camTools', keywords: 'cam end mill drill cutter feeds speeds', description: 'The cutting tools: end mills, ball and bull nose mills, drills and chamfer mills, with their feeds and speeds.', enabled: partOnly, run: () => void toolLibraryDialog(app, ws) },
-    opCommand('face', 'Face the top of the stock down to the top of the part.', 'facing'),
-    opCommand('contour', 'Cut round the outside of the part, with tabs to hold it.', 'profile 2d outside cutout'),
-    opCommand('pocket', 'Clear pockets down to picked floors.', '2d pocketing clear'),
-    opCommand('drill', 'Drill holes with a drilling cycle.', 'holes peck g81 g83'),
-    opCommand('bore', 'Mill holes larger than the tool along a helix.', 'helical boring circular'),
-    opCommand('rough', 'Remove the stock around the part in levels (3D roughing).', '3d adaptive clearing roughing'),
-    opCommand('parallel', 'Finish surfaces with parallel passes (3D).', '3d finishing raster scallop'),
-    opCommand('waterline', 'Finish walls with constant-height passes (3D).', '3d finishing contour z-level'),
+    { id: 'cam:setup', label: $t('Setup'), icon: 'camSetup', keywords: 'cam machining cnc stock work origin wcs g54 fixture', description: $t('Set how the part sits on the machine: the tool direction, the stock and the work origin.'), enabled: partOnly, run: startSetup },
+    { id: 'cam:tools', label: $t('Tool Library'), icon: 'camTools', keywords: 'cam end mill drill cutter feeds speeds', description: $t('The cutting tools: end mills, ball and bull nose mills, drills and chamfer mills, with their feeds and speeds.'), enabled: partOnly, run: () => void toolLibraryDialog(app, ws) },
+    opCommand('face', $t('Face the top of the stock down to the top of the part.'), 'facing'),
+    opCommand('contour', $t('Cut round the outside of the part, with tabs to hold it.'), 'profile 2d outside cutout'),
+    opCommand('pocket', $t('Clear pockets down to picked floors.'), '2d pocketing clear'),
+    opCommand('drill', $t('Drill holes with a drilling cycle.'), 'holes peck g81 g83'),
+    opCommand('bore', $t('Mill holes larger than the tool along a helix.'), 'helical boring circular'),
+    opCommand('rough', $t('Remove the stock around the part in levels (3D roughing).'), '3d adaptive clearing roughing'),
+    opCommand('parallel', $t('Finish surfaces with parallel passes (3D).'), '3d finishing raster scallop'),
+    opCommand('waterline', $t('Finish walls with constant-height passes (3D).'), '3d finishing contour z-level'),
     {
-      id: 'cam:generate', label: 'Generate', icon: 'camGenerate', keywords: 'cam toolpath calculate regenerate', description: 'Generate the toolpaths that are not up to date.',
+      id: 'cam:generate', label: $t('Generate'), icon: 'camGenerate', keywords: 'cam toolpath calculate regenerate', description: $t('Generate the toolpaths that are not up to date.'),
       enabled: hasOps, run: () => void ws.generate(),
     },
     {
-      id: 'cam:simulate', label: 'Simulate', icon: 'camSimulate', keywords: 'cam simulation stock material removal verify collision gouge', description: 'Watch the stock being cut by the setup\'s operations, and check for gouges and collisions.',
+      id: 'cam:simulate', label: $t('Simulate'), icon: 'camSimulate', keywords: 'cam simulation stock material removal verify collision gouge', description: $t('Watch the stock being cut by the setup\'s operations, and check for gouges and collisions.'),
       enabled: hasOps, checked: () => app.panel instanceof SimulationPanel,
       run: () => {
         if (app.panel instanceof SimulationPanel) { void app.closePanel(false); return; }
@@ -146,7 +147,7 @@ export function installCam(app: App, hooks: AppHooks): CamWorkspace {
         void app.openPanel(new SimulationPanel(app, ws, s.id));
       },
     },
-    { id: 'cam:post', label: 'Post Process', icon: 'camPost', keywords: 'cam gcode g-code nc export cnc program fanuc haas grbl linuxcnc mach3', description: 'Write the toolpaths as G-code for a machine.', enabled: hasOps, run: () => void postDialog(app, ws) },
+    { id: 'cam:post', label: $t('Post Process'), icon: 'camPost', keywords: 'cam gcode g-code nc export cnc program fanuc haas grbl linuxcnc mach3', description: $t('Write the toolpaths as G-code for a machine.'), enabled: hasOps, run: () => void postDialog(app, ws) },
   ];
   c.register(...commands);
 
@@ -158,7 +159,7 @@ export function installCam(app: App, hooks: AppHooks): CamWorkspace {
       [{ cmd: 'cam:rough' }, { stack: [{ cmd: 'cam:parallel' }, { cmd: 'cam:waterline' }] }],
       [{ cmd: 'cam:generate' }, { cmd: 'cam:simulate' }, { cmd: 'cam:post' }],
     ],
-    labels: ['Setup', '2D', '3D', 'Program'],
+    labels: [$t('Setup'), '2D', '3D', $t('Program')],
   };
   // After Weldments, before Drafting.
   const at = hooks.ribbonTabs.findIndex((t) => t.id === 'drawing');
@@ -210,7 +211,7 @@ export function camTreeRows(app: App, expanded: (key: string) => boolean): CamRo
   rows.push({
     key: 'cam', label: 'CAM', icon: 'cam', depth: 1, children: true, expanded: camOpen, selected: false,
     action: () => show(null), open: () => app.setRibbonTab('cam'),
-    menu: (x, y) => app.openCommandMenu(['cam:setup', 'cam:tools', 'cam:generate', 'cam:post'], x, y, 'CAM menu'),
+    menu: (x, y) => app.openCommandMenu(['cam:setup', 'cam:tools', 'cam:generate', 'cam:post'], x, y, $t('CAM menu')),
   });
   if (!camOpen) return rows;
   for (const s of cam.setups) {
@@ -227,8 +228,8 @@ export function camTreeRows(app: App, expanded: (key: string) => boolean): CamRo
       const busy = ws.busy?.id === o.id ? ` ${Math.round(ws.busy.progress * 100)}%` : '';
       rows.push({
         key: `cam:${o.id}`, label: o.name, icon: CAM_OP_ICONS[o.type], depth: 3, selected: ws.focus === o.id, suppressed: !!o.suppressed,
-        muted: st === 'busy' ? ` generating${busy}` : st === 'none' ? ' (not generated)' : '',
-        badge: st === 'error' ? { kind: 'error', text: r?.error ?? 'Error' } : st === 'stale' ? { kind: 'warn', text: 'Out of date: generate it again' } : r?.toolpath?.warnings.length && st === 'ok' ? { kind: 'warn', text: r.toolpath.warnings.join(' ') } : undefined,
+        muted: st === 'busy' ? $t(' generating{0}', busy) : st === 'none' ? $t(' (not generated)') : '',
+        badge: st === 'error' ? { kind: 'error', text: r?.error ? $data(r.error) : $t('Error') } : st === 'stale' ? { kind: 'warn', text: $t('Out of date: generate it again') } : r?.toolpath?.warnings.length && st === 'ok' ? { kind: 'warn', text: r.toolpath.warnings.map($data).join(' ') } : undefined,
         action: () => show(o.id), open: () => editOp(app, ws, o.id), menu: (x, y) => opMenu(app, ws, o.id, x, y),
       });
     }
@@ -257,18 +258,18 @@ function openMenu(_app: App, items: MenuItem[], x: number, y: number, label: str
 function setupMenu(app: App, ws: CamWorkspace, id: Id, x: number, y: number) {
   const s = ws.cam?.setups.find((v) => v.id === id);
   if (!s) return;
-  const add = (type: CamOpType): MenuItem => ({ label: CAM_OP_LABELS[type], icon: CAM_OP_ICONS[type], run: () => { ws.focus = id; app.commands.run(`cam:${type}`); } });
+  const add = (type: CamOpType): MenuItem => ({ label: $tc('cam', CAM_OP_LABELS[type]), icon: CAM_OP_ICONS[type], run: () => { ws.focus = id; app.commands.run(`cam:${type}`); } });
   openMenu(app, [
-    { label: 'Edit Setup', icon: 'edit', run: () => editSetup(app, ws, id) },
-    { label: 'New Operation', icon: 'plus', submenu: () => (['face', 'contour', 'pocket', 'drill', 'bore', 'rough', 'parallel', 'waterline'] as CamOpType[]).map(add) },
+    { label: $t('Edit Setup'), icon: 'edit', run: () => editSetup(app, ws, id) },
+    { label: $t('New Operation'), icon: 'plus', submenu: () => (['face', 'contour', 'pocket', 'drill', 'bore', 'rough', 'parallel', 'waterline'] as CamOpType[]).map(add) },
     { separator: true },
-    { label: 'Generate', icon: 'camGenerate', disabled: !s.ops.length, run: () => void ws.generate([id]) },
-    { label: 'Simulate', icon: 'camSimulate', disabled: !s.ops.length, run: () => { ws.focus = id; app.commands.run('cam:simulate'); } },
-    { label: 'Post Process...', icon: 'camPost', disabled: !s.ops.length, run: () => app.commands.run('cam:post') },
+    { label: $t('Generate'), icon: 'camGenerate', disabled: !s.ops.length, run: () => void ws.generate([id]) },
+    { label: $t('Simulate'), icon: 'camSimulate', disabled: !s.ops.length, run: () => { ws.focus = id; app.commands.run('cam:simulate'); } },
+    { label: $t('Post Process...'), icon: 'camPost', disabled: !s.ops.length, run: () => app.commands.run('cam:post') },
     { separator: true },
-    { label: 'Rename', icon: 'text', run: () => void rename(app, s.name, (name) => app.store.change('Rename setup', (d) => { const v = d.cam?.setups.find((q) => q.id === id); if (v) v.name = name; })) },
-    { label: 'Delete', icon: 'trash', run: () => void deleteSetup(app, ws, id) },
-  ], x, y, 'Setup menu');
+    { label: $t('Rename'), icon: 'text', run: () => void rename(app, s.name, (name) => app.store.change($t('Rename setup'), (d) => { const v = d.cam?.setups.find((q) => q.id === id); if (v) v.name = name; })) },
+    { label: $t('Delete'), icon: 'trash', run: () => void deleteSetup(app, ws, id) },
+  ], x, y, $t('Setup menu'));
 }
 
 function opMenu(app: App, ws: CamWorkspace, id: Id, x: number, y: number) {
@@ -276,7 +277,7 @@ function opMenu(app: App, ws: CamWorkspace, id: Id, x: number, y: number) {
   if (!f) return;
   const { setup, op } = f;
   const i = setup.ops.indexOf(op);
-  const move = (d: number) => app.store.change(`Move ${op.name}`, (doc) => {
+  const move = (d: number) => app.store.change($t('Move {0}', op.name), (doc) => {
     const s = doc.cam?.setups.find((v) => v.id === setup.id);
     if (!s) return;
     const k = s.ops.findIndex((v) => v.id === id);
@@ -285,37 +286,37 @@ function opMenu(app: App, ws: CamWorkspace, id: Id, x: number, y: number) {
     [s.ops[k], s.ops[j]] = [s.ops[j], s.ops[k]];
   });
   openMenu(app, [
-    { label: 'Edit Operation', icon: 'edit', run: () => editOp(app, ws, id) },
-    { label: 'Generate', icon: 'camGenerate', disabled: !!op.suppressed, run: () => { ws.forget([id]); void ws.generate([id]); } },
-    { label: 'Tool Library...', icon: 'camTools', run: () => void toolLibraryDialog(app, ws, op.tool) },
+    { label: $t('Edit Operation'), icon: 'edit', run: () => editOp(app, ws, id) },
+    { label: $t('Generate'), icon: 'camGenerate', disabled: !!op.suppressed, run: () => { ws.forget([id]); void ws.generate([id]); } },
+    { label: $t('Tool Library...'), icon: 'camTools', run: () => void toolLibraryDialog(app, ws, op.tool) },
     { separator: true },
-    { label: 'Move Up', icon: 'chevronUp', disabled: i <= 0, run: () => move(-1) },
-    { label: 'Move Down', icon: 'chevronDown', disabled: i >= setup.ops.length - 1, run: () => move(1) },
-    { label: 'Duplicate', icon: 'copy', run: () => app.store.change(`Duplicate ${op.name}`, (d) => {
+    { label: $t('Move Up'), icon: 'chevronUp', disabled: i <= 0, run: () => move(-1) },
+    { label: $t('Move Down'), icon: 'chevronDown', disabled: i >= setup.ops.length - 1, run: () => move(1) },
+    { label: $t('Duplicate'), icon: 'copy', run: () => app.store.change($t('Duplicate {0}', op.name), (d) => {
       const s = d.cam?.setups.find((v) => v.id === setup.id);
       if (!s) return;
       const copy: CamOperation = { ...structuredClone(op), id: allocateId(d, 'op'), name: nextCamName(d.cam!.setups.flatMap((v) => v.ops.map((o) => o.name)), op.name.replace(/\d+$/, '')) };
       s.ops.splice(s.ops.findIndex((v) => v.id === id) + 1, 0, copy);
     }) },
-    { label: op.suppressed ? 'Unsuppress' : 'Suppress', icon: op.suppressed ? 'eye' : 'eyeOff', run: () => app.store.change(op.suppressed ? 'Unsuppress' : 'Suppress', (d) => {
+    { label: op.suppressed ? $t('Unsuppress') : $t('Suppress'), icon: op.suppressed ? 'eye' : 'eyeOff', run: () => app.store.change(op.suppressed ? $t('Unsuppress') : $t('Suppress'), (d) => {
       const o = d.cam && findOp(d.cam, id)?.op;
       if (o) o.suppressed = !o.suppressed || undefined;
     }) },
-    { label: 'Rename', icon: 'text', run: () => void rename(app, op.name, (name) => app.store.change('Rename operation', (d) => { const o = d.cam && findOp(d.cam, id)?.op; if (o) o.name = name; })) },
+    { label: $t('Rename'), icon: 'text', run: () => void rename(app, op.name, (name) => app.store.change($t('Rename operation'), (d) => { const o = d.cam && findOp(d.cam, id)?.op; if (o) o.name = name; })) },
     { separator: true },
-    { label: 'Delete', icon: 'trash', run: () => app.store.change(`Delete ${op.name}`, (d) => { const s = d.cam?.setups.find((v) => v.id === setup.id); if (s) s.ops = s.ops.filter((v) => v.id !== id); }) },
-  ], x, y, 'Operation menu');
+    { label: $t('Delete'), icon: 'trash', run: () => app.store.change($t('Delete {0}', op.name), (d) => { const s = d.cam?.setups.find((v) => v.id === setup.id); if (s) s.ops = s.ops.filter((v) => v.id !== id); }) },
+  ], x, y, $t('Operation menu'));
 }
 
 async function rename(app: App, current: string, apply: (name: string) => void) {
-  const name = await promptDialog('Rename', 'Name', current, (v) => (v.trim() ? null : 'Enter a name'), app.documentSignal);
+  const name = await promptDialog($t('Rename'), $t('Name'), current, (v) => (v.trim() ? null : $t('Enter a name')), app.documentSignal);
   if (name && name.trim() !== current) apply(name.trim());
 }
 
 async function deleteSetup(app: App, ws: CamWorkspace, id: Id) {
   const s = ws.cam?.setups.find((v) => v.id === id);
   if (!s) return;
-  if (s.ops.length && !(await confirmDialog('Delete setup', `Delete ${s.name} and its ${s.ops.length} operation${s.ops.length === 1 ? '' : 's'}?`, 'Delete', true, app.documentSignal))) return;
+  if (s.ops.length && !(await confirmDialog($t('Delete setup'), $t('Delete {0} and its {1} operation{2}?', s.name, s.ops.length, s.ops.length === 1 ? '' : 's'), $t('Delete'), true, app.documentSignal))) return;
   if (app.panel instanceof CamPanel) await app.closePanel(false);
-  app.store.change(`Delete ${s.name}`, (d) => { if (d.cam) d.cam.setups = d.cam.setups.filter((v) => v.id !== id); });
+  app.store.change($t('Delete {0}', s.name), (d) => { if (d.cam) d.cam.setups = d.cam.setups.filter((v) => v.id !== id); });
 }

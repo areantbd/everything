@@ -1,5 +1,6 @@
 // Popup menus (dropdowns, context menus, menubar) with full keyboard support.
 
+import { $t } from '../i18n';
 import { h, formatShortcut, ancestors, refocus, titleWhenClipped } from './dom';
 import { icon } from './icons';
 
@@ -53,7 +54,7 @@ export function openMenu(items: MenuItem[], x: number, y: number, opts: MenuOpti
   const shown = stack[0];
   if (level === 0 && opts.anchor && shown?.anchor === opts.anchor) { closeMenus(); return shown.el; }
   while (stack.length > level) stack.pop()!.close();
-  const el = h('div', { class: 'menu', role: 'menu', 'aria-label': opts.label ?? 'Menu', tabindex: '-1' });
+  const el = h('div', { class: 'menu', role: 'menu', 'aria-label': opts.label ?? $t('Menu'), tabindex: '-1' });
   const buttons: HTMLElement[] = [];
   // Focus goes back where it came from, so a command run from the menu (and
   // any dialog it opens) does not leave keyboard focus on the page body.

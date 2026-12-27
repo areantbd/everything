@@ -3,6 +3,7 @@
 // CAD systems), the Mates folder, the exploded view steps and the motion
 // studies. Same rows, keys and menus as the part tree.
 
+import { $data, $t } from '../../i18n';
 import type { Id } from '../../model/types';
 import { BASE_PLANE_NAMES } from '../../model/planes';
 import type { BasePlane } from '../../model/types';
@@ -43,9 +44,9 @@ export class AssemblyTree {
   private anchor: string | null = null;
 
   constructor(private app: App, private mode: AssemblyMode, flyout = false) {
-    const filterInput = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': 'Filter the design tree' }) as HTMLInputElement;
+    const filterInput = h('input', { type: 'search', placeholder: $t('Filter'), 'aria-label': $t('Filter the design tree') }) as HTMLInputElement;
     filterInput.addEventListener('input', () => { this.filter = filterInput.value.trim().toLowerCase(); this.render(); });
-    this.list = h('div', { class: 'tree', role: 'tree', 'aria-label': flyout ? 'Assembly design tree (flyout)' : 'Assembly design tree', 'aria-multiselectable': 'true' });
+    this.list = h('div', { class: 'tree', role: 'tree', 'aria-label': flyout ? $t('Assembly design tree (flyout)') : $t('Assembly design tree'), 'aria-multiselectable': 'true' });
     this.list.addEventListener('keydown', (e) => this.onKey(e));
     this.el = flyout ? h('div', {}, this.list) : h('div', {}, h('div', { class: 'tree-filter' }, icon('search', 14), filterInput), this.list);
   }
@@ -58,8 +59,8 @@ export class AssemblyTree {
     const doc = this.doc;
     const mode = this.mode;
     const rows: Row[] = [{ key: 'part', item: null, label: doc.name, icon: 'assembly', depth: 0, kind: 'root' }];
-    for (const k of ['front', 'top', 'right'] as BasePlane[]) rows.push({ key: `plane:${k}`, item: { kind: 'plane', ref: { kind: 'base', plane: k } }, label: BASE_PLANE_NAMES[k], icon: 'plane', depth: 1, kind: 'plane' });
-    rows.push({ key: 'origin', item: { kind: 'origin' }, label: 'Origin', icon: 'origin', depth: 1, kind: 'origin' });
+    for (const k of ['front', 'top', 'right'] as BasePlane[]) rows.push({ key: `plane:${k}`, item: { kind: 'plane', ref: { kind: 'base', plane: k } }, label: $data(BASE_PLANE_NAMES[k]), icon: 'plane', depth: 1, kind: 'plane' });
+    rows.push({ key: 'origin', item: { kind: 'origin' }, label: $t('Origin'), icon: 'origin', depth: 1, kind: 'origin' });
     for (const c of doc.components) {
       const prefix = c.suppressed ? '' : c.fixed ? '(f) ' : mode.isDefined(c.id) ? '' : '(-) ';
       const err = mode.componentError(c.id);
@@ -69,7 +70,7 @@ export class AssemblyTree {
       });
     }
     const matesOpen = !this.collapsed.has('mates');
-    rows.push({ key: 'mates', item: null, label: 'Mates', icon: 'mate', depth: 1, kind: 'folder', children: doc.mates.length > 0, expanded: matesOpen, muted: doc.mates.length ? '' : ' (none)' });
+    rows.push({ key: 'mates', item: null, label: $t('Mates'), icon: 'mate', depth: 1, kind: 'folder', children: doc.mates.length > 0, expanded: matesOpen, muted: doc.mates.length ? '' : ' (none)' });
     if (matesOpen || this.filter) for (const m of doc.mates) {
       const err = mode.mateError(m.id);
       const names = mode.mateLabel(m);
@@ -79,18 +80,18 @@ export class AssemblyTree {
     }
     if (doc.explode.length) {
       const open = !this.collapsed.has('explode');
-      rows.push({ key: 'explode', item: null, label: 'Exploded View', icon: 'explode', depth: 1, kind: 'folder', children: true, expanded: open, muted: doc.exploded ? ' (exploded)' : ' (collapsed)' });
+      rows.push({ key: 'explode', item: null, label: $t('Exploded View'), icon: 'explode', depth: 1, kind: 'folder', children: true, expanded: open, muted: doc.exploded ? ' (exploded)' : ' (collapsed)' });
       if (open || this.filter) for (const s of doc.explode) rows.push({ key: s.id, id: s.id, item: { kind: 'feature', id: s.id }, label: s.name, icon: 'explode', depth: 2, kind: 'step', muted: ` (${s.comps.length} ${s.comps.length === 1 ? 'component' : 'components'})` });
     }
     const studies = doc.studies ?? [];
     if (studies.length) {
       const open = !this.collapsed.has('studies');
-      rows.push({ key: 'studies', item: null, label: 'Motion Studies', icon: 'motionStudy', depth: 1, kind: 'folder', children: true, expanded: open });
+      rows.push({ key: 'studies', item: null, label: $t('Motion Studies'), icon: 'motionStudy', depth: 1, kind: 'folder', children: true, expanded: open });
       if (open || this.filter) for (const s of studies) {
         // Results computed for the assembly as it was before an edit are out of date.
         const res = mode.motionOf(s.id, s);
-        const state = res ? (res.current ? (res.result.stop ? ', stopped early' : ', calculated') : ', out of date') : '';
-        rows.push({ key: s.id, id: s.id, item: { kind: 'feature', id: s.id }, label: s.name, icon: 'motionStudy', depth: 2, kind: 'study', muted: ` (${s.motors.length} ${s.motors.length === 1 ? 'motor' : 'motors'}${state})` });
+        const state = res ? (res.current ? (res.result.stop ? $t(', stopped early') : $t(', calculated')) : $t(', out of date')) : '';
+        rows.push({ key: s.id, id: s.id, item: { kind: 'feature', id: s.id }, label: s.name, icon: 'motionStudy', depth: 2, kind: 'study', muted: ` (${s.motors.length === 1 ? $t('1 motor') : $t('{0} motors', s.motors.length)}${state})` });
       }
     }
     if (!this.filter) return rows;
@@ -131,15 +132,15 @@ export class AssemblyTree {
         el.append(label);
       }
       const states: string[] = [];
-      if (r.suppressed) states.push('Suppressed');
-      if (r.kind === 'component' && r.label.startsWith('(f)')) states.push('Fixed');
-      if (r.kind === 'component' && r.label.startsWith('(-)')) states.push('Under defined');
+      if (r.suppressed) states.push($t('Suppressed'));
+      if (r.kind === 'component' && r.label.startsWith('(f)')) states.push($t('Fixed'));
+      if (r.kind === 'component' && r.label.startsWith('(-)')) states.push($t('Under defined'));
       if (r.error) {
-        el.append(h('span', { class: 'badge', title: r.error }, icon('error', 14)));
-        states.push(`Error: ${r.error}`);
+        el.append(h('span', { class: 'badge', title: $data(r.error) }, icon('error', 14)));
+        states.push($t('Error: {0}', $data(r.error)));
       } else if (r.warning) {
-        el.append(h('span', { class: 'badge warn', title: r.warning }, icon('warning', 14)));
-        states.push(`Warning: ${r.warning}`);
+        el.append(h('span', { class: 'badge warn', title: $data(r.warning) }, icon('warning', 14)));
+        states.push($t('Warning: {0}', $data(r.warning)));
       }
       if (states.length) el.setAttribute('aria-description', states.join('. '));
       el.addEventListener('click', (e) => this.onClick(r, e));
@@ -149,10 +150,10 @@ export class AssemblyTree {
         if (r.item && !sel.has(r.item)) sel.set([r.item]);
         if (r.id) app.openFeatureMenu(r.id, e.clientX, e.clientY);
         else if (r.item) app.openReferenceMenu(r.item, e.clientX, e.clientY);
-        else if (r.key === 'part') app.openCommandMenu(['properties', 'rename', 'equations', 'insertComponent', 'billOfMaterials'], e.clientX, e.clientY, 'Assembly menu');
-        else if (r.key === 'mates') app.openCommandMenu(['mate'], e.clientX, e.clientY, 'Mates menu');
-        else if (r.key === 'explode') app.openCommandMenu(['explodedView', 'toggleExplode'], e.clientX, e.clientY, 'Exploded view menu');
-        else if (r.key === 'studies') app.openCommandMenu(['motionStudy'], e.clientX, e.clientY, 'Motion studies menu');
+        else if (r.key === 'part') app.openCommandMenu(['properties', 'rename', 'equations', 'insertComponent', 'billOfMaterials'], e.clientX, e.clientY, $t('Assembly menu'));
+        else if (r.key === 'mates') app.openCommandMenu(['mate'], e.clientX, e.clientY, $t('Mates menu'));
+        else if (r.key === 'explode') app.openCommandMenu(['explodedView', 'toggleExplode'], e.clientX, e.clientY, $t('Exploded view menu'));
+        else if (r.key === 'studies') app.openCommandMenu(['motionStudy'], e.clientX, e.clientY, $t('Motion studies menu'));
       });
       el.addEventListener('pointerenter', () => { if (r.item) sel.setHover(r.item); });
       el.addEventListener('pointerleave', () => { if (r.item) sel.setHover(null); });
@@ -169,7 +170,7 @@ export class AssemblyTree {
     const id = r.id!;
     if (this.renameEl?.dataset.id === id) return this.renameEl;
     const current = this.mode.itemName(id) ?? '';
-    const input = h('input', { class: 'rename', value: current, 'aria-label': 'Name', 'data-id': id }) as HTMLInputElement;
+    const input = h('input', { class: 'rename', value: current, 'aria-label': $t('Name'), 'data-id': id }) as HTMLInputElement;
     this.renameEl = input;
     const refusal = (name: string) => this.mode.nameRefusal(id, name);
     const finish = (save: boolean) => {

@@ -2,6 +2,7 @@
 // feature history with absorbed sketches, error badges, rename, context
 // menus, keyboard navigation and a draggable rollback bar.
 
+import { $data, $t } from '../i18n';
 import type { Feature, Id } from '../model/types';
 import { consumedSketches, featureIcon } from '../model/features';
 import { BASE_PLANE_ALIASES, BASE_PLANE_NAMES } from '../model/planes';
@@ -47,10 +48,10 @@ export class FeatureTree {
   private shown: Row[] = [];
   private anchor: string | null = null;
   /** Said when the filter matches no feature or plane (only the part row is left). */
-  private noMatch = h('div', { class: 'pm-msg info', role: 'status', style: { margin: '0 8px 4px' }, hidden: true }, 'Nothing in the design tree matches the filter.');
+  private noMatch = h('div', { class: 'pm-msg info', role: 'status', style: { margin: '0 8px 4px' }, hidden: true }, $t('Nothing in the design tree matches the filter.'));
 
   constructor(private app: App, flyout = false) {
-    const filterInput = h('input', { type: 'search', placeholder: 'Filter', 'aria-label': 'Filter the design tree' }) as HTMLInputElement;
+    const filterInput = h('input', { type: 'search', placeholder: $t('Filter'), 'aria-label': $t('Filter the design tree') }) as HTMLInputElement;
     filterInput.addEventListener('input', () => { this.filter = filterInput.value.trim().toLowerCase(); this.render(); });
     // Down from the filter goes to the first row it matches (the part row stays first).
     filterInput.addEventListener('keydown', (e) => {
@@ -61,9 +62,9 @@ export class FeatureTree {
       e.preventDefault();
       this.focus(target.dataset.key!);
     });
-    this.list = h('div', { class: 'tree', role: 'tree', 'aria-label': 'Design tree', 'aria-multiselectable': 'true' });
+    this.list = h('div', { class: 'tree', role: 'tree', 'aria-label': $t('Design tree'), 'aria-multiselectable': 'true' });
     this.list.addEventListener('keydown', (e) => this.onKey(e));
-    if (flyout) this.list.setAttribute('aria-label', 'Design tree (flyout)');
+    if (flyout) this.list.setAttribute('aria-label', $t('Design tree (flyout)'));
     this.el = flyout ? h('div', {}, this.list) : h('div', {}, h('div', { class: 'tree-filter' }, icon('search', 14), filterInput), this.noMatch, this.list);
   }
 
@@ -74,14 +75,14 @@ export class FeatureTree {
     rows.push({ key: 'part', item: null, label: doc.name, icon: 'part', depth: 0 });
     // Weldments: the cut list, with the number of members built.
     if (doc.features.some((f) => f.type === 'structuralMember')) {
-      rows.push({ key: 'cutlist', item: null, label: `Cut list (${app.weldments.length})`, icon: 'cutList', depth: 1, action: () => app.commands.run('cutList') });
+      rows.push({ key: 'cutlist', item: null, label: $t('Cut list ({0})', app.weldments.length), icon: 'cutList', depth: 1, action: () => app.commands.run('cutList') });
     }
     rows.push({
-      key: 'material', item: null, label: doc.material ? doc.material.name : 'Material', muted: doc.material ? '' : ' <not specified>', icon: 'material', depth: 1,
+      key: 'material', item: null, label: doc.material ? $data(doc.material.name) : $t('Material'), muted: doc.material ? '' : $t(' <not specified>'), icon: 'material', depth: 1,
       action: () => app.commands.run('material'),
     });
-    for (const k of ['front', 'top', 'right'] as BasePlane[]) rows.push({ key: `plane:${k}`, item: { kind: 'plane', ref: { kind: 'base', plane: k } }, label: BASE_PLANE_NAMES[k], icon: 'plane', depth: 1 });
-    rows.push({ key: 'origin', item: { kind: 'origin' }, label: 'Origin', icon: 'origin', depth: 1 });
+    for (const k of ['front', 'top', 'right'] as BasePlane[]) rows.push({ key: `plane:${k}`, item: { kind: 'plane', ref: { kind: 'base', plane: k } }, label: $data(BASE_PLANE_NAMES[k]), icon: 'plane', depth: 1 });
+    rows.push({ key: 'origin', item: { kind: 'origin' }, label: $t('Origin'), icon: 'origin', depth: 1 });
     rows.push(...sheetMetalTreeRows(app));
     const consumedBy = new Map<Id, Id>();
     for (const f of doc.features) for (const s of consumedSketches(f)) if (!consumedBy.has(s)) consumedBy.set(s, f.id);
@@ -154,18 +155,18 @@ export class FeatureTree {
       }
       // What grey text and badges show is told to screen readers too.
       const states: string[] = [];
-      if (f?.suppressed || status?.suppressed || r.suppressed) states.push('Suppressed');
-      if (f && index >= built) states.push('Rolled back');
+      if (f?.suppressed || status?.suppressed || r.suppressed) states.push($t('Suppressed'));
+      if (f && index >= built) states.push($t('Rolled back'));
       if (status && !status.ok) {
-        const b = h('span', { class: 'badge', title: status.error ?? 'Error' }, icon('error', 14));
+        const b = h('span', { class: 'badge', title: status.error ? $data(status.error) : $t('Error') }, icon('error', 14));
         el.append(b);
-        states.push(`Error: ${status.error ?? ''}`);
+        states.push($t('Error: {0}', $data(status.error ?? '')));
       } else if (r.badge) {
         el.append(h('span', { class: `badge${r.badge.kind === 'warn' ? ' warn' : ''}`, title: r.badge.text }, icon(r.badge.kind === 'warn' ? 'warning' : 'error', 14)));
-        states.push(`${r.badge.kind === 'warn' ? 'Warning' : 'Error'}: ${r.badge.text}`);
+        states.push(`${r.badge.kind === 'warn' ? $t('Warning') : $t('Error')}: ${r.badge.text}`);
       } else if (f && app.featureWarning(f.id)) {
-        el.append(h('span', { class: 'badge warn', title: app.featureWarning(f.id)! }, icon('warning', 14)));
-        states.push(`Warning: ${app.featureWarning(f.id)}`);
+        el.append(h('span', { class: 'badge warn', title: $data(app.featureWarning(f.id)!) }, icon('warning', 14)));
+        states.push($t('Warning: {0}', $data(app.featureWarning(f.id)!)));
       }
       if (states.length) el.setAttribute('aria-description', states.join('. '));
       el.addEventListener('click', (e) => this.onClick(r, e));
@@ -177,10 +178,10 @@ export class FeatureTree {
         else if (f) app.openFeatureMenu(f.id, e.clientX, e.clientY);
         else if (r.item) app.openReferenceMenu(r.item, e.clientX, e.clientY);
         // The part and Material rows have menus too (Shift+F10 on them did nothing).
-        else if (r.key === 'part') app.openCommandMenu(['properties', 'rename', 'equations', 'appearance'], e.clientX, e.clientY, 'Part menu');
-        else if (r.key === 'material') app.openCommandMenu(['material'], e.clientX, e.clientY, 'Material menu');
-        else if (r.key === 'cutlist') app.openCommandMenu(['cutList', 'cutListCsv'], e.clientX, e.clientY, 'Cut list menu');
-        else if (r.key === 'sheetMetal' || r.key === 'flatPattern') app.openCommandMenu(['sheetMetalParameters', 'flatten', 'exportFlatDxf'], e.clientX, e.clientY, 'Sheet metal menu');
+        else if (r.key === 'part') app.openCommandMenu(['properties', 'rename', 'equations', 'appearance'], e.clientX, e.clientY, $t('Part menu'));
+        else if (r.key === 'material') app.openCommandMenu(['material'], e.clientX, e.clientY, $t('Material menu'));
+        else if (r.key === 'cutlist') app.openCommandMenu(['cutList', 'cutListCsv'], e.clientX, e.clientY, $t('Cut list menu'));
+        else if (r.key === 'sheetMetal' || r.key === 'flatPattern') app.openCommandMenu(['sheetMetalParameters', 'flatten', 'exportFlatDxf'], e.clientX, e.clientY, $t('Sheet metal menu'));
       });
       el.addEventListener('pointerenter', () => { if (r.item) sel.setHover(r.item); });
       el.addEventListener('pointerleave', () => { if (r.item) sel.setHover(null); });
@@ -198,7 +199,7 @@ export class FeatureTree {
   }
 
   private rollbackBar(): HTMLElement {
-    const bar = h('div', { class: 'rollback-bar', role: 'treeitem', tabindex: '-1', 'aria-level': '2', 'aria-label': 'Rollback bar. Drag up or down, or press Shift with the arrow keys, to roll the model back.' });
+    const bar = h('div', { class: 'rollback-bar', role: 'treeitem', tabindex: '-1', 'aria-level': '2', 'aria-label': $t('Rollback bar. Drag up or down, or press Shift with the arrow keys, to roll the model back.') });
     bar.addEventListener('keydown', (e) => {
       if (!e.shiftKey) return;
       if (e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); this.app.setRollback(this.app.store.builtCount - 1); this.focusBar(); }
@@ -211,7 +212,7 @@ export class FeatureTree {
       bar.classList.add('dragging');
       this.draggingBar = true;
       // One undo step for the whole drag.
-      this.app.store.beginBatch('Rollback', () => {
+      this.app.store.beginBatch($t('Rollback'), () => {
         this.draggingBar = false;
         this.list.querySelector('.rollback-bar')?.classList.remove('dragging');
         window.removeEventListener('pointermove', move);
@@ -252,7 +253,7 @@ export class FeatureTree {
   private renameInput(f: Feature): HTMLInputElement {
     // Re-renders during a rename (rebuilds, selection) keep the text typed so far.
     if (this.renameEl?.dataset.id === f.id) return this.renameEl;
-    const input = h('input', { class: 'rename', value: f.name, 'aria-label': 'Feature name', 'data-id': f.id }) as HTMLInputElement;
+    const input = h('input', { class: 'rename', value: f.name, 'aria-label': $t('Feature name'), 'data-id': f.id }) as HTMLInputElement;
     this.renameEl = input;
     // Another feature's name or id (in any case), or a base plane's name, is
     // refused, as the assistant refuses it: references by name would find that one instead.
@@ -260,9 +261,9 @@ export class FeatureTree {
       const low = name.toLowerCase();
       if (!low || low === f.name.toLowerCase()) return null;
       const plane = BASE_PLANE_ALIASES[low];
-      if (plane) return `"${name}" names the ${BASE_PLANE_NAMES[plane]}. Choose another name.`;
+      if (plane) return $t('"{0}" names the {1}. Choose another name.', name, $data(BASE_PLANE_NAMES[plane]));
       const other = this.app.store.doc.features.find((x) => x.id !== f.id && (x.name.toLowerCase() === low || x.id.toLowerCase() === low));
-      return other ? `"${other.name.toLowerCase() === low ? other.name : name}" is already the name of another feature. Choose another name.` : null;
+      return other ? $t('"{0}" is already the name of another feature. Choose another name.', other.name.toLowerCase() === low ? other.name : name) : null;
     };
     const finish = (save: boolean) => {
       if (this.renaming !== f.id) return;

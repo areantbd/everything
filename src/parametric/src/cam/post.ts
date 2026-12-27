@@ -52,7 +52,7 @@ const DIALECTS: Record<CamController, Dialect> = {
 };
 
 /** Comment text safe inside parentheses. */
-const comment = (s: string) => `(${s.replace(/[()]/g, '').replace(/[^\x20-\x7e]/g, '?').trim().slice(0, 120)})`;
+const comment = (s: string) => `(${s.normalize('NFD').replace(/[\u0300-\u036f()]/g, '').replace(/[^\x20-\x7e]/g, '?').trim().slice(0, 120)})`;
 
 export function postProcess(job: PostJob): string {
   const d = DIALECTS[job.post.controller];

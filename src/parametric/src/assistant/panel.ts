@@ -2,6 +2,7 @@
 // part, and the message box. Each message's changes become one undo step
 // ("Assistant: …") that the turn's Undo button reverts.
 
+import { $data, $t } from '../i18n';
 import type { App } from '../app/app';
 import { appHost } from '../app/assistant-host';
 import { doSignIn } from '../app/start';
@@ -20,7 +21,7 @@ import { changesDocument, runTool, toolSpecs } from './tools';
 import { ToolError } from './units';
 
 export const ASSISTANT_MODEL = 'claude-opus-5-5';
-const BUSY_UNDO = 'The assistant is still working. Stop it or wait for it to finish, then undo.';
+const BUSY_UNDO = $t('The assistant is still working. Stop it or wait for it to finish, then undo.');
 
 /** Development builds and browser tests may stand in for Puter AI with window.__assistantChat. */
 const devChat = (): ChatFn | null => (import.meta.env.DEV ? (window as unknown as { __assistantChat?: ChatFn }).__assistantChat ?? null : null);
@@ -37,29 +38,29 @@ const short = (s: string, n: number) => {
 export function stepLabel(name: string, a: Record<string, unknown>): string {
   const s = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
   const featureNames: Record<string, string> = {
-    add_extrude: a.cut ? 'Extruded cut' : 'Extrude', add_revolve: a.cut ? 'Revolved cut' : 'Revolve', add_fillet: 'Fillet', add_chamfer: 'Chamfer',
-    add_shell: 'Shell', add_hole: 'Hole', add_linear_pattern: 'Linear pattern', add_circular_pattern: 'Circular pattern', add_mirror: 'Mirror',
-    add_plane: 'Reference plane', add_loft: a.cut ? 'Lofted cut' : 'Loft', add_sweep: a.cut ? 'Swept cut' : 'Sweep', add_draft: 'Draft',
+    add_extrude: a.cut ? $t('Extruded cut') : $t('Extrude'), add_revolve: a.cut ? $t('Revolved cut') : $t('Revolve'), add_fillet: $t('Fillet'), add_chamfer: $t('Chamfer'),
+    add_shell: $t('Shell'), add_hole: $t('Hole'), add_linear_pattern: $t('Linear pattern'), add_circular_pattern: $t('Circular pattern'), add_mirror: $t('Mirror'),
+    add_plane: $t('Reference plane'), add_loft: a.cut ? $t('Lofted cut') : $t('Loft'), add_sweep: a.cut ? $t('Swept cut') : $t('Sweep'), add_draft: $t('Draft'),
   };
-  if (featureNames[name]) return `Add ${featureNames[name].toLowerCase()}${a.name ? ` "${s(a.name)}"` : ''}`;
+  if (featureNames[name]) return $t('Add {0}{1}', featureNames[name].toLowerCase(), a.name ? ` "${s(a.name)}"` : '');
   switch (name) {
-    case 'get_model': return 'Read the part';
-    case 'get_sketch': return a.sketch ? `Read sketch ${s(a.sketch)}` : 'Read a sketch';
-    case 'find_geometry': return `Find ${a.kind === 'edges' ? 'edges' : 'faces'}`;
-    case 'measure': return 'Measure';
-    case 'mass_properties': return 'Mass properties';
-    case 'calculate': return 'Calculate';
-    case 'capture_view': return `Look at the model${a.orientation ? ` (${s(a.orientation)})` : ''}`;
-    case 'create_sketch': return a.plane ? `Sketch on ${s(a.plane)}` : 'Create a sketch';
-    case 'edit_sketch': return a.sketch ? `Edit sketch ${s(a.sketch)}` : 'Edit a sketch';
-    case 'edit_feature': return a.feature ? `Edit ${s(a.feature)}` : 'Edit a feature';
-    case 'delete_features': return a.features ? `Delete ${Array.isArray(a.features) ? a.features.join(', ') : s(a.features)}` : 'Delete features';
-    case 'set_rollback': return 'Move the rollback bar';
-    case 'set_variables': return 'Set variables';
-    case 'set_part': return 'Part properties';
-    case 'set_view': return 'Change the view';
-    case 'drawing': return 'Drawing';
-    case 'run_command': return a.command ? `Run ${s(a.command).replace(/_/g, ' ')}` : 'Run a command';
+    case 'get_model': return $t('Read the part');
+    case 'get_sketch': return a.sketch ? $t('Read sketch {0}', s(a.sketch)) : $t('Read a sketch');
+    case 'find_geometry': return $t('Find {0}', a.kind === 'edges' ? $t('edges') : $t('faces'));
+    case 'measure': return $t('Measure');
+    case 'mass_properties': return $t('Mass properties');
+    case 'calculate': return $t('Calculate');
+    case 'capture_view': return $t('Look at the model{0}', a.orientation ? ` (${s(a.orientation)})` : '');
+    case 'create_sketch': return a.plane ? $t('Sketch on {0}', s(a.plane)) : $t('Create a sketch');
+    case 'edit_sketch': return a.sketch ? $t('Edit sketch {0}', s(a.sketch)) : $t('Edit a sketch');
+    case 'edit_feature': return a.feature ? $t('Edit {0}', s(a.feature)) : $t('Edit a feature');
+    case 'delete_features': return a.features ? $t('Delete {0}', Array.isArray(a.features) ? a.features.join(', ') : s(a.features)) : $t('Delete features');
+    case 'set_rollback': return $t('Move the rollback bar');
+    case 'set_variables': return $t('Set variables');
+    case 'set_part': return $t('Part properties');
+    case 'set_view': return $t('Change the view');
+    case 'drawing': return $t('Drawing');
+    case 'run_command': return a.command ? $t('Run {0}', s(a.command).replace(/_/g, ' ')) : $t('Run a command');
     default: return name;
   }
 }
@@ -91,7 +92,7 @@ interface PendingFile {
 
 /** The files a sent message carried: thumbnails for images, names for the rest. */
 function sentFiles(items: PendingFile[]): HTMLElement {
-  return h('ul', { class: 'as-user-files', 'aria-label': 'Files sent with this message' }, ...items.map((it) =>
+  return h('ul', { class: 'as-user-files', 'aria-label': $t('Files sent with this message') }, ...items.map((it) =>
     h('li', { class: 'as-user-file', title: it.name },
       it.url ? h('img', { class: 'as-user-thumb', src: it.url, alt: it.name })
         : h('span', { class: 'as-user-chip' }, icon(it.kind === 'pdf' || it.kind === 'text' ? 'file' : 'image', 14), h('span', {}, it.name)))));
@@ -181,11 +182,11 @@ export class AssistantPanel {
       changes: changesDocument,
     });
 
-    this.newChat = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'New chat', title: 'New chat' }, icon('newChat', 16)) as HTMLButtonElement;
+    this.newChat = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('New chat'), title: $t('New chat') }, icon('newChat', 16)) as HTMLButtonElement;
     this.newChat.addEventListener('click', (e) => this.reset(e));
     this.headActions = [this.newChat];
 
-    this.log = h('div', { class: 'as-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
+    this.log = h('div', { class: 'as-log', role: 'log', 'aria-live': 'polite', 'aria-label': $t('Conversation') });
     // Follow new content only while the user is at the bottom; scrolling up to read stops it.
     this.log.addEventListener('scroll', () => {
       const l = this.log;
@@ -203,8 +204,8 @@ export class AssistantPanel {
       if (this.stick) l.scrollTop = l.scrollHeight;
       else if (l.scrollTop !== this.readAt) l.scrollTop = this.readAt;
     }).observe(this.log);
-    this.input = h('textarea', { class: 'as-input', rows: 1, placeholder: 'Describe a part or a change…', 'aria-label': 'Message the assistant' }) as HTMLTextAreaElement;
-    this.sendBtn = h('button', { class: 'as-send', type: 'button', 'aria-label': 'Send' }, icon('send', 16)) as HTMLButtonElement;
+    this.input = h('textarea', { class: 'as-input', rows: 1, placeholder: $t('Describe a part or a change…'), 'aria-label': $t('Message the assistant') }) as HTMLTextAreaElement;
+    this.sendBtn = h('button', { class: 'as-send', type: 'button', 'aria-label': $t('Send') }, icon('send', 16)) as HTMLButtonElement;
     this.status = h('div', { class: 'as-status', role: 'status' });
     this.limit = h('div', { class: 'as-limit', id: nextDomId('as-limit'), 'aria-live': 'polite' });
     this.input.setAttribute('aria-describedby', this.limit.id);
@@ -228,9 +229,9 @@ export class AssistantPanel {
       this.attach(files);
       this.input.focus();
     });
-    const attachBtn = h('button', { class: 'icon-btn as-attach', type: 'button', 'aria-label': 'Attach files', title: 'Attach images, PDFs or text files (DXF, CSV…)' }, icon('attach', 17));
+    const attachBtn = h('button', { class: 'icon-btn as-attach', type: 'button', 'aria-label': $t('Attach files'), title: $t('Attach images, PDFs or text files (DXF, CSV…)') }, icon('attach', 17));
     attachBtn.addEventListener('click', () => this.fileInput.click());
-    this.tray = h('ul', { class: 'as-tray', 'aria-label': 'Attached files', hidden: true });
+    this.tray = h('ul', { class: 'as-tray', 'aria-label': $t('Attached files'), hidden: true });
     this.input.addEventListener('paste', (e) => {
       const files = [...(e.clipboardData?.files ?? [])];
       if (!files.length || copiedText(e.clipboardData!, files)) return;
@@ -242,7 +243,7 @@ export class AssistantPanel {
     this.el = h('div', { class: 'assistant' },
       this.log,
       h('div', { class: 'as-bottom' }, this.status, composer, this.limit,
-        h('div', { class: 'as-note' }, 'Sends your messages and a description of the part to Puter AI. Check designs before relying on them.')));
+        h('div', { class: 'as-note' }, $t('Sends your messages and a description of the part to Puter AI. Check designs before relying on them.'))));
     this.composer = composer;
     this.bindDrop();
     this.renderEmpty();
@@ -260,7 +261,7 @@ export class AssistantPanel {
       // Nor can what an earlier message changed be undone: the history is the new part's.
       for (const b of this.log.querySelectorAll('.as-undo')) b.remove();
       // Another part was opened: the reply in progress was about the one that was closed.
-      if (this.agent.busy) this.stop('Stopped: another part was opened.');
+      if (this.agent.busy) this.stop($t('Stopped: another part was opened.'));
       else if (!this.agent.messages.length) this.renderEmpty();
       this.syncAvailable();
     });
@@ -278,7 +279,7 @@ export class AssistantPanel {
     this.composer.inert = off;
     this.el.classList.toggle('unavailable', off);
     if (off && !this.unavailable) {
-      this.unavailable = h('div', { class: 'pm-msg info', role: 'status' }, 'The assistant works on parts. Open a part (Open Part on a component) to use it.');
+      this.unavailable = h('div', { class: 'pm-msg info', role: 'status' }, $t('The assistant works on parts. Open a part (Open Part on a component) to use it.'));
       this.composer.before(this.unavailable);
     } else if (!off && this.unavailable) {
       this.unavailable.remove();
@@ -317,7 +318,7 @@ export class AssistantPanel {
   private checkLength(): boolean {
     const n = this.input.value.trim().length;
     const over = n > MAX_TEXT_CHARS;
-    const text = over ? `This message has ${n.toLocaleString('en-US')} characters; the assistant takes at most ${MAX_TEXT_CHARS.toLocaleString('en-US')}. Shorten it, or attach long text as a file.` : '';
+    const text = over ? $t('This message has {0} characters; the assistant takes at most {1}. Shorten it, or attach long text as a file.', n.toLocaleString('en-US'), MAX_TEXT_CHARS.toLocaleString('en-US')) : '';
     if (this.limit.textContent !== text) this.limit.textContent = text;
     if (over) this.input.setAttribute('aria-invalid', 'true');
     else this.input.removeAttribute('aria-invalid');
@@ -336,7 +337,7 @@ export class AssistantPanel {
     this.turn = null;
     // A step still running finishes first; its message's run then squashes and clears busy.
     this.setBusy(this.agent.busy);
-    if (this.agent.busy) this.status.textContent = 'Stopping…';
+    if (this.agent.busy) this.status.textContent = $t('Stopping…');
     this.renderEmpty();
     // A key press on New chat goes on typing; a tap leaves the keyboard down.
     if (e?.detail === 0) this.input.focus();
@@ -350,8 +351,8 @@ export class AssistantPanel {
     const hasFeatures = this.app.store.doc.features.length > 0;
     this.ideasFor = hasFeatures;
     const ideas = hasFeatures
-      ? ['Explain how this part is built', 'Round all the outer edges with 1 mm fillets', 'Make the main sizes parametric with global variables', 'What does it weigh in aluminium?']
-      : ['A 100 × 60 × 8 mm mounting plate with four M5 holes and rounded corners', 'A flanged bushing: 40 mm flange, 20 mm shaft, 10 mm bore', 'An enclosure box 80 × 50 × 30 mm with 2 mm walls, open on top', 'A spur-gear-like disc: 60 mm across with 12 teeth and a 8 mm bore'];
+      ? [$t('Explain how this part is built'), $t('Round all the outer edges with 1 mm fillets'), $t('Make the main sizes parametric with global variables'), $t('What does it weigh in aluminium?')]
+      : [$t('A 100 × 60 × 8 mm mounting plate with four M5 holes and rounded corners'), $t('A flanged bushing: 40 mm flange, 20 mm shaft, 10 mm bore'), $t('An enclosure box 80 × 50 × 30 mm with 2 mm walls, open on top'), $t('A spur-gear-like disc: 60 mm across with 12 teeth and a 8 mm bore')];
     const chips = h('div', { class: 'as-ideas' }, ...ideas.map((t) => {
       const b = h('button', { class: 'as-idea', type: 'button', disabled: !!this.app.assembly }, t);
       b.addEventListener('click', (e) => { this.input.value = t; this.grow(); this.keepFocus(e); void this.submit(); });
@@ -359,8 +360,8 @@ export class AssistantPanel {
     }));
     this.log.replaceChildren(h('div', { class: 'as-empty' },
       h('div', { class: 'as-empty-icon' }, icon('assistant', 22)),
-      h('div', { class: 'as-empty-title' }, hasFeatures ? 'Change or ask about this part' : 'Describe a part to design'),
-      h('p', {}, 'The assistant sketches, adds features, edits dimensions, measures and checks its work in the model. Everything it changes in one message is a single undo step.'),
+      h('div', { class: 'as-empty-title' }, hasFeatures ? $t('Change or ask about this part') : $t('Describe a part to design')),
+      h('p', {}, $t('The assistant sketches, adds features, edits dimensions, measures and checks its work in the model. Everything it changes in one message is a single undo step.')),
       chips));
     this.syncNewChat();
   }
@@ -373,7 +374,7 @@ export class AssistantPanel {
   private setBusy(on: boolean) {
     this.syncNewChat();
     this.sendBtn.replaceChildren(icon(on ? 'stop' : 'send', 16));
-    this.sendBtn.setAttribute('aria-label', on ? 'Stop' : 'Send');
+    this.sendBtn.setAttribute('aria-label', on ? $t('Stop') : $t('Send'));
     this.sendBtn.classList.toggle('stop', on);
     this.el.classList.toggle('busy', on);
     if (!on) this.status.textContent = '';
@@ -385,28 +386,29 @@ export class AssistantPanel {
   }
 
   /** Stops the reply; a step already running finishes first (it cannot be interrupted). */
-  private stop(reason = 'Stopped.') {
+  private stop(reason = $t('Stopped.')) {
     this.agent.stop();
     this.stopReason = reason;
-    if (this.turn) this.status.textContent = 'Stopping…';
+    if (this.turn) this.status.textContent = $t('Stopping…');
   }
 
   /** What the footer of a stopped reply says. */
-  private stopReason = 'Stopped.';
+  private stopReason = $t('Stopped.');
 
   /** Whether Puter AI can be used. Signs in to Puter first when needed. */
   private async ready(): Promise<boolean> {
     if (this.chat || devChat()) return true;
-    const sdk = puter() as unknown as { ai?: unknown } | null;
-    if (!sdk?.ai) {
-      this.notice('The assistant needs Puter, which is not available right now. Check your connection and reload the page.');
-      return false;
+    if (env() !== 'app' && !cloudAvailable()) {
+      // Sending is a click or Enter press, so the sign-in window opens without being blocked.
+      this.sending = true;
+      this.status.textContent = $t('Signing in to Puter…');
+      try {
+        if (!(await doSignIn(this.app))) return false;
+      } finally { this.sending = false; this.status.textContent = ''; }
     }
-    if (env() === 'app' || cloudAvailable()) return true;
-    // Sending is a click or Enter press, so the sign-in window opens without being blocked.
-    this.sending = true;
-    this.status.textContent = 'Signing in to Puter…';
-    try { return await doSignIn(this.app); } finally { this.sending = false; this.status.textContent = ''; }
+    if ((puter() as unknown as { ai?: unknown } | null)?.ai) return true;
+    this.notice($t('The assistant needs Puter, which is not available right now. Check your connection and reload the page.'));
+    return false;
   }
 
   private notice(text: string, action?: HTMLElement) {
@@ -442,7 +444,7 @@ export class AssistantPanel {
     if (this.pending.length) {
       const waiting = this.pending;
       this.sending = true;
-      this.status.textContent = 'Reading attached files…';
+      this.status.textContent = $t('Reading attached files…');
       let read: (Attachment | null)[];
       try { read = await Promise.all(waiting.map((it) => it.ready)); } finally { this.sending = false; this.status.textContent = ''; }
       if (this.agent.busy) return;
@@ -478,11 +480,11 @@ export class AssistantPanel {
     type Entry = PuterFSItem & { isDirectory?: boolean; fsentry_is_dir?: boolean };
     const entries = items.filter((it): it is Entry => !!it && typeof it === 'object' && typeof (it as Entry).path === 'string' && !!(it as Entry).path);
     const isDir = (it: Entry) => !!(it.is_dir || it.isDir || it.isDirectory || it.fsentry_is_dir);
-    if (entries.some(isDir)) toast({ message: 'Folders cannot be attached. Attach the files inside instead.', timeout: 5000 });
+    if (entries.some(isDir)) toast({ message: $t('Folders cannot be attached. Attach the files inside instead.'), timeout: 5000 });
     const files: File[] = [];
     for (const it of entries) {
       if (isDir(it)) continue;
-      const name = it.name || it.path.replace(/\/+$/, '').split('/').pop() || 'File';
+      const name = it.name || it.path.replace(/\/+$/, '').split('/').pop() || $t('File');
       // Size not known yet counts as non-empty: what is read is checked again by attach.
       const problem = attachmentProblem({ name, size: typeof it.size === 'number' ? it.size : 1 });
       if (problem) { toast({ kind: 'warning', message: problem, timeout: 5000 }); continue; }
@@ -490,7 +492,7 @@ export class AssistantPanel {
         const blob = it.read ? await it.read() : await puter()!.fs.read(it.path);
         files.push(new File([blob], name, { type: blob.type }));
       } catch {
-        toast({ kind: 'warning', message: `${name} could not be read`, timeout: 5000 });
+        toast({ kind: 'warning', message: $t('{0} could not be read', name), timeout: 5000 });
       }
     }
     if (files.length) this.attach(files);
@@ -504,10 +506,10 @@ export class AssistantPanel {
       const problem = attachmentProblem(file, this.pending.length);
       if (problem) { toast({ kind: 'warning', message: problem, timeout: 5000 }); continue; }
       const kind = attachmentKind(file)!;
-      const item = { file, kind, name: file.name || (kind === 'image' ? 'Pasted image' : 'File') } as PendingFile;
+      const item = { file, kind, name: file.name || (kind === 'image' ? $t('Pasted image') : $t('File')) } as PendingFile;
       item.ready = new Promise<Attachment>((resolve, reject) => this.readQueue.push({ item, resolve, reject })).catch((e) => {
         if (this.pending.includes(item)) {
-          toast({ kind: 'warning', message: (e as Error)?.message || `${item.name} could not be read`, timeout: 5000 });
+          toast({ kind: 'warning', message: (e as Error)?.message || $t('{0} could not be read', item.name), timeout: 5000 });
           this.removePending(item);
         }
         return null;
@@ -515,7 +517,7 @@ export class AssistantPanel {
       this.pending.push(item);
       this.tray.append(this.trayItem(item));
     }
-    if (over) toast({ kind: 'info', message: `Up to ${MAX_ATTACHMENTS} files can go with one message, so ${over === 1 ? '1 was' : `${over} were`} left out.` });
+    if (over) toast({ kind: 'info', message: $t('Up to {0} files can go with one message, so {1} left out.', MAX_ATTACHMENTS, over === 1 ? '1 was' : `${over} were`) });
     this.readNext();
     this.syncTray();
   }
@@ -531,7 +533,7 @@ export class AssistantPanel {
   }
 
   private trayItem(item: PendingFile): HTMLElement {
-    const remove = h('button', { class: 'as-tray-remove', type: 'button', 'aria-label': `Remove ${item.name}`, title: 'Remove' }, icon('close', 12));
+    const remove = h('button', { class: 'as-tray-remove', type: 'button', 'aria-label': $t('Remove {0}', item.name), title: $t('Remove') }, icon('close', 12));
     remove.addEventListener('click', () => { this.removePending(item); this.input.focus(); });
     const preview = h('span', { class: 'as-tray-icon', 'aria-hidden': 'true' }, icon(item.kind === 'image' ? 'image' : 'file', 16));
     const spinner = h('span', { class: 'spinner', 'aria-hidden': 'true' });
@@ -598,19 +600,19 @@ export class AssistantPanel {
     const store = this.app.store;
     const mark = store.undoMark;
     const opened = this.opened;
-    const label = `Assistant: ${short(request, 40)}`;
+    const label = $t('Assistant: {0}', short(request, 40));
     const undoRun = { mark, label };
     this.undoRun = undoRun;
     // Only the latest reply can be asked again: a later message has moved the conversation on.
     for (const b of this.log.querySelectorAll('.as-retry')) b.remove();
-    this.stopReason = 'Stopped.';
+    this.stopReason = $t('Stopped.');
     const turn = this.newTurn();
     // The conversation is a live region: the reply is announced once it is complete,
     // not again on every streamed piece (the status line tells what is happening meanwhile).
     turn.el.setAttribute('aria-busy', 'true');
     this.turn = turn;
     this.setBusy(true);
-    this.status.textContent = 'Thinking…';
+    this.status.textContent = $t('Thinking…');
     this.scroll(true);
     let res: ExchangeResult;
     try {
@@ -627,27 +629,27 @@ export class AssistantPanel {
           turn.text.src += e.text;
           turn.draft = turn.text.el;
           this.queueText(turn.text);
-          this.setStatus('Writing…');
+          this.setStatus($t('Writing…'));
         } else if (e.type === 'step') {
           turn.draft = null;
           if (!turn.steps) {
             if (turn.text) this.renderText(turn.text);
-            turn.steps = h('ol', { class: 'as-steps', 'aria-label': 'Steps' });
+            turn.steps = h('ol', { class: 'as-steps', 'aria-label': $t('Steps') });
             turn.body.append(turn.steps);
             turn.text = null;
           }
           this.renderStep(turn, turn.steps, e.step);
-          if (this.status.textContent !== 'Stopping…') this.setStatus(e.step.status === 'running' ? `${stepLabel(e.step.name, e.step.args)}…` : 'Thinking…');
+          if (this.status.textContent !== 'Stopping…') this.setStatus(e.step.status === 'running' ? `${stepLabel(e.step.name, e.step.args)}…` : $t('Thinking…'));
         } else if (e.type === 'writing') {
           if (this.status.textContent !== 'Stopping…') this.setStatus(`${stepLabel(e.name, {})}…`);
         } else if (e.type === 'round') {
           turn.draft = null;
-          this.setStatus('Thinking…');
+          this.setStatus($t('Thinking…'));
         } else if (e.type === 'retry') {
-          if (this.status.textContent !== 'Stopping…') this.setStatus(`The AI service did not answer. Trying again (${e.attempt} of ${MAX_RETRIES})…`);
+          if (this.status.textContent !== 'Stopping…') this.setStatus($t('The AI service did not answer. Trying again ({0} of {1})…', e.attempt, MAX_RETRIES));
         } else if (e.type === 'filesRefused') {
           const names = e.names.join(', ');
-          toast({ kind: 'warning', message: `The AI service could not read ${names}, so the assistant answers without ${e.names.length === 1 ? 'it' : 'them'}.`, timeout: 8000 });
+          toast({ kind: 'warning', message: $t('The AI service could not read {0}, so the assistant answers without {1}.', names, e.names.length === 1 ? 'it' : 'them'), timeout: 8000 });
         }
       });
     } catch (e) {
@@ -671,11 +673,11 @@ export class AssistantPanel {
     if (res.stopped) turn.foot.append(h('span', { class: 'as-meta' }, this.stopReason));
     // The model is told; without this the reply just stops mid-sentence on screen.
     else if (res.cut && !res.error) {
-      turn.foot.append(h('span', { class: 'as-meta' }, 'Cut off: the reply reached its length limit. Ask the assistant to go on.'));
+      turn.foot.append(h('span', { class: 'as-meta' }, $t('Cut off: the reply reached its length limit. Ask the assistant to go on.')));
     }
     if (res.error) {
-      const retry = h('button', { class: 'btn small as-retry', type: 'button' }, 'Try again');
-      const error = h('div', { class: 'as-error', role: 'alert' }, `The assistant could not answer: ${res.error.message}`);
+      const retry = h('button', { class: 'btn small as-retry', type: 'button' }, $t('Try again'));
+      const error = h('div', { class: 'as-error', role: 'alert' }, $t('The assistant could not answer: {0}', $data(res.error.message)));
       retry.addEventListener('click', (e) => {
         if (this.agent.busy) return;
         this.keepFocus(e);
@@ -690,7 +692,7 @@ export class AssistantPanel {
       turn.foot.append(error, retry);
     }
     if (changed) {
-      const undo = h('button', { class: 'btn small as-undo', type: 'button' }, icon('undo', 14), 'Undo changes');
+      const undo = h('button', { class: 'btn small as-undo', type: 'button' }, icon('undo', 14), $t('Undo changes'));
       undo.addEventListener('click', (e) => {
         // The reply being written builds on these changes, and its own would no longer make one undo step.
         if (this.agent.busy) {
@@ -698,12 +700,12 @@ export class AssistantPanel {
           return;
         }
         if (store.undoMark !== after || store.undoLabel !== label) {
-          toast({ kind: 'info', message: 'The part changed since; use Edit > Undo to step back.' });
+          toast({ kind: 'info', message: $t('The part changed since; use Edit > Undo to step back.') });
           return;
         }
         this.keepFocus(e);
         this.app.commands.run('undo');
-        undo.replaceWith(h('span', { class: 'as-meta' }, 'Changes undone.'));
+        undo.replaceWith(h('span', { class: 'as-meta' }, $t('Changes undone.')));
       });
       turn.foot.prepend(undo);
     }
@@ -743,7 +745,7 @@ export class AssistantPanel {
     el.className = `as-step ${step.status}`;
     const label = stepLabel(step.name, step.args);
     // The mark's colour and glyph are all that tell a step done, failed or not run: read out too.
-    const state = h('span', { class: 'sr-only' }, step.status === 'running' ? 'Running: ' : step.status === 'done' ? 'Done: ' : step.status === 'error' ? 'Failed: ' : 'Skipped: ');
+    const state = h('span', { class: 'sr-only' }, step.status === 'running' ? $t('Running: ') : step.status === 'done' ? $t('Done: ') : step.status === 'error' ? $t('Failed: ') : $t('Skipped: '));
     el.replaceChildren(h('span', { class: 'as-step-mark' }, mark), h('span', { class: 'as-step-label' }, state, label));
     if (step.summary && step.status !== 'running') {
       el.title = step.summary;
@@ -751,7 +753,7 @@ export class AssistantPanel {
       if (step.status === 'error' || step.status === 'skipped') el.append(h('div', { class: 'as-step-detail' }, short(step.summary, 220)));
     }
     if (step.image) {
-      const img = h('img', { class: 'as-shot', src: step.image, alt: 'What the assistant saw' }) as HTMLImageElement;
+      const img = h('img', { class: 'as-shot', src: step.image, alt: $t('What the assistant saw') }) as HTMLImageElement;
       img.addEventListener('load', () => this.scroll(), { once: true });
       el.append(img);
     }

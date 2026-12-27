@@ -3,6 +3,7 @@
 // the viewport (definition-state colours, relation badges, dimensions) and
 // the modify box for editing dimension values.
 
+import { $data, $t } from '../../i18n';
 import type { Frame, Vec2, Vec3 } from '../../math/vec';
 import { dist2, toLocal, toWorld } from '../../math/vec';
 import type { Id, Param, RelationType, SkConstraint, SkCurve, SkDimension, SkEntity, SketchFeature } from '../../model/types';
@@ -82,9 +83,9 @@ interface DragState {
   moved: boolean;
 }
 
-const STATUS_TEXT: Record<SolveResult['status'], string> = { under: 'Under Defined', full: 'Fully Defined', over: 'Over Defined' };
-const FIXED_DRAG_NOTICE = 'This geometry is fully defined, so it cannot be dragged.';
-const PROJECTED_DRAG_NOTICE = 'Projected geometry follows its model edge, so it cannot be dragged. Unlink it in the PropertyManager to move it freely.';
+const STATUS_TEXT: Record<SolveResult['status'], string> = { under: $t('Under Defined'), full: $t('Fully Defined'), over: $t('Over Defined') };
+const FIXED_DRAG_NOTICE = $t('This geometry is fully defined, so it cannot be dragged.');
+const PROJECTED_DRAG_NOTICE = $t('Projected geometry follows its model edge, so it cannot be dragged. Unlink it in the PropertyManager to move it freely.');
 
 export class SketchEditor implements ViewportTool {
   readonly sketchId: Id;
@@ -270,7 +271,7 @@ export class SketchEditor implements ViewportTool {
     const picked = items.filter(isTargetItem);
     let ids: Id[] = [];
     let res: AddedRelations | null = null;
-    this.edit(`Add ${RELATION_LABELS[type].toLowerCase()} constraint`, (sk, newId) => {
+    this.edit($t('Add {0} constraint', $data(RELATION_LABELS[type]).toLowerCase()), (sk, newId) => {
       const found = this.targetIds(sk, picked, newId);
       if (found.some((id) => !id)) return;
       ids = found as Id[];
@@ -280,13 +281,13 @@ export class SketchEditor implements ViewportTool {
     // Say when the sketch already held the relation, or when it took the
     // place of one it includes, so a constraint never vanishes unexplained.
     const r = res as AddedRelations | null;
-    const label = (c: SkConstraint) => RELATION_LABELS[c.type as RelationType];
+    const label = (c: SkConstraint) => $data(RELATION_LABELS[c.type as RelationType]);
     if (r && !r.added.length && r.skipped.length) {
       const by = r.skipped[0].by;
-      this.app.setStatus(by.type === type ? `${label(by)} already applies to this selection.` : `The existing ${label(by)} already includes ${RELATION_LABELS[type]}.`, true);
+      this.app.setStatus(by.type === type ? $t('{0} already applies to this selection.', label(by)) : $t('The existing {0} already includes {1}.', label(by), $data(RELATION_LABELS[type])), true);
     } else if (r?.replaced.length) {
       const names = [...new Set(r.replaced.map((x) => label(x.c)))].join(', ');
-      this.app.setStatus(`${RELATION_LABELS[type]} replaced the ${names} it includes.`, true);
+      this.app.setStatus($t('{0} replaced the {1} it includes.', $data(RELATION_LABELS[type]), names), true);
     }
   }
 
@@ -376,7 +377,7 @@ export class SketchEditor implements ViewportTool {
     this.highlight = [];
     this.tipEl.hidden = true;
     this.app.viewport.canvas.style.cursor = tool ? 'crosshair' : 'default';
-    this.app.setStatus(tool ? tool.hint : 'Select sketch entities, drag them, or pick a sketch tool.');
+    this.app.setStatus(tool ? tool.hint : $t('Select sketch entities, drag them, or pick a sketch tool.'));
     this.app.refreshSketchPanel();
     this.app.commands.changed();
     this.render();
@@ -514,7 +515,7 @@ export class SketchEditor implements ViewportTool {
         const all = [...list, ...[...pinned].filter((id) => !list.includes(id))];
         this.drag = { kind: 'points', ids: all, start: all.map((id) => ix.pt(id)), grab: raw, pinned, moved: false };
       }
-      this.app.store.beginBatch('Drag sketch geometry', () => { this.drag = null; });
+      this.app.store.beginBatch($t('Drag sketch geometry'), () => { this.drag = null; });
       return true;
     }
     this.drag = { kind: 'box', boxStart: { x: e.x, y: e.y }, moved: false };
@@ -554,7 +555,7 @@ export class SketchEditor implements ViewportTool {
       const c = sk.entities.find((x) => x.id === d.circle)!;
       if (c.t !== 'circle') return;
       const r = dist2(ix.pt(c.c), raw);
-      this.app.store.change('Drag', (doc) => {
+      this.app.store.change($t('Drag'), (doc) => {
         const s2 = doc.features.find((f) => f.id === this.sketchId) as SketchFeature;
         this.keepAnalysis(solveSketch(s2.entities, s2.constraints, { value: this.dimValue, drag: { kind: 'radius', id: c.id, r }, analyze: false }));
       }, 'sketch');
@@ -567,7 +568,7 @@ export class SketchEditor implements ViewportTool {
         if (c) { const l = dist2(p, c) || 1; return [c[0] + ((p[0] - c[0]) / l) * r, c[1] + ((p[1] - c[1]) / l) * r] as Vec2; }
         return [p[0] + dx, p[1] + dy] as Vec2;
       });
-      this.app.store.change('Drag', (doc) => {
+      this.app.store.change($t('Drag'), (doc) => {
         const s2 = doc.features.find((f) => f.id === this.sketchId) as SketchFeature;
         this.keepAnalysis(solveSketch(s2.entities, s2.constraints, { value: this.dimValue, drag: { kind: 'points', ids: d.ids!, targets }, analyze: false }));
       }, 'sketch');
@@ -737,14 +738,14 @@ export class SketchEditor implements ViewportTool {
     if (!items.length) { this.app.hideContextToolbar(); return; }
     const types = this.selectionRelations().filter((t) => t !== 'fix' || items.length === 1);
     const buttons = types.map((t) => ({
-      icon: 'relation', label: `Make ${RELATION_LABELS[t]}`, glyph: relationGlyph(t, 16),
+      icon: 'relation', label: $t('Make {0}', $data(RELATION_LABELS[t])), glyph: relationGlyph(t, 16),
       run: () => this.addRelation(t, items),
     }));
     if (ids.some((id) => this.sketch.entities.find((x) => x.id === id && x.t !== 'point'))) {
-      buttons.push({ icon: 'construction', label: 'Construction Geometry', glyph: icon('construction', 18), run: () => this.toggleConstruction() });
+      buttons.push({ icon: 'construction', label: $t('Construction Geometry'), glyph: icon('construction', 18), run: () => this.toggleConstruction() });
     }
     if (!buttons.length) { this.app.hideContextToolbar(); return; }
-    this.app.showFloatingToolbar(buttons, e.x + 14, e.y - 48, 'Sketch constraints', 5000);
+    this.app.showFloatingToolbar(buttons, e.x + 14, e.y - 48, $t('Sketch constraints'), 5000);
   }
 
   // ---------- box selection ----------
@@ -811,7 +812,7 @@ export class SketchEditor implements ViewportTool {
     // Pending picks/snaps may reference the geometry being removed. Abort
     // without finishing it (a spline's ordinary cancel commits its points).
     if (this.tool) { if (this.tool.abort) this.tool.abort(); else this.tool.cancel(); }
-    this.edit('Delete', (sk) => deleteItems(sk, ids));
+    this.edit($t('Delete'), (sk) => deleteItems(sk, ids));
     this.app.selection.clear();
     return true;
   }
@@ -819,7 +820,7 @@ export class SketchEditor implements ViewportTool {
   toggleConstruction() {
     const ids = this.selectedIds();
     if (!ids.length) return;
-    this.edit('Construction geometry', (sk) => {
+    this.edit($t('Construction geometry'), (sk) => {
       const ents = sk.entities.filter((e) => ids.includes(e.id) && e.t !== 'point');
       const on = !ents.every((e) => e.construction);
       ents.forEach((e) => { e.construction = on; });
@@ -833,12 +834,12 @@ export class SketchEditor implements ViewportTool {
     let newDimId: Id | null = null;
     // One undo step, so undoing a dimension that fell back to driven does
     // not leave it behind as a driving one that over-defines the sketch.
-    this.app.store.beginBatch('Add dimension');
+    this.app.store.beginBatch($t('Add dimension'));
     let driven = false;
     // Problems the sketch already had are not this dimension's fault.
     const badBefore = new Set(this.solve?.badConstraints ?? []);
     try {
-      this.edit('Add dimension', (sk, newId) => {
+      this.edit($t('Add dimension'), (sk, newId) => {
         const id = newId('d');
         newDimId = id;
         sk.constraints.push({ id, type: spec.type, refs: spec.refs, value: round(spec.value), at, name: nextDimName(sk), sector: spec.sector });
@@ -846,7 +847,7 @@ export class SketchEditor implements ViewportTool {
       const res = this.solve;
       if (newDimId && res && [...res.badConstraints].some((id) => !badBefore.has(id))) {
         driven = true;
-        this.edit('Make dimension driven', (sk) => {
+        this.edit($t('Make dimension driven'), (sk) => {
           const d = sk.constraints.find((c) => c.id === newDimId) as SkDimension;
           d.driven = true;
         });
@@ -856,7 +857,7 @@ export class SketchEditor implements ViewportTool {
     }
     if (!newDimId) return null;
     if (driven) {
-      toast({ kind: 'warning', title: 'Driven dimension', message: 'This dimension would over-define the sketch, so it was added as a driven (reference) dimension.' });
+      toast({ kind: 'warning', title: $t('Driven dimension'), message: $t('This dimension would over-define the sketch, so it was added as a driven (reference) dimension.') });
       return newDimId;
     }
     if (openModify) this.openModify(newDimId);
@@ -873,7 +874,7 @@ export class SketchEditor implements ViewportTool {
     // Problems the sketch already had are not this dimension's fault.
     const badBefore = new Set(this.solve?.badConstraints ?? []);
     let refused = false;
-    this.edit(driven ? 'Make dimension driven' : 'Make dimension driving', (sk) => {
+    this.edit(driven ? $t('Make dimension driven') : $t('Make dimension driving'), (sk) => {
       const d = sk.constraints.find((c) => c.id === dimId);
       if (!d || !isDimension(d)) return;
       const was = d.value;
@@ -889,7 +890,7 @@ export class SketchEditor implements ViewportTool {
       const res = solveSketch(structuredClone(sk.entities), sk.constraints, { value: this.dimValue });
       if ([...res.badConstraints].some((id) => !badBefore.has(id))) { d.driven = true; d.value = was; refused = true; }
     });
-    if (refused) toast({ kind: 'warning', title: 'Driven dimension', message: 'Driving this dimension would over-define the sketch, so it stays driven (reference). Delete a constraint or dimension that sets the same size first.' });
+    if (refused) toast({ kind: 'warning', title: $t('Driven dimension'), message: $t('Driving this dimension would over-define the sketch, so it stays driven (reference). Delete a constraint or dimension that sets the same size first.') });
   }
 
   /** Floating box to edit a dimension value (accepts expressions and units). */
@@ -899,7 +900,7 @@ export class SketchEditor implements ViewportTool {
     const d = sk.constraints.find((c) => c.id === dimId) as SkDimension | undefined;
     if (!d) return;
     if (d.driven) {
-      toast({ message: 'This is a driven (reference) dimension. Make it driving from its context menu to edit its value.' });
+      toast({ message: $t('This is a driven (reference) dimension. Make it driving from its context menu to edit its value.') });
       return;
     }
     const ownsDimension = () => !!this.sketch?.constraints.includes(d) && !d.driven;
@@ -907,7 +908,7 @@ export class SketchEditor implements ViewportTool {
     let variables = structuredClone(this.app.store.doc.variables);
     let scale = d.type === 'angle' ? 1 : UNIT_SYSTEMS[units].scale;
     const initial = typeof d.value === 'string' ? d.value : formatEditable(d.value / scale);
-    const input = h('input', { class: 'input', value: initial, 'aria-label': `Value of ${d.name}`, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off' }) as HTMLInputElement;
+    const input = h('input', { class: 'input', value: initial, 'aria-label': $t('Value of {0}', d.name), spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off' }) as HTMLInputElement;
     const err = h('div', { class: 'err', role: 'alert' });
     let original = d.value;
     // Live previews move geometry without an undo step. Every preview starts
@@ -945,16 +946,16 @@ export class SketchEditor implements ViewportTool {
             // A variable that exists but cannot be evaluated (a circular
             // reference) is not an unknown name: say what is wrong with it.
             const bad = v === undefined ? evaluateVariables(this.app.store.doc.variables).errors.get(n) : undefined;
-            if (bad) throw new ExprError(`Variable "${n}": ${bad}`);
+            if (bad) throw new ExprError($t('Variable "{0}": {1}', n, bad));
             return v;
           },
         });
-        if (!(num > 0) && d.type !== 'angle') return { ok: false, e: 'Value must be greater than zero' };
+        if (!(num > 0) && d.type !== 'angle') return { ok: false, e: $t('Value must be greater than zero') };
         // The angle between two lines is 0 to 180 degrees; the label side picks the sector.
-        if (d.type === 'angle' && !(num >= 0 && num <= 180)) return { ok: false, e: 'Angle must be between 0° and 180°' };
+        if (d.type === 'angle' && !(num >= 0 && num <= 180)) return { ok: false, e: $t('Angle must be between 0° and 180°') };
         return { ok: true, v: s.startsWith('=') ? s : num };
       } catch (e) {
-        return { ok: false, e: (e as Error).message };
+        return { ok: false, e: $data((e as Error).message) };
       }
     };
     const apply = (live: boolean) => {
@@ -975,7 +976,7 @@ export class SketchEditor implements ViewportTool {
         const dd = this.sketch.constraints.find((c) => c.id === dimId) as SkDimension;
         dd.value = original;
         restoreGeometry();
-        this.edit('Change dimension', (s2) => { (s2.constraints.find((c) => c.id === dimId) as SkDimension).value = r.v; });
+        this.edit($t('Change dimension'), (s2) => { (s2.constraints.find((c) => c.id === dimId) as SkDimension).value = r.v; });
       }
       return true;
     };
@@ -1001,10 +1002,10 @@ export class SketchEditor implements ViewportTool {
       if (e.key === 'Enter') { e.preventDefault(); ok(); }
       if (e.key === 'Escape') { e.preventDefault(); cancel(); }
     });
-    const box = h('div', { class: 'modify-box', role: 'dialog', 'aria-label': `Modify ${d.name}` },
+    const box = h('div', { class: 'modify-box', role: 'dialog', 'aria-label': $t('Modify {0}', d.name) },
       h('div', { class: 'mb-head' },
-        h('button', { class: 'icon-btn', 'aria-label': 'Apply value', style: { color: 'var(--success)' }, onclick: ok }, icon('check', 16)),
-        h('button', { class: 'icon-btn', 'aria-label': 'Cancel', style: { color: 'var(--danger)' }, onclick: cancel }, icon('close', 16)),
+        h('button', { class: 'icon-btn', 'aria-label': $t('Apply value'), style: { color: 'var(--success)' }, onclick: ok }, icon('check', 16)),
+        h('button', { class: 'icon-btn', 'aria-label': $t('Cancel'), style: { color: 'var(--danger)' }, onclick: cancel }, icon('close', 16)),
         h('span', { class: 'grow' }, `${d.name}@${this.sketch.name}`)),
       input, err);
     this.app.viewport.root.append(box);
@@ -1217,7 +1218,7 @@ export class SketchEditor implements ViewportTool {
         // (tool previews redraw per pointer move) re-lays out the whole overlay.
         const shown = d.driven ? `(${text})` : text;
         if (el.textContent !== shown) el.textContent = shown;
-        const aria = `Dimension ${d.name}: ${text}`;
+        const aria = $t('Dimension {0}: {1}', d.name, text);
         if (el.getAttribute('aria-label') !== aria) el.setAttribute('aria-label', aria);
         const cls = `dim-label${d.driven ? ' driven' : ''}${bad.has(d.id) ? ' bad' : ''}${typeof d.value === 'string' ? ' expr' : ''}${sel.has(d.id) ? ' selected' : ''}`;
         if (el.className !== cls) el.className = cls;
@@ -1248,12 +1249,12 @@ export class SketchEditor implements ViewportTool {
     el.addEventListener('pointermove', (e) => {
       if (!start) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 3) return;
-      if (!moved) this.app.store.beginBatch('Move dimension', () => { start = null; });
+      if (!moved) this.app.store.beginBatch($t('Move dimension'), () => { start = null; });
       moved = true;
       const rect = this.app.viewport.canvas.getBoundingClientRect();
       const p = this.toSketch({ x: e.clientX - rect.left, y: e.clientY - rect.top });
       if (!p) return;
-      this.app.store.change('Move dimension', (doc) => {
+      this.app.store.change($t('Move dimension'), (doc) => {
         const sk = doc.features.find((f) => f.id === this.sketchId) as SketchFeature;
         const d = sk.constraints.find((c) => c.id === id) as SkDimension;
         d.at = p;
@@ -1384,8 +1385,8 @@ export class SketchEditor implements ViewportTool {
     }
   }
 
-  private makeBadge(id: Id, type: string): HTMLElement {
-    const el = h('div', { class: 'rel-badge', role: 'button', tabindex: '-1', title: type[0].toUpperCase() + type.slice(1), 'aria-label': `${type} constraint` }, relationGlyph(type, 12));
+  private makeBadge(id: Id, type: RelationType): HTMLElement {
+    const el = h('div', { class: 'rel-badge', role: 'button', tabindex: '-1', title: $data(RELATION_LABELS[type]), 'aria-label': $t('{0} constraint', $data(RELATION_LABELS[type])) }, relationGlyph(type, 12));
     this.keyboardItem(el, id, 'skrel');
     el.addEventListener('pointerdown', (e) => {
       e.stopPropagation();

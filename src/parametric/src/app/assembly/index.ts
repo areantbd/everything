@@ -2,6 +2,7 @@
 // ribbon tab and commands, switching the interface between part and
 // assembly documents, and the context menus of components and mates.
 
+import { $data, $t } from '../../i18n';
 import { Bolt, Boxes, Clapperboard, Cog, Expand, ListOrdered, Magnet, Move3d, PackagePlus, RefreshCw, SquaresIntersect, SquareArrowOutUpRight } from 'lucide';
 import { type AssemblyDocument, MATE_LABELS, asAssembly, mateComps } from '../../model/assembly';
 import type { Id } from '../../model/types';
@@ -56,7 +57,7 @@ addIcons({
 const ASSEMBLY_TABS = ['assembly', 'evaluate', 'view', 'drawing', 'annotation'];
 
 export const ASSEMBLY_TAB: RibbonTab = {
-  id: 'assembly', label: 'Assembly',
+  id: 'assembly', label: $t('Assembly'),
   groups: [
     [{ cmd: 'insertComponent' }, { cmd: 'mate' }],
     [{ stack: [{ cmd: 'moveComponent' }, { cmd: 'rotateComponent' }] }, { stack: [{ cmd: 'explodedView' }, { cmd: 'toggleExplode' }] }],
@@ -113,9 +114,9 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
   }
 
   const commands: Command[] = [
-    { id: 'newAssembly', label: 'New Assembly', icon: 'assembly', keywords: 'assembly components mates new', description: 'Start a new assembly of parts.', run: () => files.newAssembly() },
+    { id: 'newAssembly', label: $t('New Assembly'), icon: 'assembly', keywords: 'assembly components mates new', description: $t('Start a new assembly of parts.'), run: () => files.newAssembly() },
     {
-      id: 'insertComponent', label: 'Insert Components', icon: 'insertComponent', keywords: 'assembly add part component place instance', description: 'Place a part (or another instance of one) in the assembly.',
+      id: 'insertComponent', label: $t('Insert Components'), icon: 'insertComponent', keywords: 'assembly add part component place instance', description: $t('Place a part (or another instance of one) in the assembly.'),
       enabled: asm,
       run: async () => {
         const m = mode();
@@ -125,51 +126,51 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
       },
     },
     {
-      id: 'mate', label: 'Mate', icon: 'mate', keywords: 'constraint coincident concentric distance angle parallel assembly limit hinge slider prismatic gear rack pinion screw width slot cam follower universal joint mechanical', description: 'Position components relative to each other with mates.',
+      id: 'mate', label: $t('Mate'), icon: 'mate', keywords: 'constraint coincident concentric distance angle parallel assembly limit hinge slider prismatic gear rack pinion screw width slot cam follower universal joint mechanical', description: $t('Position components relative to each other with mates.'),
       enabled: () => asm() && hasComps(),
       run: () => openPanelWhenBuilt(() => new MatePanel(mode()!)),
     },
-    { id: 'moveComponent', label: 'Move Component', icon: 'moveComponent', keywords: 'drag translate', description: 'Drag components to move them within their mates.', enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new MovePanel(mode()!, false)) },
-    { id: 'rotateComponent', label: 'Rotate Component', icon: 'rotateComponent', keywords: 'drag turn', description: 'Drag components to turn them within their mates.', enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new MovePanel(mode()!, true)) },
-    { id: 'explodedView', label: 'Exploded View', icon: 'explode', keywords: 'explode step', description: 'Add a step that moves components apart to show how they fit.', enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new ExplodePanel(mode()!)) },
+    { id: 'moveComponent', label: $t('Move Component'), icon: 'moveComponent', keywords: 'drag translate', description: $t('Drag components to move them within their mates.'), enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new MovePanel(mode()!, false)) },
+    { id: 'rotateComponent', label: $t('Rotate Component'), icon: 'rotateComponent', keywords: 'drag turn', description: $t('Drag components to turn them within their mates.'), enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new MovePanel(mode()!, true)) },
+    { id: 'explodedView', label: $t('Exploded View'), icon: 'explode', keywords: 'explode step', description: $t('Add a step that moves components apart to show how they fit.'), enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new ExplodePanel(mode()!)) },
     {
-      id: 'toggleExplode', label: 'Explode/Collapse', icon: 'explode', keywords: 'exploded view collapse', description: 'Switch between the exploded and the assembled view.',
+      id: 'toggleExplode', label: $t('Explode/Collapse'), icon: 'explode', keywords: 'exploded view collapse', description: $t('Switch between the exploded and the assembled view.'),
       enabled: () => !!doc()?.explode.length, checked: () => !!doc()?.exploded,
-      run: () => { const m = mode(); if (m) m.commit(m.doc.exploded ? 'Collapse' : 'Explode', (d) => { d.exploded = !d.exploded; }, false); },
+      run: () => { const m = mode(); if (m) m.commit(m.doc.exploded ? $t('Collapse') : $t('Explode'), (d) => { d.exploded = !d.exploded; }, false); },
     },
     {
-      id: 'motionStudy', label: 'Motion Study', icon: 'motionStudy', keywords: 'animation motor kinematics mechanism simulate plot velocity', description: 'Drive the mechanism with motors over time, play it back and plot positions, velocities and accelerations.',
+      id: 'motionStudy', label: $t('Motion Study'), icon: 'motionStudy', keywords: 'animation motor kinematics mechanism simulate plot velocity', description: $t('Drive the mechanism with motors over time, play it back and plot positions, velocities and accelerations.'),
       enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new MotionStudyPanel(mode()!)),
     },
-    { id: 'interference', label: 'Interference Detection', icon: 'interference', keywords: 'clash overlap collision check', description: 'Find components that overlap, and by how much.', enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new InterferencePanel(mode()!)) },
-    { id: 'billOfMaterials', label: 'Bill of Materials', icon: 'bom', keywords: 'bom parts list quantity', description: 'The parts of the assembly with their quantities and materials.', enabled: asm, run: () => { const m = mode(); if (m) void bomDialog(m); } },
+    { id: 'interference', label: $t('Interference Detection'), icon: 'interference', keywords: 'clash overlap collision check', description: $t('Find components that overlap, and by how much.'), enabled: () => asm() && hasComps(), run: () => openPanelWhenBuilt(() => new InterferencePanel(mode()!)) },
+    { id: 'billOfMaterials', label: $t('Bill of Materials'), icon: 'bom', keywords: 'bom parts list quantity', description: $t('The parts of the assembly with their quantities and materials.'), enabled: asm, run: () => { const m = mode(); if (m) void bomDialog(m); } },
     {
-      id: 'updateParts', label: 'Update Parts', icon: 'updateParts', keywords: 'reload refresh rebuild references', description: 'Read the part files again and take their latest saved versions.',
+      id: 'updateParts', label: $t('Update Parts'), icon: 'updateParts', keywords: 'reload refresh rebuild references', description: $t('Read the part files again and take their latest saved versions.'),
       enabled: () => asm() && !!doc()?.parts.some((p) => p.source),
       run: async () => {
         const m = mode();
         if (!m) return;
         const r = await updateParts(m);
         const parts = (n: string[]) => n.join(', ');
-        if (r.updated.length) toast({ kind: 'success', message: `Updated ${parts(r.updated)}.` });
-        else if (!r.missing.length) toast({ message: 'All parts are up to date.' });
-        if (r.missing.length) toast({ kind: 'warning', message: `The part files of ${parts(r.missing)} could not be read: the copies kept in the assembly are used.`, timeout: 9000 });
+        if (r.updated.length) toast({ kind: 'success', message: $t('Updated {0}.', parts(r.updated)) });
+        else if (!r.missing.length) toast({ message: $t('All parts are up to date.') });
+        if (r.missing.length) toast({ kind: 'warning', message: $t('The part files of {0} could not be read: the copies kept in the assembly are used.', parts(r.missing)), timeout: 9000 });
       },
     },
     {
-      id: 'openPart', label: 'Open Part', icon: 'openPart', keywords: 'edit part component', description: 'Open the part of the selected component to edit it. Save it, then come back: the assembly takes the change.',
+      id: 'openPart', label: $t('Open Part'), icon: 'openPart', keywords: 'edit part component', description: $t('Open the part of the selected component to edit it. Save it, then come back: the assembly takes the change.'),
       enabled: () => asm() && selectedComps().length === 1,
       run: () => void openPart(selectedComps()[0]),
     },
     {
-      id: 'fixComponent', label: 'Fix', icon: 'lock', keywords: 'ground anchor', description: 'Fix the selected components where they are.',
+      id: 'fixComponent', label: $t('Fix'), icon: 'lock', keywords: 'ground anchor', description: $t('Fix the selected components where they are.'),
       enabled: () => selectedComps().some((id) => !mode()!.component(id)?.fixed),
-      run: () => { const ids = selectedComps(); mode()?.commit('Fix', (d) => { for (const x of d.components) if (ids.includes(x.id)) x.fixed = true; }); },
+      run: () => { const ids = selectedComps(); mode()?.commit($t('Fix'), (d) => { for (const x of d.components) if (ids.includes(x.id)) x.fixed = true; }); },
     },
     {
-      id: 'floatComponent', label: 'Float', icon: 'unlock', keywords: 'unfix free', description: 'Let the selected components move.',
+      id: 'floatComponent', label: $t('Float'), icon: 'unlock', keywords: 'unfix free', description: $t('Let the selected components move.'),
       enabled: () => selectedComps().some((id) => mode()!.component(id)?.fixed),
-      run: () => { const ids = selectedComps(); mode()?.commit('Float', (d) => { for (const x of d.components) if (ids.includes(x.id)) x.fixed = false; }); },
+      run: () => { const ids = selectedComps(); mode()?.commit($t('Float'), (d) => { for (const x of d.components) if (ids.includes(x.id)) x.fixed = false; }); },
     },
   ];
   c.register(...commands);
@@ -188,20 +189,20 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
     if (!part.source || m.missingParts.has(part.id)) {
       const pd = m.partDoc(part.id);
       if (!pd) return;
-      if (!(await files.confirmDiscard('open the part'))) return;
+      if (!(await files.confirmDiscard($t('open the part')))) return;
       app.loadDocument(structuredClone(pd), null);
       app.store.dirty = true;
-      const why = part.source ? `The part file of ${part.name} was not found (moved or deleted?): the copy kept in the assembly opened.` : `${part.name} has no part file of its own: it opened as a copy.`;
-      toast({ message: `${why} Save it, then insert the saved part in the assembly to use your changes.`, timeout: 10000 });
+      const why = part.source ? $t('The part file of {0} was not found (moved or deleted?): the copy kept in the assembly opened.', part.name) : $t('{0} has no part file of its own: it opened as a copy.', part.name);
+      toast({ message: $t('{0} Save it, then insert the saved part in the assembly to use your changes.', why), timeout: 10000 });
       return;
     }
-    if (!(await files.confirmDiscard('open the part'))) return;
+    if (!(await files.confirmDiscard($t('open the part')))) return;
     await files.openLocation(part.source as Location, part.name);
     if (asAssembly(app.store.doc) || !from) return;
     returnTo = from;
     toast({
-      message: `Editing ${part.name} from ${from.name}. Save the part, then go back: the assembly takes the change.`, timeout: 0,
-      actions: [{ label: `Back to ${from.name}`, primary: true, run: () => { const r = returnTo; returnTo = null; if (r) void files.openLocation(r.location, r.name); } }],
+      message: $t('Editing {0} from {1}. Save the part, then go back: the assembly takes the change.', part.name, from.name), timeout: 0,
+      actions: [{ label: $t('Back to {0}', from.name), primary: true, run: () => { const r = returnTo; returnTo = null; if (r) void files.openLocation(r.location, r.name); } }],
     });
   }
 
@@ -216,7 +217,7 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
   const properties = c.get('properties');
   const partPropertiesLabel = properties?.label ?? '';
   const enter = () => {
-    if (properties) properties.label = 'Assembly Properties...';
+    if (properties) properties.label = $t('Assembly Properties...');
     const m = new AssemblyMode(app);
     m.onEdit = (id) => {
       const mt = m.doc.mates.find((x) => x.id === id);
@@ -270,11 +271,11 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
     const r = await updateParts(m).catch(() => null);
     if (!r || app.assembly !== m) return;
     if (r.updated.length) {
-      toast({ kind: 'info', message: `${r.updated.join(', ')} changed since the assembly was saved: the assembly now uses the latest version. Save it to keep this.`, timeout: 9000 });
+      toast({ kind: 'info', message: $t('{0} changed since the assembly was saved: the assembly now uses the latest version. Save it to keep this.', r.updated.join(', ')), timeout: 9000 });
       // The update is a change to save, unless nothing else changed and the user undoes it.
       void wasDirty;
     }
-    if (r.missing.length) toast({ kind: 'warning', message: `The part files of ${r.missing.join(', ')} were not found (moved or deleted?): the copies kept in the assembly are used.`, timeout: 9000 });
+    if (r.missing.length) toast({ kind: 'warning', message: $t('The part files of {0} were not found (moved or deleted?): the copies kept in the assembly are used.', r.missing.join(', ')), timeout: 9000 });
   }
 
   // ---------- context menus ----------
@@ -292,7 +293,7 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
       const x = c.get(cid)!;
       return { label: x.label, icon: x.icon, shortcut: x.shortcut, disabled: !c.isEnabled(cid), run: () => c.run(cid), ...extra };
     };
-    const view: MenuItem[] = [cmd('zoomFit'), { label: 'View Orientation', icon: 'viewOrientation', submenu: () => app.viewMenuItems() }, { label: 'Display Style', icon: 'shadedEdges', submenu: () => app.displayMenuItems() }];
+    const view: MenuItem[] = [cmd('zoomFit'), { label: $t('View Orientation'), icon: 'viewOrientation', submenu: () => app.viewMenuItems() }, { label: $t('Display Style'), icon: 'shadedEdges', submenu: () => app.displayMenuItems() }];
     const mate = id ? d.mates.find((x) => x.id === id) : undefined;
     if (mate) {
       const ids = app.tree.targets(mate.id).filter((x) => d.mates.some((y) => y.id === x));
@@ -300,33 +301,33 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
       const reverses = mate.type === 'gear' || mate.type === 'rackPinion';
       const aligns = !['perpendicular', 'lock', 'tangent', 'width', 'slot', 'cam', 'universal'].includes(mate.type) && !reverses;
       return [
-        { label: 'Edit Mate', icon: 'edit', run: () => m.edit(mate.id) },
-        { label: 'Rename', icon: 'text', shortcut: 'F2', run: () => app.startRename(mate.id) },
-        ...(aligns ? [{ label: 'Flip Mate Alignment', icon: 'reset', run: () => m.flipAlignment(mate.id) } as MenuItem] : []),
+        { label: $t('Edit Mate'), icon: 'edit', run: () => m.edit(mate.id) },
+        { label: $t('Rename'), icon: 'text', shortcut: 'F2', run: () => app.startRename(mate.id) },
+        ...(aligns ? [{ label: $t('Flip Mate Alignment'), icon: 'reset', run: () => m.flipAlignment(mate.id) } as MenuItem] : []),
         // (Only a flat follower face has sides: a vertex or roller follower has nothing to flip.)
-        ...(mate.type === 'cam' && 'face' in mate.b && mate.b.face.sig.type === 'plane' ? [{ label: 'Flip Follower Face', icon: 'reset', run: () => m.commit('Flip follower', (x) => { for (const y of x.mates) if (y.id === mate.id) y.flip = y.flip ? undefined : true; }) } as MenuItem] : []),
-        ...(reverses ? [{ label: 'Reverse Direction', icon: 'reset', run: () => m.commit('Reverse direction', (x) => { for (const y of x.mates) if (y.id === mate.id) y.reverse = y.reverse ? undefined : true; }) } as MenuItem] : []),
-        { label: mate.suppressed ? 'Unsuppress' : 'Suppress', icon: mate.suppressed ? 'eye' : 'eyeOff', run: () => m.commit(mate.suppressed ? 'Unsuppress' : 'Suppress', (x) => { for (const y of x.mates) if (ids.includes(y.id)) y.suppressed = mate.suppressed ? undefined : true; }) },
+        ...(mate.type === 'cam' && 'face' in mate.b && mate.b.face.sig.type === 'plane' ? [{ label: $t('Flip Follower Face'), icon: 'reset', run: () => m.commit($t('Flip follower'), (x) => { for (const y of x.mates) if (y.id === mate.id) y.flip = y.flip ? undefined : true; }) } as MenuItem] : []),
+        ...(reverses ? [{ label: $t('Reverse Direction'), icon: 'reset', run: () => m.commit($t('Reverse direction'), (x) => { for (const y of x.mates) if (y.id === mate.id) y.reverse = y.reverse ? undefined : true; }) } as MenuItem] : []),
+        { label: mate.suppressed ? $t('Unsuppress') : $t('Suppress'), icon: mate.suppressed ? 'eye' : 'eyeOff', run: () => m.commit(mate.suppressed ? $t('Unsuppress') : $t('Suppress'), (x) => { for (const y of x.mates) if (ids.includes(y.id)) y.suppressed = mate.suppressed ? undefined : true; }) },
         sep,
-        { label: 'Delete', icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems(ids) },
+        { label: $t('Delete'), icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems(ids) },
       ];
     }
     const study = id ? m.study(id) : undefined;
     if (study) {
       return [
-        { label: 'Edit Motion Study', icon: 'edit', run: () => m.edit(study.id) },
-        { label: 'Rename', icon: 'text', shortcut: 'F2', run: () => app.startRename(study.id) },
+        { label: $t('Edit Motion Study'), icon: 'edit', run: () => m.edit(study.id) },
+        { label: $t('Rename'), icon: 'text', shortcut: 'F2', run: () => app.startRename(study.id) },
         sep,
-        { label: 'Delete', icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems([study.id]) },
+        { label: $t('Delete'), icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems([study.id]) },
       ];
     }
     const step = id ? d.explode.find((x) => x.id === id) : undefined;
     if (step) {
       return [
-        { label: 'Edit Step', icon: 'edit', run: () => m.edit(step.id) },
-        { label: 'Rename', icon: 'text', shortcut: 'F2', run: () => app.startRename(step.id) },
+        { label: $t('Edit Step'), icon: 'edit', run: () => m.edit(step.id) },
+        { label: $t('Rename'), icon: 'text', shortcut: 'F2', run: () => app.startRename(step.id) },
         cmd('toggleExplode'), sep,
-        { label: 'Delete', icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems([step.id]) },
+        { label: $t('Delete'), icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems([step.id]) },
       ];
     }
     const comps = id && m.component(id) ? app.tree.targets(id).filter((x) => m.component(x)) : selectedComps();
@@ -336,21 +337,21 @@ export function installAssembly(app: App, files: FileOps, hooks: AppHooks) {
       const mates = d.mates.filter((x) => mateComps(x).includes(first.id));
       return [
         ...(target === 'viewport' ? [cmd('mate'), sep] : []),
-        cmd('openPart', { label: `Open ${d.parts.find((p) => p.id === first.part)?.name ?? 'Part'}`, disabled: comps.length !== 1 }),
-        { label: 'Rename', icon: 'text', shortcut: 'F2', disabled: comps.length !== 1, run: () => app.startRename(first.id) },
+        cmd('openPart', { label: $t('Open {0}', d.parts.find((p) => p.id === first.part)?.name ?? $t('Part')), disabled: comps.length !== 1 }),
+        { label: $t('Rename'), icon: 'text', shortcut: 'F2', disabled: comps.length !== 1, run: () => app.startRename(first.id) },
         sep,
-        first.hidden ? { label: 'Show', icon: 'eye', run: set('Show', (y) => { delete y.hidden; }, false) } : { label: 'Hide', icon: 'eyeOff', run: set('Hide', (y) => { y.hidden = true; }, false) },
-        first.suppressed ? { label: 'Unsuppress', icon: 'eye', run: set('Unsuppress', (y) => { delete y.suppressed; }) } : { label: 'Suppress', icon: 'eyeOff', run: set('Suppress', (y) => { y.suppressed = true; }) },
-        first.fixed ? { label: 'Float', icon: 'unlock', run: set('Float', (y) => { y.fixed = false; }) } : { label: 'Fix', icon: 'lock', run: set('Fix', (y) => { y.fixed = true; }) },
-        { label: 'Insert Another Instance', icon: 'insertComponent', disabled: comps.length !== 1, run: () => insertAnother(first.id) },
-        ...(mates.length ? [{ label: 'Mates', icon: 'mate', submenu: () => mates.map((x) => ({ label: `${x.name} (${MATE_LABELS[x.type]})`, icon: `mate:${x.type}`, run: () => m.edit(x.id) })) } as MenuItem] : []),
+        first.hidden ? { label: $t('Show'), icon: 'eye', run: set($t('Show'), (y) => { delete y.hidden; }, false) } : { label: $t('Hide'), icon: 'eyeOff', run: set($t('Hide'), (y) => { y.hidden = true; }, false) },
+        first.suppressed ? { label: $t('Unsuppress'), icon: 'eye', run: set($t('Unsuppress'), (y) => { delete y.suppressed; }) } : { label: $t('Suppress'), icon: 'eyeOff', run: set($t('Suppress'), (y) => { y.suppressed = true; }) },
+        first.fixed ? { label: $t('Float'), icon: 'unlock', run: set($t('Float'), (y) => { y.fixed = false; }) } : { label: $t('Fix'), icon: 'lock', run: set($t('Fix'), (y) => { y.fixed = true; }) },
+        { label: $t('Insert Another Instance'), icon: 'insertComponent', disabled: comps.length !== 1, run: () => insertAnother(first.id) },
+        ...(mates.length ? [{ label: $t('Mates'), icon: 'mate', submenu: () => mates.map((x) => ({ label: `${x.name} (${$data(MATE_LABELS[x.type])})`, icon: `mate:${x.type}`, run: () => m.edit(x.id) })) } as MenuItem] : []),
         sep,
-        { label: 'Delete', icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems(comps) },
+        { label: $t('Delete'), icon: 'trash', shortcut: 'Delete', run: () => void m.deleteItems(comps) },
         ...(target === 'viewport' ? [sep, ...view] : []),
       ];
     }
     const items: MenuItem[] = [cmd('insertComponent'), cmd('mate'), sep, ...view];
-    if (target === 'reference') items.unshift({ label: 'Show/Hide Planes', icon: 'plane', run: () => c.run('showPlanes') }, sep);
+    if (target === 'reference') items.unshift({ label: $t('Show/Hide Planes'), icon: 'plane', run: () => c.run('showPlanes') }, sep);
     return items;
   }
 

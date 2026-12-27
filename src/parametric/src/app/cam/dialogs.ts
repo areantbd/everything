@@ -1,5 +1,6 @@
 // CAM dialogs: the tool library and post processing to G-code.
 
+import { $data, $t, $tc } from '../../i18n';
 import { CamCancelled } from '../../cam/client';
 import type { PostJob, PostOperation } from '../../cam/post';
 import { type CamController, type CamTool, type CamToolType, CONTROLLER_LABELS, TOOL_TYPE_LABELS, newCamDoc, opFeeds } from '../../model/cam';
@@ -15,7 +16,7 @@ import { CamPanel, rateField } from './panels';
 import type { PostWorkerResponse } from './post-worker';
 import type { CamWorkspace } from './workspace';
 
-const TYPES = Object.entries(TOOL_TYPE_LABELS).map(([value, label]) => ({ value: value as CamToolType, label }));
+const TYPES = Object.entries(TOOL_TYPE_LABELS).map(([value, label]) => ({ value: value as CamToolType, label: $tc('tool', label) }));
 
 /** The tool library: add, change and remove the part's cutting tools (one undo step). */
 export async function toolLibraryDialog(app: App, ws: CamWorkspace, select?: string) {
@@ -28,7 +29,7 @@ export async function toolLibraryDialog(app: App, ws: CamWorkspace, select?: str
   const ctx = app.unitContext();
   const u = UNIT_SYSTEMS[ctx.units];
   const fs = ctx.units === 'IPS' ? 25.4 : 1, fu = ctx.units === 'IPS' ? 'in/min' : 'mm/min';
-  const list = h('div', { class: 'cam-tool-list', role: 'listbox', 'aria-label': 'Tools', tabindex: '0' });
+  const list = h('div', { class: 'cam-tool-list', role: 'listbox', 'aria-label': $t('Tools'), tabindex: '0' });
   const form = h('div', { class: 'cam-tool-form' });
   const msg = h('p', { class: 'pm-msg', role: 'status', hidden: true });
   let nextLocal = 0;
@@ -44,7 +45,7 @@ export async function toolLibraryDialog(app: App, ws: CamWorkspace, select?: str
     for (const [k, t] of [...tools].sort((a, b) => a.number - b.number).entries()) {
       // The list keeps the focus; the tool chosen is its active option (read out, kept in view).
       const opt = h('div', { id: `${listId}-${k}`, role: 'option', class: 'cam-tool', 'aria-selected': String(t === current) },
-        h('span', { class: 'num' }, `T${t.number}`), h('span', { class: 'grow' }, t.name), h('span', { class: 'muted' }, `${TOOL_TYPE_LABELS[t.type]} · ${formatLen(t.diameter)}`));
+        h('span', { class: 'num' }, `T${t.number}`), h('span', { class: 'grow' }, $data(t.name)), h('span', { class: 'muted' }, `${$tc('tool', TOOL_TYPE_LABELS[t.type])} · ${formatLen(t.diameter)}`));
       opt.addEventListener('click', () => { current = t; drawList(); drawForm(); });
       list.append(opt);
       if (t === current) list.setAttribute('aria-activedescendant', opt.id);
@@ -65,55 +66,55 @@ export async function toolLibraryDialog(app: App, ws: CamWorkspace, select?: str
     form.textContent = '';
     msg.hidden = true;
     const t = current;
-    if (!t) { form.append(h('p', { class: 'field-label' }, 'No tools. Add one.')); return; }
+    if (!t) { form.append(h('p', { class: 'field-label' }, $t('No tools. Add one.'))); return; }
     const nameId = nextDomId('tn');
     const name = h('input', { class: 'input', id: nameId, value: t.name }) as HTMLInputElement;
     name.addEventListener('input', () => { t.name = name.value; drawList(); });
-    const corner = numberField({ label: 'Corner radius', value: t.cornerRadius ?? 0, kind: 'length', ctx, min: 0, allowExpr: false, onChange: (v) => { t.cornerRadius = Number(v); } });
-    const tip = numberField({ label: 'Point angle', value: t.tipAngle ?? (t.type === 'drill' ? 118 : 90), kind: 'angle', ctx, min: 10, max: 179, allowExpr: false, onChange: (v) => { t.tipAngle = Number(v); } });
+    const corner = numberField({ label: $t('Corner radius'), value: t.cornerRadius ?? 0, kind: 'length', ctx, min: 0, allowExpr: false, onChange: (v) => { t.cornerRadius = Number(v); } });
+    const tip = numberField({ label: $t('Point angle'), value: t.tipAngle ?? (t.type === 'drill' ? 118 : 90), kind: 'angle', ctx, min: 10, max: 179, allowExpr: false, onChange: (v) => { t.tipAngle = Number(v); } });
     corner.hidden = t.type !== 'bull';
     tip.hidden = t.type !== 'drill' && t.type !== 'chamfer';
     form.append(
-      h('div', {}, h('label', { class: 'field-label', for: nameId }, 'Name'), name),
-      selectField<CamToolType>('Type', t.type, TYPES, (v) => {
+      h('div', {}, h('label', { class: 'field-label', for: nameId }, $t('Name')), name),
+      selectField<CamToolType>($t('Type'), t.type, TYPES, (v) => {
         t.type = v;
         if (v === 'drill' || v === 'chamfer') t.tipAngle ??= v === 'drill' ? 118 : 90;
         if (v === 'bull') t.cornerRadius ??= Math.min(1, t.diameter / 4);
         drawList(); drawForm();
       }),
-      numberField({ label: 'Tool number', value: t.number, kind: 'count', ctx, min: 0, max: 9999, allowExpr: false, onChange: (v) => { t.number = Number(v); drawList(); } }),
-      numberField({ label: 'Diameter', value: t.diameter, kind: 'length', ctx, min: 0.01, allowExpr: false, onChange: (v) => { t.diameter = Number(v); drawList(); } }),
+      numberField({ label: $t('Tool number'), value: t.number, kind: 'count', ctx, min: 0, max: 9999, allowExpr: false, onChange: (v) => { t.number = Number(v); drawList(); } }),
+      numberField({ label: $t('Diameter'), value: t.diameter, kind: 'length', ctx, min: 0.01, allowExpr: false, onChange: (v) => { t.diameter = Number(v); drawList(); } }),
       corner, tip,
-      numberField({ label: 'Flute length', value: t.fluteLength, kind: 'length', ctx, min: 0.01, allowExpr: false, onChange: (v) => { t.fluteLength = Number(v); } }),
-      numberField({ label: 'Flutes', value: t.flutes, kind: 'count', ctx, min: 1, max: 20, allowExpr: false, onChange: (v) => { t.flutes = Number(v); } }),
-      rateField('Spindle speed', t.rpm, 'rpm', 1, (v) => { t.rpm = v ?? t.rpm; }, { whole: true }),
-      rateField('Cutting feed', t.feed, fu, fs, (v) => { t.feed = v ?? t.feed; }, { min: 0.001 }),
-      rateField('Plunge feed', t.plunge, fu, fs, (v) => { t.plunge = v ?? t.plunge; }, { min: 0.001 }),
-      checkbox('Coolant (M8)', t.coolant, (v) => { t.coolant = v; }),
+      numberField({ label: $t('Flute length'), value: t.fluteLength, kind: 'length', ctx, min: 0.01, allowExpr: false, onChange: (v) => { t.fluteLength = Number(v); } }),
+      numberField({ label: $t('Flutes'), value: t.flutes, kind: 'count', ctx, min: 1, max: 20, allowExpr: false, onChange: (v) => { t.flutes = Number(v); } }),
+      rateField($t('Spindle speed'), t.rpm, 'rpm', 1, (v) => { t.rpm = v ?? t.rpm; }, { whole: true }),
+      rateField($t('Cutting feed'), t.feed, fu, fs, (v) => { t.feed = v ?? t.feed; }, { min: 0.001 }),
+      rateField($t('Plunge feed'), t.plunge, fu, fs, (v) => { t.plunge = v ?? t.plunge; }, { min: 0.001 }),
+      checkbox($t('Coolant (M8)'), t.coolant, (v) => { t.coolant = v; }),
     );
   };
-  const addBtn = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), 'Add');
+  const addBtn = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), $t('Add'));
   addBtn.addEventListener('click', () => {
     const n = Math.max(0, ...tools.map((t) => t.number)) + 1;
     const d = ctx.units === 'IPS' ? 6.35 : 6;
-    const t: CamTool = { id: newId(), number: n, name: `${formatLen(d)} flat end mill`, type: 'flat', diameter: d, fluteLength: d * 3, flutes: 3, rpm: 12000, feed: 700, plunge: 240, coolant: true };
+    const t: CamTool = { id: newId(), number: n, name: $t('{0} flat end mill', formatLen(d)), type: 'flat', diameter: d, fluteLength: d * 3, flutes: 3, rpm: 12000, feed: 700, plunge: 240, coolant: true };
     tools.push(t);
     current = t;
     drawList(); drawForm();
   });
-  const dupBtn = h('button', { class: 'btn small', type: 'button' }, icon('copy', 14), 'Duplicate');
+  const dupBtn = h('button', { class: 'btn small', type: 'button' }, icon('copy', 14), $t('Duplicate'));
   dupBtn.addEventListener('click', () => {
     if (!current) return;
-    const t = { ...structuredClone(current), id: newId(), number: Math.max(0, ...tools.map((x) => x.number)) + 1, name: `${current.name} (copy)` };
+    const t = { ...structuredClone(current), id: newId(), number: Math.max(0, ...tools.map((x) => x.number)) + 1, name: $t('{0} (copy)', current.name) };
     tools.push(t);
     current = t;
     drawList(); drawForm();
   });
-  const delBtn = h('button', { class: 'btn small', type: 'button' }, icon('trash', 14), 'Delete');
+  const delBtn = h('button', { class: 'btn small', type: 'button' }, icon('trash', 14), $t('Delete'));
   delBtn.addEventListener('click', () => {
     if (!current) return;
     const n = used(current.id);
-    if (n) { msg.hidden = false; msg.className = 'pm-msg warn'; msg.textContent = `${current.name} is used by ${n} operation${n === 1 ? '' : 's'}. Choose another tool for ${n === 1 ? 'it' : 'them'} first.`; return; }
+    if (n) { msg.hidden = false; msg.className = 'pm-msg warn'; msg.textContent = $t('{0} is used by {1} operation{2}. Choose another tool for {3} first.', current.name, n, n === 1 ? '' : 's', n === 1 ? 'it' : 'them'); return; }
     tools.splice(tools.indexOf(current), 1);
     current = tools[0] ?? null;
     drawList(); drawForm();
@@ -124,21 +125,21 @@ export async function toolLibraryDialog(app: App, ws: CamWorkspace, select?: str
     h('div', { class: 'cam-tools-side' }, list, h('div', { class: 'row' }, addBtn, dupBtn, delBtn), msg),
     form);
   const v = await showDialog({
-    title: 'Tool Library', body, wide: true, signal: app.documentSignal,
-    buttons: [{ label: 'Cancel', value: 'cancel' }, { label: 'OK', primary: true, value: 'ok' }],
+    title: $t('Tool Library'), body, wide: true, signal: app.documentSignal,
+    buttons: [{ label: $t('Cancel'), value: 'cancel' }, { label: 'OK', primary: true, value: 'ok' }],
     onAction: (val) => {
       if (val !== 'ok') return;
       // As in the panels: text that could not be read is not silently replaced by the last valid value.
       const bad = [...form.querySelectorAll<HTMLInputElement>('.input[aria-invalid="true"]')].find((x) => x.getClientRects().length > 0);
-      if (bad) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = `${bad.getAttribute('aria-label') ?? 'Value'}: ${bad.title || 'not a valid value'}`; bad.focus(); return false; }
+      if (bad) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = `${bad.getAttribute('aria-label') ?? $t('Value')}: ${bad.title || $t('not a valid value')}`; bad.focus(); return false; }
       const numbers = tools.map((t) => t.number);
-      if (new Set(numbers).size !== numbers.length) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = 'Two tools have the same number. Give each tool its own number.'; return false; }
-      if (tools.some((t) => !t.name.trim())) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = 'Every tool needs a name.'; return false; }
+      if (new Set(numbers).size !== numbers.length) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = $t('Two tools have the same number. Give each tool its own number.'); return false; }
+      if (tools.some((t) => !t.name.trim())) { msg.hidden = false; msg.className = 'pm-msg error'; msg.textContent = $t('Every tool needs a name.'); return false; }
       return true;
     },
   });
   if (v !== 'ok') return;
-  app.store.change(app.store.doc.cam ? 'Edit tool library' : 'Start CAM', (d) => {
+  app.store.change(app.store.doc.cam ? $t('Edit tool library') : $t('Start CAM'), (d) => {
     for (const t of tools) if (t.id.startsWith('__')) t.id = allocateId(d, 't');
     d.cam ??= { ...newCamDoc(() => ''), tools: [] };
     d.cam.tools = tools;
@@ -170,7 +171,7 @@ class PostWriter {
       w.onerror = (ev) => {
         ev.preventDefault();
         done();
-        reject(new Error(ev.message || 'The G-code could not be written.'));
+        reject(new Error(ev.message || $t('The G-code could not be written.')));
       };
       w.postMessage(job);
     });
@@ -185,14 +186,14 @@ class PostWriter {
 /** Writes the G-code of the setups for a controller and downloads it. */
 export async function postDialog(app: App, ws: CamWorkspace) {
   const cam = ws.cam;
-  if (!cam?.setups.some((s) => s.ops.some((o) => !o.suppressed))) { toast({ kind: 'info', message: 'Add a setup with operations first (CAM tab).' }); return; }
+  if (!cam?.setups.some((s) => s.ops.some((o) => !o.suppressed))) { toast({ kind: 'info', message: $t('Add a setup with operations first (CAM tab).') }); return; }
   const why = ws.ready();
   if (why) { toast({ kind: 'warning', message: why }); return; }
   const post = structuredClone(cam.post);
   const units = post.units ?? (app.store.doc.units === 'IPS' ? 'in' : 'mm');
   let unitsSel: 'mm' | 'in' = units;
   const chosen = new Set(cam.setups.map((s) => s.id));
-  const preview = h('pre', { class: 'cam-gcode', tabindex: '0', 'aria-label': 'G-code preview' }, 'Generating toolpaths...');
+  const preview = h('pre', { class: 'cam-gcode', tabindex: '0', 'aria-label': $t('G-code preview') }, $t('Generating toolpaths...'));
   const status = h('p', { class: 'pm-msg', role: 'status', hidden: true });
   let code = '';
   // Each change writes the program again; only the newest one is shown and written out.
@@ -212,7 +213,7 @@ export async function postDialog(app: App, ws: CamWorkspace) {
       for (const o of s.ops) {
         if (o.suppressed) continue;
         const r = ws.result(o.id), tool = ws.toolOf(o);
-        if (!tool || !r?.toolpath || ws.state(s, o) !== 'ok') { status.hidden = false; status.className = 'pm-msg error'; status.textContent = `${o.name} has no toolpath${r?.error ? `: ${r.error}` : ''}. It is left out.`; continue; }
+        if (!tool || !r?.toolpath || ws.state(s, o) !== 'ok') { status.hidden = false; status.className = 'pm-msg error'; status.textContent = $t('{0} has no toolpath{1}. It is left out.', o.name, r?.error ? `: ${$data(r.error)}` : ''); continue; }
         const f = opFeeds(o, tool);
         ops.push({ name: o.name, tool, rpm: f.rpm, feed: f.feed, plunge: f.plunge, toolpath: r.toolpath });
       }
@@ -225,22 +226,22 @@ export async function postDialog(app: App, ws: CamWorkspace) {
         out = await writer.write({ name: app.store.doc.name, post: { ...post, units: unitsSel }, units: unitsSel, setups, notes: [`Parametric CAM, ${date}`, `Post: ${CONTROLLER_LABELS[post.controller]}`] });
       } catch (e) {
         if (mine !== seq) return;
-        status.hidden = false; status.className = 'pm-msg error'; status.textContent = (e as Error).message;
+        status.hidden = false; status.className = 'pm-msg error'; status.textContent = $data((e as Error).message);
       }
     }
     // Settings changed while it was written: the newer request shows its program.
     if (mine !== seq) return;
     code = out.code;
-    preview.textContent = code ? out.head : 'Nothing to post.';
-    count.textContent = code ? `${out.lines} lines` : '';
+    preview.textContent = code ? out.head : $t('Nothing to post.');
+    count.textContent = code ? $t('{0} lines', out.lines) : '';
   };
   const writer = new PostWriter();
   const count = h('span', { class: 'field-label' });
   let pending = Promise.resolve();
-  const refresh = () => { preview.textContent = 'Writing...'; pending = make(); };
+  const refresh = () => { preview.textContent = $t('Writing...'); pending = make(); };
   const setupChecks = cam.setups.map((s) => checkbox(s.name, true, (v) => { if (v) chosen.add(s.id); else chosen.delete(s.id); refresh(); }));
   const progNum = h('input', { class: 'input', id: nextDomId('prog'), inputmode: 'numeric', value: String(post.program) }) as HTMLInputElement;
-  const progBad = 'The program number is a whole number from 1 to 99999.';
+  const progBad = $t('The program number is a whole number from 1 to 99999.');
   progNum.addEventListener('change', () => {
     const n = Number(progNum.value.trim());
     const ok = progNum.value.trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 99999;
@@ -252,28 +253,28 @@ export async function postDialog(app: App, ws: CamWorkspace) {
   });
   const body = h('div', { class: 'cam-post' },
     h('div', { class: 'cam-post-side' },
-      selectField<CamController>('Machine controller', post.controller, Object.entries(CONTROLLER_LABELS).map(([value, label]) => ({ value: value as CamController, label })), (v) => { post.controller = v; refresh(); }),
-      selectField<'mm' | 'in'>('Units', unitsSel, [{ value: 'mm', label: 'Millimetres (G21)' }, { value: 'in', label: 'Inches (G20)' }], (v) => { unitsSel = v; refresh(); }),
-      h('div', {}, h('label', { class: 'field-label', for: progNum.id }, 'Program number'), progNum),
-      checkbox('Arcs (G2/G3)', post.arcs, (v) => { post.arcs = v; refresh(); }),
-      checkbox('Drilling cycles (G81/G83)', post.cannedCycles, (v) => { post.cannedCycles = v; refresh(); }),
-      checkbox('Line numbers', post.lineNumbers, (v) => { post.lineNumbers = v; refresh(); }),
-      h('div', { class: 'field-label' }, 'Setups'), ...setupChecks,
+      selectField<CamController>($t('Machine controller'), post.controller, Object.entries(CONTROLLER_LABELS).map(([value, label]) => ({ value: value as CamController, label: $data(label) })), (v) => { post.controller = v; refresh(); }),
+      selectField<'mm' | 'in'>($t('Units'), unitsSel, [{ value: 'mm', label: $t('Millimetres (G21)') }, { value: 'in', label: $t('Inches (G20)') }], (v) => { unitsSel = v; refresh(); }),
+      h('div', {}, h('label', { class: 'field-label', for: progNum.id }, $t('Program number')), progNum),
+      checkbox($t('Arcs (G2/G3)'), post.arcs, (v) => { post.arcs = v; refresh(); }),
+      checkbox($t('Drilling cycles (G81/G83)'), post.cannedCycles, (v) => { post.cannedCycles = v; refresh(); }),
+      checkbox($t('Line numbers'), post.lineNumbers, (v) => { post.lineNumbers = v; refresh(); }),
+      h('div', { class: 'field-label' }, $t('Setups')), ...setupChecks,
       status),
     h('div', { class: 'cam-post-main' }, preview, count));
   pending = make();
   const v = await showDialog({
-    title: 'Post Process', body, wide: true, signal: app.documentSignal,
-    buttons: [{ label: 'Cancel', value: 'cancel' }, { label: 'Copy', value: 'copy' }, { label: 'Download G-code', primary: true, value: 'ok' }],
+    title: $t('Post Process'), body, wide: true, signal: app.documentSignal,
+    buttons: [{ label: $t('Cancel'), value: 'cancel' }, { label: $t('Copy'), value: 'copy' }, { label: $t('Download G-code'), primary: true, value: 'ok' }],
     onAction: async (val) => {
       if (val === 'cancel') return;
       // Not written with a number other than the one typed.
       if (progNum.getAttribute('aria-invalid')) { status.hidden = false; status.className = 'pm-msg error'; status.textContent = progBad; progNum.focus(); return false; }
       // Settings just changed: what is written is the program for them.
       await pending;
-      if (!code) { status.hidden = false; status.className = 'pm-msg error'; status.textContent = 'There is no G-code to write.'; return false; }
+      if (!code) { status.hidden = false; status.className = 'pm-msg error'; status.textContent = $t('There is no G-code to write.'); return false; }
       if (val === 'copy') {
-        try { await navigator.clipboard.writeText(code); toast({ kind: 'success', message: 'G-code copied' }); } catch { toast({ kind: 'error', message: 'Could not copy to the clipboard' }); }
+        try { await navigator.clipboard.writeText(code); toast({ kind: 'success', message: $t('G-code copied') }); } catch { toast({ kind: 'error', message: $t('Could not copy to the clipboard') }); }
         return false;
       }
       return true;
@@ -285,7 +286,7 @@ export async function postDialog(app: App, ws: CamWorkspace) {
   const next = { ...post };
   delete next.units;
   if (unitsSel !== (app.store.doc.units === 'IPS' ? 'in' : 'mm')) next.units = unitsSel;
-  if (JSON.stringify(next) !== JSON.stringify(cam.post)) app.store.change('Post settings', (d) => { if (d.cam) d.cam.post = next; });
+  if (JSON.stringify(next) !== JSON.stringify(cam.post)) app.store.change($t('Post settings'), (d) => { if (d.cam) d.cam.post = next; });
   download(code, `${safeName(app.store.doc.name)}.${EXTENSIONS[post.controller]}`, 'text/plain');
-  toast({ kind: 'success', message: `G-code written for ${CONTROLLER_LABELS[post.controller]}` });
+  toast({ kind: 'success', message: $t('G-code written for {0}', $data(CONTROLLER_LABELS[post.controller])) });
 }

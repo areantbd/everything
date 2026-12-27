@@ -1,5 +1,6 @@
 // Dialogs (modal, focus trapped), toasts and tooltips.
 
+import { $data, $t } from '../i18n';
 import { h, nextDomId, formatShortcut, announce, ancestors, refocus } from './dom';
 import { icon } from './icons';
 
@@ -34,7 +35,7 @@ export function showDialog(o: DialogOptions): Promise<string | null> {
     const foot = h('div', { class: 'dialog-foot' });
     const dialog = h('div', { class: `dialog${o.wide ? ' wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId, tabindex: '-1' },
       h('div', { class: 'dialog-head' }, h('h2', { id: titleId }, o.title),
-        h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: () => finish(null) }, icon('close', 18))),
+        h('button', { class: 'icon-btn', 'aria-label': $t('Close'), onclick: () => finish(null) }, icon('close', 18))),
       body, foot);
     const backdrop = h('div', { class: 'dialog-backdrop' }, dialog);
     let done = false;
@@ -50,7 +51,7 @@ export function showDialog(o: DialogOptions): Promise<string | null> {
     };
     const cancel = () => finish(null);
     o.signal?.addEventListener('abort', cancel, { once: true });
-    for (const b of o.buttons ?? [{ label: 'Close', primary: true, value: 'ok' }]) {
+    for (const b of o.buttons ?? [{ label: $t('Close'), primary: true, value: 'ok' }]) {
       const btn = h('button', { class: `btn${b.primary ? ' primary' : ''}${b.danger ? ' danger' : ''}${b.left ? ' left' : ''}`, 'data-value': b.value ?? b.label, disabled: b.disabled }, b.label);
       btn.addEventListener('click', async () => {
         const v = b.value ?? b.label;
@@ -105,7 +106,7 @@ export async function confirmDialog(title: string, message: string, ok = 'OK', d
   const v = await showDialog({
     title, signal,
     body: h('p', {}, message),
-    buttons: [{ label: 'Cancel', value: 'cancel' }, { label: ok, value: 'ok', primary: !danger, danger }],
+    buttons: [{ label: $t('Cancel'), value: 'cancel' }, { label: ok, value: 'ok', primary: !danger, danger }],
   });
   return v === 'ok' && !signal?.aborted;
 }
@@ -117,7 +118,7 @@ export async function promptDialog(title: string, label: string, value: string, 
   const pending = showDialog({
     title, signal,
     body: [h('label', { class: 'field-label', for: id }, label), input, err],
-    buttons: [{ label: 'Cancel', value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }],
+    buttons: [{ label: $t('Cancel'), value: 'cancel' }, { label: 'OK', value: 'ok', primary: true }],
     onAction: (a) => {
       if (a !== 'ok') return;
       const msg = validate?.(input.value) ?? null;
@@ -143,7 +144,7 @@ export interface ToastOptions {
 function region(): HTMLElement {
   let r = document.querySelector<HTMLElement>('.toasts');
   if (!r) {
-    r = h('div', { class: 'toasts', role: 'region', 'aria-label': 'Notifications' });
+    r = h('div', { class: 'toasts', role: 'region', 'aria-label': $t('Notifications') });
     document.body.append(r);
   }
   return r;
@@ -153,12 +154,12 @@ export function toast(o: ToastOptions): () => void {
   const kind = o.kind ?? 'info';
   const el = h('div', { class: `toast ${kind}`, role: kind === 'error' ? 'alert' : 'status' });
   const close = () => { el.remove(); o.onClose?.(); };
-  const body = h('div', { class: 'body' }, o.title ? h('div', { class: 't' }, o.title) : null, h('div', { class: 'm' }, o.message));
+  const body = h('div', { class: 'body' }, o.title ? h('div', { class: 't' }, o.title) : null, h('div', { class: 'm' }, $data(o.message)));
   if (o.actions?.length) {
     body.append(h('div', { class: 'actions' }, o.actions.map((a) => h('button', { class: `btn small${a.primary ? ' primary' : ''}`, onclick: () => { close(); a.run(); } }, a.label))));
   }
   el.append(h('span', { style: { color: `var(--${kind === 'info' ? 'accent' : kind === 'success' ? 'success' : kind === 'warning' ? 'warning' : 'danger'})` } }, icon(kind === 'info' ? 'info' : kind === 'success' ? 'check' : kind === 'warning' ? 'warning' : 'error', 18)), body,
-    h('button', { class: 'icon-btn', 'aria-label': 'Dismiss notification', onclick: close }, icon('close', 16)));
+    h('button', { class: 'icon-btn', 'aria-label': $t('Dismiss notification'), onclick: close }, icon('close', 16)));
   region().append(el);
   const t = o.timeout ?? (kind === 'error' ? 9000 : o.actions?.length ? 0 : 4500);
   if (t > 0) {
@@ -174,7 +175,7 @@ export function toast(o: ToastOptions): () => void {
     el.addEventListener('focusin', () => { focused = true; pause(); });
     el.addEventListener('focusout', (e) => { if (!el.contains(e.relatedTarget as Node | null)) { focused = false; resume(); } });
   }
-  if (kind !== 'error') announce(`${o.title ? o.title + '. ' : ''}${o.message}`);
+  if (kind !== 'error') announce(`${o.title ? o.title + '. ' : ''}${$data(o.message)}`);
   return close;
 }
 

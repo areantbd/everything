@@ -1,7 +1,8 @@
 // Document file operations: new, open, save, save as, import and export,
 // plus crash recovery of unsaved work in browser storage.
 
-import { defaultName } from '../model/features';
+import { $data, $t, $tc } from '../i18n';
+import { defaultName } from './names';
 import { allocateId, newDocument, serializeDocument, withUsedBlobs } from '../model/document';
 import type { ImportFeature, PartDocument } from '../model/types';
 import { newAssembly, parseAnyDocument } from '../model/assembly';
@@ -10,7 +11,7 @@ import {
   pickCloudFile, pickCloudSave, pickDeviceFile, claimRecovery, orphanRecoveries, removeRecovery, safeName, writeRecovery, writeRecoveryOnUnload, type FileEntry, deletePart, forgetRecent, rememberRecent,
   newLocalLocation, localPartNames, onPartDeleted, onRenamedElsewhere, recentParts, onSavedElsewhere, sameLocation, acceptList, type FileVersion, cloudEntry, cloudVersion, loadPart, partFileName, readIndexEntry, renameCloudPart, savePart, versionChanged, versionOf,
 } from '../platform/files';
-import { type PuterFSItem, cloudAvailable, env, isMissing, isNetworkError, isPermissionError, puter, signIn, storageError } from '../platform/puter';
+import { type PuterFSItem, cloudAvailable, env, isMissing, isNetworkError, isPermissionError, puter, storageError } from '../platform/puter';
 import { h } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { confirmDialog, dialogOpen, promptDialog, showDialog, toast } from '../ui/overlay';
@@ -65,8 +66,8 @@ export class FileOps {
       const name = app.store.doc.name;
       toast({
         kind: 'warning',
-        message: `"${name}" was saved in another tab. ${app.store.dirty ? 'Saving here replaces that version.' : 'Reopen it to see those changes.'}`,
-        actions: [{ label: 'Reopen', run: () => void this.openLocation(loc, name) }],
+        message: $t('"{0}" was saved in another tab. {1}', name, app.store.dirty ? $t('Saving here replaces that version.') : $t('Reopen it to see those changes.')),
+        actions: [{ label: $t('Reopen'), run: () => void this.openLocation(loc, name) }],
         timeout: 12000,
       });
     });
@@ -82,13 +83,13 @@ export class FileOps {
         // The part opens under its file's name, so a part with nothing unsaved
         // is still what its file holds: it stays saved.
         const wasSaved = !app.store.dirty;
-        app.store.change('Rename part', (doc) => { doc.name = name; });
+        app.store.change($t('Rename part'), (doc) => { doc.name = name; });
         if (wasSaved) {
           app.store.dirty = false;
           app.store.emit('saved');
         }
       }
-      toast({ message: `This part was renamed to "${name}" in another tab.`, timeout: 6000 });
+      toast({ message: $t('This part was renamed to "{0}" in another tab.', name), timeout: 6000 });
     });
     // The open part's file was deleted (from Open, here or in another tab): the
     // part stays open as unsaved work, so it is not lost when the tab closes.
@@ -99,7 +100,7 @@ export class FileOps {
       this.savedElsewhere = null;
       app.store.dirty = true;
       app.store.emit('detached');
-      toast({ kind: 'warning', message: `The file of "${app.store.doc.name}" was deleted. The part is still open here: save it to keep it.`, timeout: 9000 });
+      toast({ kind: 'warning', message: $t('The file of "{0}" was deleted. The part is still open here: save it to keep it.', app.store.doc.name), timeout: 9000 });
     });
     window.addEventListener('beforeunload', (e) => {
       if (this.app.store.dirty || this.app.panel?.edited) {
@@ -155,7 +156,7 @@ export class FileOps {
     const all = (Array.isArray(given) ? given : [given]).filter((it): it is PuterFSItem => !!it && typeof it === 'object');
     const files = all.filter((it) => typeof it.path === 'string' && !!it.path && !isDriveFolder(it));
     if (!files.length) {
-      if (all.some(isDriveFolder)) toast({ message: 'Folders cannot be opened. Open a part inside the folder instead.' });
+      if (all.some(isDriveFolder)) toast({ message: $t('Folders cannot be opened. Open a part inside the folder instead.') });
       return;
     }
     const picked = this.pickOne(files.map((f) => ({ item: f, name: f.name || f.path.replace(/\/+$/, '').split('/').pop() || f.path })));
@@ -163,7 +164,7 @@ export class FileOps {
     const { item: it, name } = picked;
     const isOpen = (path: string) => {
       if (!sameLocation({ type: 'cloud', path }, this.app.location)) return false;
-      toast({ message: `"${this.app.store.doc.name}" is already open.` });
+      toast({ message: $t('"{0}" is already open.', this.app.store.doc.name) });
       return true;
     };
     if (isOpen(it.path) || this.openingDrivePath === it.path) return;
@@ -185,7 +186,7 @@ export class FileOps {
       if (signal.aborted || (loc.path !== it.path && isOpen(loc.path))) return;
       await this.openBlob(blob, name, loc, signal, found?.version ?? given ?? null);
     } catch (e) {
-      toast({ kind: 'error', title: 'Could not open the file', message: isMissing(e) ? `"${name}" no longer exists. It may have been moved or deleted.` : storageError(e) });
+      toast({ kind: 'error', title: $t('Could not open the file'), message: isMissing(e) ? $t('"{0}" no longer exists. It may have been moved or deleted.', name) : storageError(e) });
     } finally {
       if (this.openingDrivePath === it.path) this.openingDrivePath = null;
     }
@@ -199,11 +200,11 @@ export class FileOps {
     const openable = files.filter((f) => canOpen(f.name));
     const other = files.filter((f) => !canOpen(f.name));
     if (other.length) {
-      const what = other.length === 1 ? `${other[0].name} is not a file Parametric opens.` : `${other.length} of these files are not files Parametric opens.`;
-      toast({ kind: openable.length ? 'warning' : 'error', message: `${what} Choose a part (${EXT}), a STEP file (.step, .stp), an IGES file (.igs, .iges) or a SolidWorks part (.sldprt).`, timeout: 8000 });
+      const what = other.length === 1 ? $t('{0} is not a file Parametric opens.', other[0].name) : $t('{0} of these files are not files Parametric opens.', other.length);
+      toast({ kind: openable.length ? 'warning' : 'error', message: $t('{0} Choose a part ({1}), a STEP file (.step, .stp), an IGES file (.igs, .iges) or a SolidWorks part (.sldprt).', what, EXT), timeout: 8000 });
     }
     if (!openable.length) return null;
-    if (openable.length > 1) toast({ message: `Parametric opens one part at a time, so only ${openable[0].name} is opened.`, timeout: 8000 });
+    if (openable.length > 1) toast({ message: $t('Parametric opens one part at a time, so only {0} is opened.', openable[0].name), timeout: 8000 });
     return openable[0];
   }
 
@@ -212,7 +213,7 @@ export class FileOps {
     // Rename and Save As separate Save requests into distinct ordered writes.
     this.queuedSave = null;
     const waiting = this.queuedFileOperations++ > 0;
-    const dismiss = waiting ? toast({ message: 'Waiting for the current file operation…', timeout: 0 }) : null;
+    const dismiss = waiting ? toast({ message: $t('Waiting for the current file operation…'), timeout: 0 }) : null;
     const result = this.fileQueue.then(async () => {
       dismiss?.();
       try {
@@ -233,9 +234,9 @@ export class FileOps {
     const panel = this.app.panel?.edited ? this.app.panel : null;
     if (!this.app.store.dirty && !panel) return true;
     const v = await showDialog({
-      title: 'Save changes?', signal,
-      body: h('p', {}, `"${this.app.store.doc.name}" has unsaved changes${panel ? ` (including ${panel.title}, which is still open)` : ''}. Save them before you ${action}?`),
-      buttons: [{ label: 'Cancel', value: 'cancel', left: true }, { label: "Don't save", value: 'discard' }, { label: 'Save', value: 'save', primary: true }],
+      title: $t('Save changes?'), signal,
+      body: h('p', {}, $t('"{0}" has unsaved changes{1}. Save them before you {2}?', this.app.store.doc.name, panel ? $t(' (including {0}, which is still open)', panel.title) : '', action)),
+      buttons: [{ label: $t('Cancel'), value: 'cancel', left: true }, { label: $t('Don\'t save'), value: 'discard' }, { label: $t('Save'), value: 'save', primary: true }],
     });
     if (documentVersion !== this.documentVersion || signal.aborted) return false;
     if (v === 'save') {
@@ -247,7 +248,7 @@ export class FileOps {
       if (!(await this.save()) || documentVersion !== this.documentVersion || signal.aborted) return false;
       // A successful write can still leave newer edits unsaved.
       if (this.app.store.dirty || this.app.panel?.edited) {
-        toast({ kind: 'warning', message: 'More changes were made while saving. They are still open and unsaved.' });
+        toast({ kind: 'warning', message: $t('More changes were made while saving. They are still open and unsaved.') });
         return false;
       }
       return true;
@@ -261,14 +262,14 @@ export class FileOps {
   }
 
   async newPart() {
-    if (!(await this.confirmDiscard('start a new part'))) return;
+    if (!(await this.confirmDiscard($t('start a new part')))) return;
     this.app.newDocument(nextUntitled(this.app.store.doc.name));
     await this.clearRecoveryCopies();
   }
 
   /** Starts a new, empty assembly (an assembly is saved in a part file of its own kind). */
   async newAssembly() {
-    if (!(await this.confirmDiscard('start a new assembly'))) return;
+    if (!(await this.confirmDiscard($t('start a new assembly')))) return;
     this.app.loadDocument(newAssembly(nextUntitled(this.app.store.doc.name, 'Assembly'), this.app.settings.defaultUnits) as unknown as PartDocument, null);
     await this.clearRecoveryCopies();
   }
@@ -290,9 +291,9 @@ export class FileOps {
       if (documentVersion !== this.documentVersion) return false;
       if (conflict) {
         const choice = await showDialog({
-          title: 'Replace the saved part?', signal: app.documentSignal,
-          body: h('p', {}, `"${app.store.doc.name}" was saved ${conflict === 'tab' ? 'in another tab' : 'elsewhere (on another device, or by someone it is shared with)'} after you opened it here. Replace that version with yours, or keep both by saving yours as a copy?`),
-          buttons: [{ label: 'Cancel', value: 'cancel', left: true }, { label: 'Save as a copy', value: 'copy' }, { label: 'Replace', value: 'replace', danger: true }],
+          title: $t('Replace the saved part?'), signal: app.documentSignal,
+          body: h('p', {}, $t('"{0}" was saved {1} after you opened it here. Replace that version with yours, or keep both by saving yours as a copy?', app.store.doc.name, conflict === 'tab' ? $t('in another tab') : $t('elsewhere (on another device, or by someone it is shared with)'))),
+          buttons: [{ label: $t('Cancel'), value: 'cancel', left: true }, { label: $t('Save as a copy'), value: 'copy' }, { label: $t('Replace'), value: 'replace', danger: true }],
         });
         if (documentVersion !== this.documentVersion || (choice !== 'replace' && choice !== 'copy')) return false;
         if (choice === 'copy') {
@@ -313,22 +314,22 @@ export class FileOps {
       // A new cloud file can get a free name of its own: the part takes it.
       const fileName = isNew ? partFileName(saved) : '';
       const unchanged = revision === this.revision;
-      if (fileName && fileName !== app.store.doc.name) app.store.change('Rename part', (d) => { d.name = fileName; });
+      if (fileName && fileName !== app.store.doc.name) app.store.change($t('Rename part'), (d) => { d.name = fileName; });
       this.markSaved(unchanged ? this.revision : revision);
-      toast({ kind: 'success', message: `Saved to ${locationLabel(app.location)}`, timeout: 2500 });
+      toast({ kind: 'success', message: $t('Saved to {0}', locationLabel(app.location)), timeout: 2500 });
       if (saved.type === 'local' && !cloudAvailable()) {
-        maybeNudgeSignIn();
+        maybeNudgeSignIn(this.app);
       }
       return true;
     }).catch((e) => {
       // The work is still only in this tab: offer a copy on the device meanwhile,
       // or, where the file may not be changed, a copy of one's own.
-      const actions = [{ label: 'Download a copy', run: () => void this.exportAs('part') }];
+      const actions = [{ label: $t('Download a copy'), run: () => void this.exportAs('part') }];
       // Signed out (in another tab, say), Save As keeps it in this browser, as the message says.
-      if (isPermissionError(e) || (app.location?.type === 'cloud' && !cloudAvailable())) actions.unshift({ label: 'Save As...', run: () => void this.saveAs() });
+      if (isPermissionError(e) || (app.location?.type === 'cloud' && !cloudAvailable())) actions.unshift({ label: $t('Save As...'), run: () => void this.saveAs() });
       // Offline, the cloud cannot be reached at all, Save As included: this browser can keep it.
-      else if (isNetworkError(e)) actions.unshift({ label: 'Save in this browser', run: () => void this.saveInBrowser() });
-      toast({ kind: 'error', title: 'Could not save', message: storageError(e), actions, timeout: 15000 });
+      else if (isNetworkError(e)) actions.unshift({ label: $t('Save in this browser'), run: () => void this.saveInBrowser() });
+      toast({ kind: 'error', title: $t('Could not save'), message: storageError(e), actions, timeout: 15000 });
       return false;
     });
     this.queuedSave = { documentVersion, result };
@@ -349,9 +350,9 @@ export class FileOps {
         if (documentVersion !== this.documentVersion) return;
         this.setLocation(location, null);
         this.markSaved(revision);
-        toast({ kind: 'success', message: `Saved in this browser. Once you are online again, Save As puts "${doc.name}" back in your Puter cloud.`, timeout: 9000 });
+        toast({ kind: 'success', message: $t('Saved in this browser. Once you are online again, Save As puts "{0}" back in your Puter cloud.', doc.name), timeout: 9000 });
       } catch (e) {
-        toast({ kind: 'error', title: 'Could not save', message: storageError(e), actions: [{ label: 'Download a copy', run: () => void this.exportAs('part') }], timeout: 15000 });
+        toast({ kind: 'error', title: $t('Could not save'), message: storageError(e), actions: [{ label: $t('Download a copy'), run: () => void this.exportAs('part') }], timeout: 15000 });
       }
     });
   }
@@ -388,7 +389,7 @@ export class FileOps {
     const documentVersion = this.documentVersion;
     // Puter's save dialog asks for the name itself, starting from the part's.
     const picker = cloudAvailable() && !!puter()?.ui?.showSaveFilePicker;
-    const name = picker ? app.store.doc.name : await promptDialog('Save As', 'Part name', app.store.doc.name, (v) => (v.trim() ? null : 'Enter a name'), app.documentSignal);
+    const name = picker ? app.store.doc.name : await promptDialog($t('Save As'), $t('Part name'), app.store.doc.name, (v) => (v.trim() ? null : $t('Enter a name')), app.documentSignal);
     if (name == null || documentVersion !== this.documentVersion) return;
     return this.fileOperation(async () => {
       if (documentVersion !== this.documentVersion) return;
@@ -396,7 +397,7 @@ export class FileOps {
       // its discard snapshot cannot later restore the pre-save name/content.
       if (app.sketchEditor) app.exitSketch(true);
       const clean = safeName(name);
-      const rename = (to: string) => app.store.change('Rename part', (doc) => { doc.name = to; });
+      const rename = (to: string) => app.store.change($t('Rename part'), (doc) => { doc.name = to; });
       if (picker && cloudAvailable()) {
         const revision = this.revision;
         // null when the user cancels the picker; undefined when it failed (save to Parts instead).
@@ -411,7 +412,7 @@ export class FileOps {
           rename(fileName);
           this.setLocation(picked.location, picked.version);
           this.markSaved(unchanged ? this.revision : revision);
-          toast({ kind: 'success', message: `Saved to ${locationLabel(picked.location)}` });
+          toast({ kind: 'success', message: $t('Saved to {0}', locationLabel(picked.location)) });
           return;
         }
       }
@@ -425,10 +426,10 @@ export class FileOps {
         rename(partFileName(saved) || clean);
         this.setLocation(saved, version);
         this.markSaved(unchanged ? this.revision : revision);
-        toast({ kind: 'success', message: `Saved to ${locationLabel(saved)}`, timeout: 2500 });
-        if (saved.type === 'local' && !cloudAvailable()) maybeNudgeSignIn();
+        toast({ kind: 'success', message: $t('Saved to {0}', locationLabel(saved)), timeout: 2500 });
+        if (saved.type === 'local' && !cloudAvailable()) maybeNudgeSignIn(this.app);
       } catch (e) {
-        toast({ kind: 'error', title: 'Could not save', message: storageError(e), actions: [{ label: 'Download a copy', run: () => void this.exportAs('part') }], timeout: 15000 });
+        toast({ kind: 'error', title: $t('Could not save'), message: storageError(e), actions: [{ label: $t('Download a copy'), run: () => void this.exportAs('part') }], timeout: 15000 });
       }
     });
   }
@@ -447,7 +448,7 @@ export class FileOps {
     let read: { text: string; version: FileVersion | null };
     // A large part or a slow connection: say what is happening.
     let reading: (() => void) | null = null;
-    const slow = setTimeout(() => { reading = toast({ message: `Opening "${name || 'the part'}"...`, timeout: 0 }); }, 600);
+    const slow = setTimeout(() => { reading = toast({ message: $t('Opening "{0}"...', name || $t('the part')), timeout: 0 }); }, 600);
     try {
       read = await loadPart(loc);
     } catch (e) {
@@ -457,10 +458,10 @@ export class FileOps {
       // A part kept in this browser whose file is gone leaves the parts lists too.
       if (missing && loc.type === 'local') void deletePart(loc).catch(() => {});
       // A recent cloud part chosen while signed out opens after signing in.
-      const signInFirst = loc.type === 'cloud' && !cloudAvailable() && !!puter();
+      const signInFirst = loc.type === 'cloud' && !cloudAvailable();
       toast({
-        kind: 'error', title: 'Could not open the part', message: missing ? `"${name || 'The part'}" no longer exists. It may have been moved or deleted.` : storageError(e),
-        actions: signInFirst ? [{ label: 'Sign in', primary: true, run: () => void doSignIn(this.app).then((ok) => { if (ok) void this.openLocation(loc, name); }) }] : undefined,
+        kind: 'error', title: $t('Could not open the part'), message: missing ? $t('"{0}" no longer exists. It may have been moved or deleted.', name || $t('The part')) : storageError(e),
+        actions: signInFirst ? [{ label: $t('Sign in'), primary: true, run: () => void doSignIn(this.app).then((ok) => { if (ok) void this.openLocation(loc, name); }) }] : undefined,
         timeout: signInFirst ? 9000 : undefined,
       });
       return;
@@ -491,7 +492,7 @@ export class FileOps {
   /** Reads a part file and, only if it is one, asks about unsaved changes and opens it. */
   private async openPartText(text: string, loc: Location | null, name: string | undefined, signal: AbortSignal, version: FileVersion | null = null): Promise<boolean> {
     const doc = parsePart(text);
-    if (!doc || !(await this.confirmDiscard('open another part', signal)) || signal.aborted) return false;
+    if (!doc || !(await this.confirmDiscard($t('open another part'), signal)) || signal.aborted) return false;
     this.openDoc(doc, loc, name, version);
     return true;
   }
@@ -503,7 +504,7 @@ export class FileOps {
     let cloudError = '';
     // A slow connection can hold the dialog back for a while: say why nothing opens yet.
     let loaded: (() => void) | null = null;
-    const slow = setTimeout(() => { loaded = toast({ message: 'Loading your parts...', timeout: 0 }); }, 400);
+    const slow = setTimeout(() => { loaded = toast({ message: $t('Loading your parts...'), timeout: 0 }); }, 400);
     const entries = await listParts((e) => { cloudError = storageError(e); });
     clearTimeout(slow);
     (loaded as (() => void) | null)?.();
@@ -512,7 +513,7 @@ export class FileOps {
     const list = h('div', { class: 'file-list', role: 'list' });
     const showEmpty = () => {
       list.removeAttribute('role');
-      list.replaceChildren(h('p', {}, cloudError ? 'No parts saved in this browser.' : cloudAvailable() ? 'No saved parts yet.' : 'No parts saved in this browser yet. Sign in to Puter to keep parts in your cloud storage.'));
+      list.replaceChildren(h('p', {}, cloudError ? $t('No parts saved in this browser.') : cloudAvailable() ? $t('No saved parts yet.') : $t('No parts saved in this browser yet. Sign in to Puter to keep parts in your cloud storage.')));
     };
     let chosen: FileEntry | null = null;
     let close: ((v: string | null) => void) | null = null;
@@ -522,16 +523,16 @@ export class FileOps {
       const b = h('button', { class: 'file-item', type: 'button' },
         e.location.type === 'cloud' ? iconCloud() : iconDevice(),
         h('span', { class: 'txt' }, h('span', { class: 'n' }, e.name), h('span', { class: 'meta' }, `${locationLabel(e.location)}  ${e.modified ? new Date(e.modified).toLocaleString() : ''}`)));
-      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Delete ${e.name}`, title: 'Delete' }, icon('trash', 16));
+      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('Delete {0}', e.name), title: $t('Delete') }, icon('trash', 16));
       const row = h('div', { class: 'file-row', role: 'listitem' }, b, del);
       const remove = async () => {
-        if (!(await confirmDialog('Delete part', `Delete "${e.name}"? ${e.location.type === 'cloud' ? 'It will be moved to your Puter Trash.' : 'This cannot be undone.'}`, 'Delete', true))) return;
+        if (!(await confirmDialog($t('Delete part'), $t('Delete "{0}"? {1}', e.name, e.location.type === 'cloud' ? $t('It will be moved to your Puter Trash.') : $t('This cannot be undone.')), $t('Delete'), true))) return;
         try {
           await deletePart(e.location);
           row.remove();
           if (!list.childElementCount) showEmpty();
         } catch (err) {
-          toast({ kind: 'error', title: 'Could not delete the part', message: storageError(err) });
+          toast({ kind: 'error', title: $t('Could not delete the part'), message: storageError(err) });
         }
       };
       b.addEventListener('click', () => done(e));
@@ -539,37 +540,37 @@ export class FileOps {
       del.addEventListener('click', () => void remove());
       list.append(row);
     }
-    const body = h('div', {}, cloudError ? h('p', { role: 'alert' }, `Your cloud parts could not be listed: ${cloudError}`) : null, list);
+    const body = h('div', {}, cloudError ? h('p', { role: 'alert' }, $t('Your cloud parts could not be listed: {0}', cloudError)) : null, list);
     let sharedChosen: { readOnly: boolean } | null = null;
     if (cloudAvailable()) {
-      const shared = h('div', { class: 'file-list', role: 'list', 'aria-busy': 'true' }, h('p', { class: 'field-label' }, 'Loading...'));
-      body.append(h('h3', { class: 'file-section' }, 'Shared with me'), shared);
+      const shared = h('div', { class: 'file-list', role: 'list', 'aria-busy': 'true' }, h('p', { class: 'field-label' }, $t('Loading...')));
+      body.append(h('h3', { class: 'file-section' }, $t('Shared with me')), shared);
       void sharedWithMe().catch((e) => e as Error).then((items) => {
         shared.removeAttribute('aria-busy');
         shared.replaceChildren();
         if (!Array.isArray(items)) {
           shared.removeAttribute('role');
-          shared.append(h('p', { role: 'alert' }, `Could not load the parts shared with you: ${storageError(items)}`));
+          shared.append(h('p', { role: 'alert' }, $t('Could not load the parts shared with you: {0}', storageError(items))));
           return;
         }
         if (!items.length) {
           shared.removeAttribute('role');
-          shared.append(h('p', { class: 'field-label' }, 'Nothing has been shared with you yet.'));
+          shared.append(h('p', { class: 'field-label' }, $t('Nothing has been shared with you yet.')));
         }
         for (const e of items) {
           const readOnly = e.mode === 'read';
           const b = h('button', { class: 'file-item', type: 'button' },
             h('span', { 'aria-hidden': 'true', style: { color: 'var(--text-3)' } }, icon('users', 18)),
-            h('span', { class: 'txt' }, h('span', { class: 'n' }, e.name), h('span', { class: 'meta' }, [e.owner ? `From ${e.owner}` : '', readOnly ? 'View only' : 'Can edit', e.modified ? new Date(e.modified).toLocaleString() : ''].filter(Boolean).join(' · '))));
+            h('span', { class: 'txt' }, h('span', { class: 'n' }, e.name), h('span', { class: 'meta' }, [e.owner ? $t('From {0}', e.owner) : '', readOnly ? $t('View only') : $t('Can edit'), e.modified ? new Date(e.modified).toLocaleString() : ''].filter(Boolean).join(' · '))));
           b.addEventListener('click', () => { sharedChosen = { readOnly }; done(e); });
           shared.append(h('div', { class: 'file-row', role: 'listitem' }, b));
         }
       });
     }
-    const buttons: { label: string; value: string; primary?: boolean; left?: boolean }[] = [{ label: 'From device...', value: 'device', left: true }];
-    if (cloudAvailable() && puter()?.ui?.showOpenFilePicker) buttons.push({ label: 'Browse Puter...', value: 'browse', left: true });
-    buttons.push({ label: 'Cancel', value: 'cancel' });
-    const v = await showDialog({ title: 'Open', signal, body, buttons, wide: true, onReady: (c) => { close = c; } });
+    const buttons: { label: string; value: string; primary?: boolean; left?: boolean }[] = [{ label: $t('From device...'), value: 'device', left: true }];
+    if (cloudAvailable() && puter()?.ui?.showOpenFilePicker) buttons.push({ label: $t('Browse Puter...'), value: 'browse', left: true });
+    buttons.push({ label: $t('Cancel'), value: 'cancel' });
+    const v = await showDialog({ title: $t('Open'), signal, body, buttons, wide: true, onReady: (c) => { close = c; } });
     if (signal.aborted) return;
     if (v === 'open' && chosen) {
       const c = chosen as FileEntry;
@@ -590,12 +591,12 @@ export class FileOps {
     try {
       text = await loadText(e.location);
     } catch (err) {
-      toast({ kind: 'error', title: 'Could not open the part', message: storageError(err) });
+      toast({ kind: 'error', title: $t('Could not open the part'), message: storageError(err) });
       return;
     }
     // Read and checked first: a file that cannot be opened leaves the current part alone.
     if (signal.aborted || !(await this.openPartText(text, null, e.name, signal))) return;
-    toast({ message: `"${e.name}" is shared with you as view only. Saving keeps your own copy.`, timeout: 6000 });
+    toast({ message: $t('"{0}" is shared with you as view only. Saving keeps your own copy.', e.name), timeout: 6000 });
   }
 
   async openFromDevice(signal = this.beginOpen()) {
@@ -632,7 +633,7 @@ export class FileOps {
     // Any file can be picked (iPhone and iPad, or All Files): only models are imported.
     if (!isStepFile(file.name) && !isIgesFile(file.name) && !isSolidWorksFile(file.name)) {
       const part = file.name.toLowerCase().endsWith(EXT);
-      toast({ kind: 'error', title: 'Import failed', message: `${file.name} is not a STEP file (.step, .stp), an IGES file (.igs, .iges) or a SolidWorks part (.sldprt).${part ? ' To work on a part file, open it with Open.' : ''}`, timeout: 8000 });
+      toast({ kind: 'error', title: $t('Import failed'), message: $t('{0} is not a STEP file (.step, .stp), an IGES file (.igs, .iges) or a SolidWorks part (.sldprt).{1}', file.name, part ? $t(' To work on a part file, open it with Open.') : ''), timeout: 8000 });
       return;
     }
     if (tooLarge(file.size, file.name)) return;
@@ -663,32 +664,32 @@ export class FileOps {
     const solidWorks = isSolidWorksFile(fileName);
     const iges = isIgesFile(fileName);
     // Checked first: a file that cannot be opened leaves the current part alone.
-    if (!step.trim()) { toast({ kind: 'error', title: 'Could not open the file', message: `${fileName} is empty.` }); return; }
-    const err = await app.kernel.checkImport(step).catch((e) => (e as Error).message);
+    if (!step.trim()) { toast({ kind: 'error', title: $t('Could not open the file'), message: $t('{0} is empty.', fileName) }); return; }
+    const err = await app.kernel.checkImport(step).catch((e) => $data((e as Error).message));
     if (signal.aborted) return;
-    if (err) { toast({ kind: 'error', title: solidWorks ? 'Could not open the SolidWorks part' : iges ? 'Could not open the IGES file' : 'Could not open the STEP file', message: err }); return; }
-    if (!(await this.confirmDiscard('open another part', signal)) || signal.aborted) return;
-    const doc = newDocument(safeName(fileName.replace(/\.[^.]+$/, '')) || 'Part1', app.settings.defaultUnits);
+    if (err) { toast({ kind: 'error', title: solidWorks ? $t('Could not open the SolidWorks part') : iges ? $t('Could not open the IGES file') : $t('Could not open the STEP file'), message: err }); return; }
+    if (!(await this.confirmDiscard($t('open another part'), signal)) || signal.aborted) return;
+    const doc = newDocument(safeName(fileName.replace(/\.[^.]+$/, '')) || $t('Part1'), app.settings.defaultUnits);
     const blobId = newBlobId(doc);
     doc.blobs[blobId] = step;
     doc.features.push({ id: allocateId(doc), name: defaultName(doc, 'import'), type: 'import', format: 'step', blob: blobId, fileName });
     app.loadDocument(doc, null);
     app.store.dirty = true;
-    toast({ kind: 'success', message: solidWorks ? `Opened ${fileName}. SolidWorks feature history is not included: the part is one solid body to build on.` : `Opened ${fileName} as a new part.`, timeout: solidWorks ? 7000 : undefined });
+    toast({ kind: 'success', message: solidWorks ? $t('Opened {0}. SolidWorks feature history is not included: the part is one solid body to build on.', fileName) : $t('Opened {0} as a new part.', fileName), timeout: solidWorks ? 7000 : undefined });
   }
 
   /** Converts a SolidWorks part to STEP in the geometry worker; null after reporting a failure. */
   private async convertSolidWorks(data: Uint8Array, fileName: string): Promise<string | null> {
     if (tooLarge(data.length, fileName)) return null;
-    const done = toast({ message: `Reading ${fileName}...`, timeout: 0 });
+    const done = toast({ message: $t('Reading {0}...', fileName), timeout: 0 });
     try {
       const r = await this.app.kernel.convertSolidWorks(data, fileName);
       if (r.skipped) {
-        toast({ kind: 'warning', message: `${r.skipped} ${r.skipped === 1 ? 'face' : 'faces'} of ${fileName} could not be converted, so the body may not be a closed solid.`, timeout: 9000 });
+        toast({ kind: 'warning', message: $t('{0} {1} of {2} could not be converted, so the body may not be a closed solid.', r.skipped, r.skipped === 1 ? 'face' : 'faces', fileName), timeout: 9000 });
       }
       return r.step;
     } catch (e) {
-      toast({ kind: 'error', title: 'Could not open the SolidWorks file', message: (e as Error).message });
+      toast({ kind: 'error', title: $t('Could not open the SolidWorks file'), message: $data((e as Error).message) });
       return null;
     } finally {
       done();
@@ -697,15 +698,15 @@ export class FileOps {
 
   /** Converts an IGES file to STEP in the geometry worker; null after reporting a failure. */
   private async convertIges(text: string, fileName: string): Promise<string | null> {
-    if (!text.trim()) { toast({ kind: 'error', title: 'Could not read the IGES file', message: `${fileName} is empty.` }); return null; }
-    const done = toast({ message: `Reading ${fileName}...`, timeout: 0 });
+    if (!text.trim()) { toast({ kind: 'error', title: $t('Could not read the IGES file'), message: $t('{0} is empty.', fileName) }); return null; }
+    const done = toast({ message: $t('Reading {0}...', fileName), timeout: 0 });
     try {
       const r = await this.app.kernel.convertIges(text, fileName.replace(/\.[^.]+$/, ''));
       const warning = igesWarning(r, fileName);
       if (warning) toast({ kind: 'warning', message: warning, timeout: 9000 });
       return r.step;
     } catch (e) {
-      toast({ kind: 'error', title: 'Could not read the IGES file', message: (e as Error).message });
+      toast({ kind: 'error', title: $t('Could not read the IGES file'), message: $data((e as Error).message) });
       return null;
     } finally {
       done();
@@ -716,10 +717,10 @@ export class FileOps {
     const app = this.app;
     const documentVersion = this.documentVersion;
     if (tooLarge(text.length, 'x.step')) return;
-    if (!text.trim()) { toast({ kind: 'error', title: 'Import failed', message: `${fileName} is empty.` }); return; }
-    const err = await app.kernel.checkImport(text).catch((e) => (e as Error).message);
+    if (!text.trim()) { toast({ kind: 'error', title: $t('Import failed'), message: $t('{0} is empty.', fileName) }); return; }
+    const err = await app.kernel.checkImport(text).catch((e) => $data((e as Error).message));
     if (documentVersion !== this.documentVersion || signal.aborted) return;
-    if (err) { toast({ kind: 'error', title: 'Import failed', message: err }); return; }
+    if (err) { toast({ kind: 'error', title: $t('Import failed'), message: err }); return; }
     // Finish an open sketch first, as feature commands do: discarding its
     // changes later would otherwise take the imported body with them.
     if (app.sketchEditor) app.exitSketch(true);
@@ -729,7 +730,7 @@ export class FileOps {
     const f: ImportFeature = { id, name: defaultName(app.store.doc, 'import'), type: 'import', format: 'step', blob: blobId, fileName };
     app.insertFeature(f);
     setTimeout(() => { if (documentVersion === this.documentVersion) app.viewport.zoomToFit(); }, 300);
-    toast({ kind: 'success', message: `Imported ${fileName}` });
+    toast({ kind: 'success', message: $t('Imported {0}', fileName) });
   }
 
   async exportAs(format: 'step' | 'iges' | 'stl' | 'part') {
@@ -745,7 +746,7 @@ export class FileOps {
       // it, and the kernel exports what it shows. Finish the sketch as Save
       // does; an open feature may still have values it would refuse.
       if (app.panel?.editingId) {
-        toast({ kind: 'warning', message: `Close ${app.panel.title} before exporting: the part is rolled back to the feature being edited.` });
+        toast({ kind: 'warning', message: $t('Close {0} before exporting: the part is rolled back to the feature being edited.', app.panel.title) });
         return;
       }
       if (app.sketchEditor) app.exitSketch(true);
@@ -753,19 +754,19 @@ export class FileOps {
       // must be built first, or the file has the old geometry.
       await app.whenBuilt();
       if (documentVersion !== this.documentVersion) return;
-      if (!app.bbox) { toast({ kind: 'warning', message: 'There is no geometry to export yet.' }); return; }
+      if (!app.bbox) { toast({ kind: 'warning', message: $t('There is no geometry to export yet.') }); return; }
       const data = await app.kernel.exportFile(format, Math.max(1, app.settings.quality), app.store.doc.name);
       if (documentVersion !== this.documentVersion) return;
       const blob = new Blob([data as BlobPart], { type: format === 'step' ? 'model/step' : format === 'iges' ? 'model/iges' : 'model/stl' });
 
       download(blob, `${name}.${format === 'iges' ? 'igs' : format}`);
       // Surface bodies (listed after the solid's faces) are not in an STL file.
-      if (format === 'stl' && app.faces.at(-1)?.body) toast({ kind: 'warning', message: 'The surface bodies are not in the STL file: STL holds solids only. Export STEP to keep them.', timeout: 9000 });
+      if (format === 'stl' && app.faces.at(-1)?.body) toast({ kind: 'warning', message: $t('The surface bodies are not in the STL file: STL holds solids only. Export STEP to keep them.'), timeout: 9000 });
       // The file has what the model shows: say so when the rollback bar leaves features out.
       const left = app.store.doc.features.length - app.store.builtCount;
-      if (left > 0) toast({ kind: 'warning', message: `The part is rolled back, so the ${left === 1 ? 'feature' : `${left} features`} below the rollback bar ${left === 1 ? 'is' : 'are'} not in the exported file. Move the rollback bar to the end to export the whole part.`, timeout: 9000 });
+      if (left > 0) toast({ kind: 'warning', message: $t('The part is rolled back, so the {0} below the rollback bar {1} not in the exported file. Move the rollback bar to the end to export the whole part.', left === 1 ? 'feature' : `${left} features`, left === 1 ? 'is' : 'are'), timeout: 9000 });
     } catch (e) {
-      if (documentVersion === this.documentVersion) toast({ kind: 'error', title: 'Export failed', message: (e as Error).message });
+      if (documentVersion === this.documentVersion) toast({ kind: 'error', title: $t('Export failed'), message: $data((e as Error).message) });
     }
   }
 
@@ -773,7 +774,7 @@ export class FileOps {
   async rename(given?: string) {
     const app = this.app;
     const documentVersion = this.documentVersion;
-    const name = given ?? await promptDialog('Rename part', 'Part name', app.store.doc.name, (v) => (v.trim() ? null : 'Enter a name'), app.documentSignal);
+    const name = given ?? await promptDialog($t('Rename part'), $t('Part name'), app.store.doc.name, (v) => (v.trim() ? null : $t('Enter a name')), app.documentSignal);
     if (name == null || documentVersion !== this.documentVersion) return;
     return this.fileOperation(async () => {
       if (documentVersion !== this.documentVersion) return;
@@ -794,7 +795,7 @@ export class FileOps {
             // Puter's rename answers 'conflict' (its writes and moves, 'item_with_same_name_exists').
             const code = (e as { code?: string } | null)?.code;
             const taken = code === 'conflict' || code === 'item_with_same_name_exists';
-            toast({ kind: 'error', title: 'Could not rename the part', message: taken ? `A file named "${clean}${EXT}" already exists in this folder. Choose another name.` : storageError(e) });
+            toast({ kind: 'error', title: $t('Could not rename the part'), message: taken ? $t('A file named "{0}{1}" already exists in this folder. Choose another name.', clean, EXT) : storageError(e) });
           }
           return;
         }
@@ -808,7 +809,7 @@ export class FileOps {
         // A sketch opened while the file was renamed is finished too.
         if (app.sketchEditor) app.exitSketch(true);
       }
-      if (app.store.doc.name !== clean) app.store.change('Rename part', (doc) => { doc.name = clean; });
+      if (app.store.doc.name !== clean) app.store.change($t('Rename part'), (doc) => { doc.name = clean; });
     });
   }
 
@@ -898,9 +899,9 @@ export class FileOps {
           const newer = await this.savedAfter(data.location, data.version ?? null, data.savedAt);
           if (!canRecover()) return false;
           const v = await showDialog({
-            title: 'Recover unsaved work?', signal: controller.signal,
-            body: h('p', {}, `Parametric found unsaved changes to "${data.doc.name}" from ${when}. ${newer ? 'The part was saved again after these changes, so they are restored as a new, unsaved copy and that saved version stays as it is. ' : ''}Do you want to restore them?`),
-            buttons: [{ label: 'Discard', value: 'discard' }, { label: 'Restore', value: 'restore', primary: true }],
+            title: $t('Recover unsaved work?'), signal: controller.signal,
+            body: h('p', {}, $t('Parametric found unsaved changes to "{0}" from {1}. {2}Do you want to restore them?', data.doc.name, when, newer ? $t('The part was saved again after these changes, so they are restored as a new, unsaved copy and that saved version stays as it is. ') : '')),
+            buttons: [{ label: $t('Discard'), value: 'discard' }, { label: $t('Restore'), value: 'restore', primary: true }],
           });
           if (!canRecover()) return false;
           if (v === 'restore') {
@@ -908,7 +909,7 @@ export class FileOps {
             try {
               doc = parseAnyDocument(JSON.stringify(data.doc)) as PartDocument;
             } catch (e) {
-              toast({ kind: 'error', message: (e as Error).message });
+              toast({ kind: 'error', message: $data((e as Error).message) });
               await removeRecovery(file);
               continue;
             }
@@ -962,7 +963,7 @@ export class FileOps {
       if (asking) return;
       asking = true;
       try {
-        if (await this.confirmDiscard('close Parametric')) p.exit!();
+        if (await this.confirmDiscard($t('close Parametric'))) p.exit!();
       } finally {
         asking = false;
       }
@@ -1014,15 +1015,15 @@ function tooLarge(size: number, fileName: string): boolean {
   const iges = isIgesFile(fileName);
   const solidWorks = isSolidWorksFile(fileName);
   if (size <= (step || iges ? STEP_LIMIT : solidWorks ? SOLIDWORKS_LIMIT : PART_LIMIT)) return false;
-  toast({ kind: 'error', message: step ? 'This STEP file is too large to import (60 MB limit).' : iges ? 'This IGES file is too large to import (60 MB limit).' : solidWorks ? 'This SolidWorks file is too large to open (200 MB limit).' : 'This file is too large to open as a part (200 MB limit).' });
+  toast({ kind: 'error', message: step ? $t('This STEP file is too large to import (60 MB limit).') : iges ? $t('This IGES file is too large to import (60 MB limit).') : solidWorks ? $t('This SolidWorks file is too large to open (200 MB limit).') : $t('This file is too large to open as a part (200 MB limit).') });
   return true;
 }
 
 /** What an IGES import left out or could not close into solids, or null when it read everything. */
 export function igesWarning(r: { skipped: number; solids: number; sheets: number }, fileName: string): string | null {
   const notes: string[] = [];
-  if (r.skipped) notes.push(`${r.skipped} ${r.skipped === 1 ? 'surface' : 'surfaces'} of ${fileName} could not be read.`);
-  if (r.sheets) notes.push(r.solids ? `Some surfaces of ${fileName} do not close into a solid, so they are imported as surfaces.` : `The surfaces of ${fileName} do not close into a solid, so they are imported as surfaces.`);
+  if (r.skipped) notes.push($t('{0} {1} of {2} could not be read.', r.skipped, r.skipped === 1 ? 'surface' : 'surfaces', fileName));
+  if (r.sheets) notes.push(r.solids ? $t('Some surfaces of {0} do not close into a solid, so they are imported as surfaces.', fileName) : $t('The surfaces of {0} do not close into a solid, so they are imported as surfaces.', fileName));
   return notes.length ? notes.join(' ') : null;
 }
 
@@ -1040,7 +1041,7 @@ function parsePart(text: string): PartDocument | null {
     // An assembly opens as well: the app switches to assembly mode for it.
     return parseAnyDocument(text) as PartDocument;
   } catch (e) {
-    toast({ kind: 'error', title: 'Could not open the part', message: (e as Error).message });
+    toast({ kind: 'error', title: $t('Could not open the part'), message: $data((e as Error).message) });
     return null;
   }
 }
@@ -1054,7 +1055,7 @@ const untitledCounts: Record<string, number> = { Part: 1, Assembly: 0 };
 function nextUntitled(current: string, prefix: 'Part' | 'Assembly' = 'Part'): string {
   const taken = new Set([current, ...recentParts().map((r) => r.name), ...localPartNames()].map((n) => n.toLowerCase()));
   let name: string;
-  do name = `${prefix}${++untitledCounts[prefix]}`; while (taken.has(name.toLowerCase()));
+  do name = `${$tc('name', prefix)}${++untitledCounts[prefix]}`; while (taken.has(name.toLowerCase()));
   return name;
 }
 
@@ -1062,12 +1063,12 @@ const iconCloud = () => h('span', { 'aria-hidden': 'true', style: { color: 'var(
 const iconDevice = () => h('span', { 'aria-hidden': 'true', style: { color: 'var(--text-3)' } }, icon('device', 18));
 
 let nudged = false;
-function maybeNudgeSignIn() {
-  if (nudged || !puter()) return;
+function maybeNudgeSignIn(app: App) {
+  if (nudged) return;
   nudged = true;
   toast({
-    message: 'Saved in this browser only. Sign in to Puter to keep your parts in the cloud and open them anywhere.',
-    actions: [{ label: 'Sign in', primary: true, run: () => void signIn().catch((e) => toast({ kind: 'error', message: (e as Error).message })) }],
+    message: $t('Saved in this browser only. Sign in to Puter to keep your parts in the cloud and open them anywhere.'),
+    actions: [{ label: $t('Sign in'), primary: true, run: () => void doSignIn(app) }],
     timeout: 9000,
   });
 }

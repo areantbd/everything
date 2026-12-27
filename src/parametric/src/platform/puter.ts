@@ -1,3 +1,4 @@
+import { $t } from '../i18n';
 // Every Puter SDK call goes through this module so the app works the same
 // with or without Puter (signed out, offline, or in tests).
 
@@ -64,16 +65,64 @@ function invalidateQueuedKVWrites() {
   accountGeneration++;
 }
 
-/** Waits briefly for the SDK script (loaded with defer) and returns it or null. */
-export async function loadPuter(timeoutMs = 5000): Promise<PuterSDK | null> {
-  if (sdk) return sdk;
-  const start = Date.now();
-  // index.html marks a script that could not be loaded (offline, blocked): nothing will arrive.
-  const failed = () => !!(window as { __puterFailed?: boolean }).__puterFailed;
-  while (typeof window !== 'undefined' && !window.puter && !failed() && Date.now() - start < timeoutMs) {
-    await new Promise((r) => setTimeout(r, 40));
+const SDK_URL = 'https://js.puter.com/v2/';
+const USED_KEY = 'parametric:uses-puter';
+
+/**
+ * Whether to load the SDK at the start: only where Puter is already in use,
+ * that is in a window or tab the Puter desktop opened, or in a browser that
+ * signed in before. Anywhere else nothing is requested from Puter until the
+ * person signs in.
+ */
+export function puterWanted(): boolean {
+  try {
+    if ([...new URLSearchParams(location.search).keys()].some((k) => k.startsWith('puter.'))) return true;
+    return localStorage.getItem(USED_KEY) === '1' || !!localStorage.getItem('puter.auth.token');
+  } catch {
+    return false;
   }
-  sdk = typeof window !== 'undefined' && window.puter ? window.puter : null;
+}
+
+/** Remembers in this browser whether the person uses Puter here. */
+function rememberPuter(used: boolean) {
+  try {
+    if (used) localStorage.setItem(USED_KEY, '1');
+    else localStorage.removeItem(USED_KEY);
+  } catch {
+    /* the SDK then loads again at the next sign-in */
+  }
+}
+
+/** Loads the SDK script; resolves to false when it fails or takes longer than `timeoutMs`. */
+function loadScript(timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    // A deployment may still have the tag in its index.html.
+    let el = document.querySelector<HTMLScriptElement>(`script[src^="${SDK_URL}"]`);
+    if (!el) {
+      el = document.createElement('script');
+      el.src = SDK_URL;
+      el.async = true;
+    }
+    const script = el;
+    const timer = setTimeout(() => resolve(false), timeoutMs);
+    const done = (ok: boolean) => () => {
+      clearTimeout(timer);
+      // A failed load leaves nothing behind, so the next request tries again.
+      if (!ok) script.remove();
+      resolve(ok);
+    };
+    script.addEventListener('load', done(true), { once: true });
+    script.addEventListener('error', done(false), { once: true });
+    if (!script.isConnected) document.head.append(script);
+  });
+}
+
+/** Loads the SDK where it is wanted (at the start, or `asked` for by signing in) and returns it or null. */
+export async function loadPuter(timeoutMs = 5000, asked = false): Promise<PuterSDK | null> {
+  if (sdk) return sdk;
+  if (typeof window === 'undefined') return null;
+  if (!window.puter && (asked || puterWanted()) && typeof document !== 'undefined' && navigator.onLine !== false) await loadScript(timeoutMs);
+  sdk = window.puter ?? null;
   return sdk;
 }
 
@@ -145,7 +194,9 @@ export async function getProfilePicture(): Promise<string | null> {
 }
 
 export async function signIn(): Promise<boolean> {
-  if (!sdk) throw new Error('Puter is not available right now. Check your connection and try again.');
+  // Asked for by the person: nothing was requested from Puter before.
+  if (!sdk) await loadPuter(20_000, true);
+  if (!sdk) throw new Error($t('Puter is not available right now. Check your connection and try again.'));
   invalidateQueuedKVWrites();
   pictureCache = null;
   try {
@@ -153,10 +204,12 @@ export async function signIn(): Promise<boolean> {
   } catch (e) {
     const code = (e as { error?: string })?.error;
     if (code === 'auth_window_closed') return false;
-    if (code === 'popup_blocked') throw new Error('The sign-in window was blocked. Allow pop-ups for this site and try again.');
+    if (code === 'popup_blocked') throw new Error($t('The sign-in window was blocked. Allow pop-ups for this site and try again.'));
     throw e;
   }
-  return isSignedIn();
+  const ok = isSignedIn();
+  if (ok) rememberPuter(true);
+  return ok;
 }
 
 /** The account changed without signIn or signOut (puter.js's <puter-user-menu>): drops what belonged to the previous one. */
@@ -170,6 +223,7 @@ export async function signOut(): Promise<void> {
   invalidateQueuedKVWrites();
   pictureCache = null;
   await sdk.auth.signOut();
+  rememberPuter(false);
 }
 
 /** True when an error from puter.fs means the path does not exist. */
@@ -202,14 +256,14 @@ export function isNetworkError(err: unknown): boolean {
 /** Human readable error text for storage failures. */
 export function storageError(err: unknown): string {
   const e = err as { code?: string; message?: string; status?: number; name?: string };
-  if (e?.code === 'storage_limit_reached' || e?.status === 413) return 'Your Puter storage is full. Free up space or upgrade your plan, then save again.';
-  if (e?.status === 429 || e?.code === 'too_many_requests') return 'Too many requests right now. Wait a moment and try again.';
-  if (isPermissionError(err)) return 'You do not have permission to change this file (it may be shared with you as view only). Save your own copy with Save As.';
-  if (e?.code === 'request_timeout') return 'Puter took too long to answer. Check your connection and try again.';
-  if (isNetworkError(err)) return 'Puter could not be reached. Check your connection and try again.';
-  if (e?.status === 401) return 'Your Puter session has ended. Sign in again, then try again.';
-  if (e?.name === 'QuotaExceededError') return 'This browser has run out of storage space for parts. Delete parts you no longer need, download this one, or sign in to save it to your Puter cloud.';
-  return e?.message || 'Something went wrong while talking to Puter.';
+  if (e?.code === 'storage_limit_reached' || e?.status === 413) return $t('Your Puter storage is full. Free up space or upgrade your plan, then save again.');
+  if (e?.status === 429 || e?.code === 'too_many_requests') return $t('Too many requests right now. Wait a moment and try again.');
+  if (isPermissionError(err)) return $t('You do not have permission to change this file (it may be shared with you as view only). Save your own copy with Save As.');
+  if (e?.code === 'request_timeout') return $t('Puter took too long to answer. Check your connection and try again.');
+  if (isNetworkError(err)) return $t('Puter could not be reached. Check your connection and try again.');
+  if (e?.status === 401) return $t('Your Puter session has ended. Sign in again, then try again.');
+  if (e?.name === 'QuotaExceededError') return $t('This browser has run out of storage space for parts. Delete parts you no longer need, download this one, or sign in to save it to your Puter cloud.');
+  return e?.message || $t('Something went wrong while talking to Puter.');
 }
 
 /** Puter timestamps are Unix seconds; normalise to milliseconds. */

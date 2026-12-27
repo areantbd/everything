@@ -1,12 +1,14 @@
 // The application hub: document store, geometry worker, renderer, viewport,
 // selection, PropertyManager panels, sketch mode and the rebuild loop.
 
+import { $data, $t, type LanguageId } from '../i18n';
 import type { BuildResult, EdgeInfo, FaceInfo, FeatureStatus, MeshData } from '../kernel/protocol';
 import { KernelClient, KernelRestartError } from '../kernel/client';
 import type { Frame, Vec3 } from '../math/vec';
 import { DocStore, newDocument } from '../model/document';
 import { evaluateVariables } from '../model/expr';
-import { consumedSketches, defaultName, dependencies, newSketch } from '../model/features';
+import { consumedSketches, dependencies, newSketch } from '../model/features';
+import { defaultName } from './names';
 import { BASE_FRAMES, BASE_PLANE_NAMES, planeFrame } from '../model/planes';
 import type { BasePlane, Feature, Id, PlaneRef, SkEntity, SketchFeature } from '../model/types';
 import { UNIT_SYSTEMS } from '../model/units';
@@ -159,7 +161,7 @@ export class App {
     try {
       this.renderer = new Renderer(this.viewport.canvas, this.readTheme());
     } catch (e) {
-      this.shell.viewport.append(h('div', { class: 'viewport-empty' }, h('div', { class: 'pm-msg error' }, `3D graphics are not available: ${(e as Error).message}. Try another browser or enable hardware acceleration.`)));
+      this.shell.viewport.append(h('div', { class: 'viewport-empty' }, h('div', { class: 'pm-msg error' }, $t('3D graphics are not available: {0}. Try another browser or enable hardware acceleration.', $data((e as Error).message)))));
       throw e;
     }
     this.renderer.onFrame = () => this.onFrame();
@@ -204,7 +206,7 @@ export class App {
       this.requestRebuild();
     }).catch((e) => {
       this.showLoading(false);
-      toast({ kind: 'error', title: 'Geometry engine failed to start', message: `${(e as Error).message}. Reload the page to try again.`, timeout: 0 });
+      toast({ kind: 'error', title: $t('Geometry engine failed to start'), message: $t('{0}. Reload the page to try again.', $data((e as Error).message)), timeout: 0 });
     });
     this.refreshAll();
   }
@@ -220,13 +222,13 @@ export class App {
       close?.();
       if (!stalled) return;
       this.closeStallToast = toast({
-        kind: 'warning', title: 'The geometry engine is taking a long time',
-        message: 'Large imports can take a few minutes. If it has stopped responding, restart it; your part is kept.',
-        actions: [{ label: 'Restart engine', primary: true, run: () => this.kernel.restart() }, { label: 'Keep waiting', run: () => {} }],
+        kind: 'warning', title: $t('The geometry engine is taking a long time'),
+        message: $t('Large imports can take a few minutes. If it has stopped responding, restart it; your part is kept.'),
+        actions: [{ label: $t('Restart engine'), primary: true, run: () => this.kernel.restart() }, { label: $t('Keep waiting'), run: () => {} }],
       });
     };
     this.kernel.onRestart = (reason, building) => {
-      toast({ kind: 'warning', title: 'Geometry engine restarted', message: `It was restarted because ${reason}. Rebuilding the part.` });
+      toast({ kind: 'warning', title: $t('Geometry engine restarted'), message: $t('It was restarted because {0}. Rebuilding the part.', $data(reason)) });
       // A rebuild cut short is retried by rebuild(); after anything else
       // (measure, export...) the new worker still needs the model.
       if (!building) this.requestRebuild(true);
@@ -274,9 +276,9 @@ export class App {
   // ---------- chrome ----------
 
   private buildLeftTabs() {
-    const tabs: [string, string, string][] = [['tree', 'tree', 'Design tree'], ['pm', 'settings', 'PropertyManager']];
+    const tabs: [string, string, string][] = [['tree', 'tree', $t('Design tree')], ['pm', 'settings', $t('PropertyManager')]];
     // The tablist holds only the tabs; the phone sheet's close button sits beside it.
-    const list = h('div', { class: 'lp-tablist', role: 'tablist', 'aria-label': 'Panels' });
+    const list = h('div', { class: 'lp-tablist', role: 'tablist', 'aria-label': $t('Panels') });
     for (const [id, ic, label] of tabs) {
       const b = h('button', { role: 'tab', type: 'button', id: `left-tab-${id}`, 'aria-selected': String(id === this.leftTab), 'aria-controls': 'left-panel', 'aria-label': label, title: label, 'data-tab': id }, icon(ic, 16));
       b.addEventListener('click', () => this.showLeft(id as 'tree' | 'pm'));
@@ -286,9 +288,9 @@ export class App {
     this.shell.lpTabs.append(list, h('span', { class: 'grow' }));
     // Phones: the sheet can shrink to its tabs, title and OK/Cancel so the
     // preview of a feature being edited is visible above it.
-    const peek = h('button', { class: 'icon-btn mobile-only lp-peek', type: 'button', 'aria-label': 'Collapse panel', 'aria-expanded': 'true', 'aria-controls': 'left-panel' }, icon('chevronDown', 16));
+    const peek = h('button', { class: 'icon-btn mobile-only lp-peek', type: 'button', 'aria-label': $t('Collapse panel'), 'aria-expanded': 'true', 'aria-controls': 'left-panel' }, icon('chevronDown', 16));
     peek.addEventListener('click', () => this.setLeftPanePeek(!this.shell.leftpane.classList.contains('peek')));
-    const close = h('button', { class: 'icon-btn mobile-only', type: 'button', 'aria-label': 'Close panel' }, icon('close', 16));
+    const close = h('button', { class: 'icon-btn mobile-only', type: 'button', 'aria-label': $t('Close panel') }, icon('close', 16));
     close.addEventListener('click', () => this.toggleLeftPane(false));
     this.shell.lpTabs.append(peek, close);
   }
@@ -299,7 +301,7 @@ export class App {
     if (!b) return;
     b.setAttribute('aria-expanded', String(!peek));
     // It says what a press does: "Expand panel, collapsed" rather than "Expand panel, expanded".
-    b.setAttribute('aria-label', peek ? 'Expand panel' : 'Collapse panel');
+    b.setAttribute('aria-label', peek ? $t('Expand panel') : $t('Collapse panel'));
     b.replaceChildren(icon(peek ? 'chevronUp' : 'chevronDown', 16));
   }
 
@@ -320,7 +322,7 @@ export class App {
       const panel = this.panel;
       keepFocus(body, () => body.replaceChildren(this.panelElement(panel)));
     } else {
-      body.replaceChildren(h('div', { class: 'pm-msg info', style: { margin: '12px' } }, 'Start a command to see its properties here.'));
+      body.replaceChildren(h('div', { class: 'pm-msg info', style: { margin: '12px' } }, $t('Start a command to see its properties here.')));
     }
     if (body.firstElementChild) this.leftShown.set(body.firstElementChild, next);
     if (before !== next) body.scrollTop = next === this.tree ? this.treeScroll : 0;
@@ -367,8 +369,8 @@ export class App {
     const actions = h('div', { class: 'pm-actions' });
     if (p.confirm) {
       actions.append(
-        h('button', { class: 'icon-btn ok', type: 'button', 'aria-label': 'OK', title: 'OK (Enter)', onclick: () => void this.closePanel(true) }, icon('check', 20)),
-        h('button', { class: 'icon-btn cancel', type: 'button', 'aria-label': 'Cancel', title: 'Cancel (Esc)', onclick: () => void this.closePanel(false) }, icon('close', 20)),
+        h('button', { class: 'icon-btn ok', type: 'button', 'aria-label': 'OK', title: $t('OK (Enter)'), onclick: () => void this.closePanel(true) }, icon('check', 20)),
+        h('button', { class: 'icon-btn cancel', type: 'button', 'aria-label': $t('Cancel'), title: $t('Cancel (Esc)'), onclick: () => void this.closePanel(false) }, icon('close', 20)),
       );
     } else {
       actions.append(h('button', { class: 'btn small', type: 'button', onclick: () => (p.onCloseClick ? p.onCloseClick() : void this.closePanel(false)) }, p.closeLabel));
@@ -444,9 +446,9 @@ export class App {
     hud.append(
       b('zoomFit'), b('previousView', 'hide-mobile'), b('sectionView'),
       h('span', { class: 'sep' }),
-      split('viewOrientation', () => this.viewMenuItems(), 'Standard views'),
-      split('displayStyle', () => this.displayMenuItems(), 'Display style options'),
-      split('toggleVisibility', () => this.visibilityMenuItems(), 'Hide or show items'),
+      split('viewOrientation', () => this.viewMenuItems(), $t('Standard views')),
+      split('displayStyle', () => this.displayMenuItems(), $t('Display style options')),
+      split('toggleVisibility', () => this.visibilityMenuItems(), $t('Hide or show items')),
       h('span', { class: 'sep hide-mobile' }),
       b('perspective', 'hide-mobile'), b('normalTo'),
     );
@@ -492,7 +494,7 @@ export class App {
 
   /** Compact design tree over the viewport while a PropertyManager is open. */
   private buildFlyout() {
-    const toggle = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'flyout-tree-body' }, icon('chevronRight', 14), h('span', {}, 'Part1'));
+    const toggle = h('button', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'flyout-tree-body' }, icon('chevronRight', 14), h('span', {}, $t('Part1')));
     const body = h('div', { class: 'ft-body', id: 'flyout-tree-body', hidden: true }, this.flyout.el);
     toggle.addEventListener('click', () => {
       this.flyoutOpen = !this.flyoutOpen;
@@ -547,12 +549,12 @@ export class App {
   openViewMenu() {
     const m = this.viewport.mouse;
     const r = this.shell.viewport.getBoundingClientRect();
-    openMenu(this.viewMenuItems(), (m?.x ?? r.width / 2) + r.left, (m?.y ?? 60) + r.top, { label: 'View orientation' });
+    openMenu(this.viewMenuItems(), (m?.x ?? r.width / 2) + r.left, (m?.y ?? 60) + r.top, { label: $t('View orientation') });
   }
 
   openVisibilityMenu() {
     const r = this.shell.hud.getBoundingClientRect();
-    openMenu(this.visibilityMenuItems(), r.left + r.width / 2, r.bottom + 4, { label: 'Hide or show items' });
+    openMenu(this.visibilityMenuItems(), r.left + r.width / 2, r.bottom + 4, { label: $t('Hide or show items') });
   }
 
   cycleDisplayStyle() {
@@ -584,6 +586,8 @@ export class App {
 
   /** Loads settings saved in the user's Puter account (set by main). */
   loadRemoteSettings: () => Promise<void> | void = () => {};
+  /** Shows the interface in another language; resolves to whether it changed (see language.ts). */
+  setLanguage: (id: LanguageId | 'auto') => Promise<boolean> = async () => false;
 
   /** Local choices take precedence over account reads already in flight. */
   changeSettings(patch: Partial<Settings>) {
@@ -708,7 +712,7 @@ export class App {
     };
     const run = (id: string) => {
       // A disabled result keeps the list open and the status bar says why nothing ran.
-      if (!this.commands.isEnabled(id)) { this.setStatus(`${this.commands.get(id)?.label} is not available right now.`, true); return; }
+      if (!this.commands.isEnabled(id)) { this.setStatus($t('{0} is not available right now.', this.commands.get(id)?.label), true); return; }
       s.search.value = '';
       hide();
       leave();
@@ -744,9 +748,9 @@ export class App {
     s.statusUnits.addEventListener('click', () => {
       const r = s.statusUnits.getBoundingClientRect();
       const items: MenuItem[] = Object.values(UNIT_SYSTEMS).map((u) => ({
-        label: u.label, checked: u.id === this.store.doc.units, radio: true, run: () => setPartUnits(this, u.id),
+        label: $data(u.label), checked: u.id === this.store.doc.units, radio: true, run: () => setPartUnits(this, u.id),
       }));
-      openMenu(items, r.left, r.top, { anchor: s.statusUnits, label: 'Unit system' });
+      openMenu(items, r.left, r.top, { anchor: s.statusUnits, label: $t('Unit system') });
     });
   }
 
@@ -765,9 +769,9 @@ export class App {
   }
 
   private defaultStatus(): string {
-    if (this.sketchEditor) return this.sketchEditor.tool?.hint ?? 'Editing sketch. Select entities or pick a sketch tool.';
+    if (this.sketchEditor) return this.sketchEditor.tool?.hint ?? $t('Editing sketch. Select entities or pick a sketch tool.');
     if (this.panel) return this.panel.title;
-    return 'Ready';
+    return $t('Ready');
   }
 
   updateSketchStatus() {
@@ -777,7 +781,7 @@ export class App {
     btn.hidden = false;
     const st = ed.solve?.status ?? 'under';
     btn.className = `cell status-${st}`;
-    btn.textContent = `${ed.statusText()}${st === 'under' && ed.solve ? ` (${ed.solve.dof} DOF)` : ''}`;
+    btn.textContent = `${ed.statusText()}${st === 'under' && ed.solve ? ` (${$t('{0} DOF', ed.solve.dof)})` : ''}`;
     const cur = ed.cursorPt;
     if (cur) {
       const u = UNIT_SYSTEMS[this.store.doc.units];
@@ -792,10 +796,10 @@ export class App {
     // The flyout tree over a panel is headed by the part's name too.
     const flyoutLabel = this.flyoutEl?.querySelector('button > span');
     if (flyoutLabel) flyoutLabel.textContent = doc.name;
-    this.shell.docTitle.setAttribute('aria-label', `${doc.name}, rename part`);
+    this.shell.docTitle.setAttribute('aria-label', $t('{0}, rename part', doc.name));
     // The name may be clipped by an ellipsis: the tooltip has all of it.
-    this.shell.docTitle.title = `Rename ${doc.name}`;
-    this.shell.docState.textContent = this.store.dirty ? 'Edited' : this.location ? 'Saved' : '';
+    this.shell.docTitle.title = $t('Rename {0}', doc.name);
+    this.shell.docState.textContent = this.store.dirty ? $t('Edited') : this.location ? $t('Saved') : '';
     this.shell.statusUnits.textContent = doc.units;
     document.title = `${this.store.dirty ? '* ' : ''}${doc.name} - Parametric`;
     setWindowTitle(document.title);
@@ -803,7 +807,7 @@ export class App {
 
   private showLoading(on: boolean) {
     if (on && !this.loadingEl) {
-      this.loadingEl = h('div', { class: 'loading-kernel', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), 'Loading the geometry engine...');
+      this.loadingEl = h('div', { class: 'loading-kernel', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), $t('Loading the geometry engine...'));
       this.shell.viewport.append(this.loadingEl);
     } else if (!on && this.loadingEl) {
       this.loadingEl.remove();
@@ -816,7 +820,7 @@ export class App {
   newDocument(name?: string) {
     this.closeDrawing();
     this.exitModes();
-    const doc = newDocument(name ?? 'Part1', this.settings.defaultUnits);
+    const doc = newDocument(name ?? $t('Part1'), this.settings.defaultUnits);
     this.location = null;
     this.store.load(doc);
     this.selection.clear();
@@ -846,7 +850,7 @@ export class App {
     const unlinked = this.panel?.syncExpressions();
     if (unlinked != null) {
       this.showLeft('pm');
-      if (unlinked.length) toast({ kind: 'warning', title: 'Some pending equations were replaced by their values', message: unlinked.join(', '), timeout: 9000 });
+      if (unlinked.length) toast({ kind: 'warning', title: $t('Some pending equations were replaced by their values'), message: unlinked.join(', '), timeout: 9000 });
     }
     if (reason === 'load') {
       const previous = this.documentLifetime;
@@ -971,10 +975,10 @@ export class App {
         if (this.crashedBuildKey !== key) {
           this.crashedBuildKey = key;
           this.requestRebuild(true);
-        } else toast({ kind: 'error', title: 'Rebuild failed', message: 'The geometry engine stopped again while rebuilding this part. Undo the last change or edit the part to try again.', timeout: 0 });
+        } else toast({ kind: 'error', title: $t('Rebuild failed'), message: $t('The geometry engine stopped again while rebuilding this part. Undo the last change or edit the part to try again.'), timeout: 0 });
         return;
       }
-      toast({ kind: 'error', title: 'Rebuild failed', message: (e as Error).message });
+      toast({ kind: 'error', title: $t('Rebuild failed'), message: $data((e as Error).message) });
       return;
     }
     this.crashedBuildKey = null;
@@ -1008,7 +1012,7 @@ export class App {
     this.syncSheetTabs();
     this.setRibbonTab('drawing');
     this.showDrawingPanel();
-    this.setStatus('Drawing. Drag views to arrange them; add views and annotations, and export to PDF, SVG or DXF, from the Drafting and Annotation tabs.');
+    this.setStatus($t('Drawing. Drag views to arrange them; add views and annotations, and export to PDF, SVG or DXF, from the Drafting and Annotation tabs.'));
     this.commands.changed();
   }
 
@@ -1018,7 +1022,7 @@ export class App {
     this.syncSheetTabs();
     this.setRibbonTab(this.assembly ? 'assembly' : 'features');
     this.showLeft('tree');
-    this.setStatus('Ready');
+    this.setStatus($t('Ready'));
     this.commands.changed();
   }
 
@@ -1036,7 +1040,7 @@ export class App {
       b.addEventListener('click', () => (drawing ? this.openDrawing() : this.closeDrawing()));
       return b;
     };
-    this.sheetTabs = h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Model or drawing' }, mk('Model', false), mk('Drawing', true));
+    this.sheetTabs = h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': $t('Model or drawing') }, mk($t('Model'), false), mk($t('Drawing'), true));
     this.sheetTabs.addEventListener('click', this.uncoverWorkspace);
     // Opening the drawing projects the views, so the arrow keys only move focus.
     tabKeys(this.sheetTabs, { activate: false });
@@ -1089,11 +1093,11 @@ export class App {
     }
     this.selection.revalidate(res.faces, res.edges);
     this.panel?.onBuild(res);
-    if (this.panel && res.previewError) this.panel.setMessage('error', res.previewError);
-    else if (this.panel && res.previewWarning) this.panel.setMessage('warn', res.previewWarning);
+    if (this.panel && res.previewError) this.panel.setMessage('error', $data(res.previewError));
+    else if (this.panel && res.previewWarning) this.panel.setMessage('warn', $data(res.previewWarning));
     else if (this.panel && !res.previewError) this.panel.setMessage(null);
     this.shell.statusRebuild.textContent = `${Math.round(res.ms)} ms`;
-    this.shell.statusRebuild.title = `Rebuild took ${Math.round(res.ms)} ms (${Math.round(ms)} ms including transfer)`;
+    this.shell.statusRebuild.title = $t('Rebuild took {0} ms ({1} ms including transfer)', Math.round(res.ms), Math.round(ms));
     this.viewport.refreshStates();
     // After the sketches shown with the solid are drawn for this build: zoom to fit frames them too
     // (and a part with only sketches).
@@ -1107,7 +1111,7 @@ export class App {
     const errors = res.status.map((s) => this.statuses.get(s.id) ?? s).filter((s) => !s.ok);
     if (errors.length && !this.panel) {
       const f = this.store.feature(errors[0].id);
-      this.setStatus(`Rebuild error in ${f?.name ?? 'a feature'}: ${errors[0].error}`, true);
+      this.setStatus($t('Rebuild error in {0}: {1}', f?.name ?? $t('a feature'), $data(errors[0].error ?? '')), true);
     }
     this.commands.changed();
     if (this.inDrawing) void this.drawing.refresh();
@@ -1239,8 +1243,8 @@ export class App {
     const n = this.selection.items.length;
     if (!this.panel && !this.sketchEditor) {
       if (n === 1) this.setStatus(this.describe(this.selection.items[0]));
-      else if (n > 1) this.setStatus(`${n} items selected`);
-      else this.setStatus('Ready');
+      else if (n > 1) this.setStatus($t('{0} items selected', n));
+      else this.setStatus($t('Ready'));
     }
   }
 
@@ -1253,23 +1257,23 @@ export class App {
     switch (it.kind) {
       case 'face': {
         const f = this.faces[it.index];
-        if (!f) return 'Face';
+        if (!f) return $t('Face');
         const owner = this.store.feature(f.feature);
-        return `Face (${f.type}) of ${owner?.name ?? 'the part'}  Area ${formatGroup([f.area / u.scale ** 2], dec)[0]} ${u.length}²`;
+        return $t('Face ({0}) of {1}  Area {2} {3}²', f.type, owner?.name ?? $t('the part'), formatGroup([f.area / u.scale ** 2], dec)[0], u.length);
       }
       case 'edge': {
         const e = this.edges[it.index];
-        if (!e) return 'Edge';
-        return `Edge (${e.type})  Length ${len(e.length)}${e.radius ? `  Radius ${len(e.radius)}` : ''}`;
+        if (!e) return $t('Edge');
+        return $t('Edge ({0})  Length {1}{2}', e.type, len(e.length), e.radius ? $t('  Radius {0}', len(e.radius)) : '');
       }
-      case 'vertex': return `Vertex  ${formatGroup(it.p.map((v) => v / u.scale), dec).join(', ')}`;
-      case 'plane': return it.ref.kind === 'base' ? BASE_PLANE_NAMES[it.ref.plane] : this.store.feature(it.ref.id)?.name ?? 'Plane';
-      case 'origin': return 'Origin';
+      case 'vertex': return $t('Vertex  {0}', formatGroup(it.p.map((v) => v / u.scale), dec).join(', '));
+      case 'plane': return it.ref.kind === 'base' ? $data(BASE_PLANE_NAMES[it.ref.plane]) : this.store.feature(it.ref.id)?.name ?? $t('Plane');
+      case 'origin': return $t('Origin');
       case 'feature': return this.store.feature(it.id)?.name ?? '';
       case 'skseg': {
         const sk = this.store.feature(it.sketch);
         const e = sk?.type === 'sketch' ? sk.entities.find((x) => x.id === it.entity) : undefined;
-        return `${e?.t === 'arc' ? 'Arc' : 'Line'} of ${sk?.name ?? 'a sketch'}`;
+        return $t('{0} of {1}', e?.t === 'arc' ? $t('Arc') : $t('Line'), sk?.name ?? $t('a sketch'));
       }
       default: return '';
     }
@@ -1312,11 +1316,11 @@ export class App {
     const item = sketchHit ? null : this.viewport.pickItem(e.x, e.y, this.pickFilter());
     if (item && !this.selection.has(item) && !this.panel) this.selection.set([item]);
     const items = this.hooks.contextItems('viewport');
-    if (items.length) openMenu(items, cx, cy, { label: 'Context menu' });
+    if (items.length) openMenu(items, cx, cy, { label: $t('Context menu') });
   }
 
   openFeatureMenu(id: Id, x: number, y: number) {
-    openMenu(this.hooks.contextItems('feature', id), x, y, { label: 'Feature menu' });
+    openMenu(this.hooks.contextItems('feature', id), x, y, { label: $t('Feature menu') });
   }
 
   /** The design tree's part and Material rows: the commands their double click or Enter run, and related ones. */
@@ -1330,15 +1334,15 @@ export class App {
 
   openReferenceMenu(item: SelItem, x: number, y: number) {
     void item;
-    openMenu(this.hooks.contextItems('reference'), x, y, { label: 'Reference menu' });
+    openMenu(this.hooks.contextItems('reference'), x, y, { label: $t('Reference menu') });
   }
 
   openDimensionMenu(id: Id, x: number, y: number) {
-    openMenu(this.hooks.contextItems('viewport', id), x, y, { label: 'Dimension menu' });
+    openMenu(this.hooks.contextItems('viewport', id), x, y, { label: $t('Dimension menu') });
   }
 
   openRelationMenu(id: Id, x: number, y: number) {
-    openMenu(this.hooks.contextItems('viewport', id), x, y, { label: 'Constraint menu' });
+    openMenu(this.hooks.contextItems('viewport', id), x, y, { label: $t('Constraint menu') });
   }
 
   private ctxToolbar: HTMLElement | null = null;
@@ -1350,7 +1354,7 @@ export class App {
       .map((a) => this.commands.get(a.cmd))
       .filter((c): c is NonNullable<typeof c> => !!c && this.commands.isEnabled(c.id))
       .map((c) => ({ icon: c.icon ?? 'settings', label: c.label, run: () => this.commands.run(c.id) }));
-    this.showFloatingToolbar(buttons, e.x + 12, e.y - 52, 'Quick actions', 4000);
+    this.showFloatingToolbar(buttons, e.x + 12, e.y - 52, $t('Quick actions'), 4000);
   }
 
   /**
@@ -1413,7 +1417,7 @@ export class App {
       .filter((c): c is NonNullable<typeof c> => !!c && this.commands.isEnabled(c.id))
       .map((c) => ({ icon: c.icon ?? 'settings', label: c.label, run: () => this.commands.run(c.id) }));
     const m = this.viewport.mouse ?? { x: this.shell.viewport.clientWidth / 2 - 120, y: this.shell.viewport.clientHeight / 2 };
-    this.showFloatingToolbar(buttons, m.x - 20, m.y - 20, 'Shortcut bar');
+    this.showFloatingToolbar(buttons, m.x - 20, m.y - 20, $t('Shortcut bar'));
     (this.ctxToolbar?.querySelector('button') as HTMLButtonElement | null)?.focus();
   }
 
@@ -1471,7 +1475,7 @@ export class App {
       try {
         done = await p.ok();
       } catch (e) {
-        p.setMessage('error', (e as Error).message);
+        p.setMessage('error', $data((e as Error).message));
         return;
       }
       if (!done) return;
@@ -1510,9 +1514,9 @@ export class App {
     c.textContent = '';
     if (c.hidden) return;
     const sketchOnly = !this.panel && !!this.sketchEditor;
-    const ok = h('button', { class: 'ok', type: 'button', 'aria-label': sketchOnly ? 'Exit sketch' : 'OK', title: sketchOnly ? 'Exit sketch' : 'OK' }, icon(sketchOnly ? 'sketch' : 'check', 22));
+    const ok = h('button', { class: 'ok', type: 'button', 'aria-label': sketchOnly ? $t('Exit sketch') : 'OK', title: sketchOnly ? $t('Exit sketch') : 'OK' }, icon(sketchOnly ? 'sketch' : 'check', 22));
     ok.addEventListener('click', () => { if (this.panel) void this.closePanel(true); else this.exitSketch(true); });
-    const cancel = h('button', { class: 'cancel', type: 'button', 'aria-label': sketchOnly ? 'Discard sketch changes' : 'Cancel', title: sketchOnly ? 'Discard changes and exit sketch' : 'Cancel' }, icon('close', 22));
+    const cancel = h('button', { class: 'cancel', type: 'button', 'aria-label': sketchOnly ? $t('Discard sketch changes') : $t('Cancel'), title: sketchOnly ? $t('Discard changes and exit sketch') : $t('Cancel') }, icon('close', 22));
     cancel.addEventListener('click', () => { if (this.panel) void this.closePanel(false); else void this.discardSketch(); });
     c.append(ok, cancel);
   }
@@ -1524,13 +1528,13 @@ export class App {
 
   /** Starts a new sketch on a plane or planar face. */
   startSketchOn(ref: PlaneRef) {
-    const restore = this.store.restorePoint('Sketch changes');
+    const restore = this.store.restorePoint($t('Sketch changes'));
     const undoFloor = this.store.undoMark;
     const id = this.store.nextId('s');
     const at = this.store.builtCount;
     const frame = this.frameOfPlane(ref);
-    if (!frame) { toast({ kind: 'warning', message: 'That plane is not available.' }); return; }
-    this.store.change('New sketch', (doc) => {
+    if (!frame) { toast({ kind: 'warning', message: $t('That plane is not available.') }); return; }
+    this.store.change($t('New sketch'), (doc) => {
       const sk = newSketch(id, defaultName(doc, 'sketch'), ref);
       sk.frame = frame;
       doc.features.splice(at, 0, sk);
@@ -1557,7 +1561,7 @@ export class App {
     const frame = this.frameOfSketch(sk) ?? BASE_FRAMES.front;
     this.sketchEditor = new SketchEditor(this, id, frame);
     this.sketchLifetime = new AbortController();
-    this.restoreSketch = restore ?? this.store.restorePoint('Sketch changes');
+    this.restoreSketch = restore ?? this.store.restorePoint($t('Sketch changes'));
     this.sketchUndoFloor = undoFloor;
     this.viewport.tool = this.sketchEditor;
     this.selection.clear();
@@ -1576,8 +1580,8 @@ export class App {
     this.requestRebuild(true);
     this.renderTrees();
     this.commands.changed();
-    this.setStatus('Editing sketch. Pick a sketch tool or select entities.');
-    announce(`Editing ${sk.name}`);
+    this.setStatus($t('Editing sketch. Pick a sketch tool or select entities.'));
+    announce($t('Editing {0}', sk.name));
   }
 
   refreshSketchPanel(keepNumberField = false) {
@@ -1618,7 +1622,7 @@ export class App {
     this.shell.statusCoords.textContent = '';
     this.requestRebuild(true);
     this.commands.changed();
-    this.setStatus('Ready');
+    this.setStatus($t('Ready'));
     void keep;
     const next = this.pendingAfterSketch;
     this.pendingAfterSketch = null;
@@ -1633,7 +1637,7 @@ export class App {
     const ed = this.sketchEditor;
     const signal = this.sketchLifetime?.signal;
     if (!ed || !signal) return;
-    const ok = await confirmDialog('Discard changes?', 'Leave the sketch and undo the changes made since you started editing it?', 'Discard changes', true, signal);
+    const ok = await confirmDialog($t('Discard changes?'), $t('Leave the sketch and undo the changes made since you started editing it?'), $t('Discard changes'), true, signal);
     if (!ok || signal.aborted || this.sketchEditor !== ed) return;
     const restore = this.restoreSketch;
     this.exitSketch(false);
@@ -1662,7 +1666,7 @@ export class App {
   }
 
   renameFeature(id: Id, name: string) {
-    this.store.change('Rename', (doc) => {
+    this.store.change($t('Rename'), (doc) => {
       const f = doc.features.find((x) => x.id === id);
       if (f) f.name = name;
     });
@@ -1670,7 +1674,7 @@ export class App {
 
   /** Inserts a new feature at the rollback position. */
   insertFeature(f: Feature) {
-    this.store.change(`Add ${f.name}`, (doc) => {
+    this.store.change($t('Add {0}', f.name), (doc) => {
       const at = doc.rollback == null ? doc.features.length : doc.rollback;
       doc.features.splice(at, 0, f);
       if (doc.rollback != null) doc.rollback = at + 1;
@@ -1678,7 +1682,7 @@ export class App {
   }
 
   replaceFeature(f: Feature) {
-    this.store.change(`Edit ${f.name}`, (doc) => {
+    this.store.change($t('Edit {0}', f.name), (doc) => {
       const i = doc.features.findIndex((x) => x.id === f.id);
       if (i >= 0) doc.features[i] = f;
     });
@@ -1701,13 +1705,13 @@ export class App {
     const names = doc.features.filter((f) => del.has(f.id)).map((f) => f.name);
     if (!names.length) return;
     const msg = dependents.length
-      ? `Delete ${names.join(', ')}? These features depend on it and will fail to rebuild: ${dependents.map((f) => f.name).join(', ')}.`
-      : `Delete ${names.join(', ')}?`;
-    if (!(await confirmDialog('Delete', msg, 'Delete', true, signal)) || signal.aborted) return;
+      ? $t('Delete {0}? These features depend on it and will fail to rebuild: {1}.', names.join(', '), dependents.map((f) => f.name).join(', '))
+      : $t('Delete {0}?', names.join(', '));
+    if (!(await confirmDialog($t('Delete'), msg, $t('Delete'), true, signal)) || signal.aborted) return;
     if (this.sketchEditor && del.has(this.sketchEditor.sketchId)) this.exitSketch(false);
     // A panel editing a deleted feature (deleted from the flyout tree) has nothing left to edit.
     if (this.panel?.editingId && del.has(this.panel.editingId)) await this.closePanel(false);
-    this.store.change('Delete', (d) => {
+    this.store.change($t('Delete'), (d) => {
       const before = d.features.length;
       const builtBefore = this.store.builtCount;
       const removedBuilt = d.features.slice(0, builtBefore).filter((f) => del.has(f.id)).length;
@@ -1722,11 +1726,11 @@ export class App {
     const n = this.store.doc.features.length;
     const v = index == null || index >= n ? null : Math.max(0, index);
     if (v === this.store.doc.rollback) return;
-    this.store.change('Rollback', (doc) => { doc.rollback = v; });
+    this.store.change($t('Rollback'), (doc) => { doc.rollback = v; });
   }
 
   toggleSuppress(ids: Id[], suppress?: boolean) {
-    this.store.change(suppress === false ? 'Unsuppress' : 'Suppress', (doc) => {
+    this.store.change(suppress === false ? $t('Unsuppress') : $t('Suppress'), (doc) => {
       for (const f of doc.features) if (ids.includes(f.id)) f.suppressed = suppress ?? !f.suppressed;
     });
   }
@@ -1739,7 +1743,7 @@ export class App {
 
   /** Hides (or with `hide` false, shows) the features; without `hide` each one is toggled. */
   toggleHidden(ids: Id[], hide?: boolean) {
-    this.store.change('Hide/Show', (doc) => {
+    this.store.change($t('Hide/Show'), (doc) => {
       for (const f of doc.features) if (ids.includes(f.id)) f.hidden = hide ?? this.isShown(f, doc);
     });
   }

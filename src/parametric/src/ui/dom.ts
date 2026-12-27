@@ -1,5 +1,7 @@
 // Minimal DOM construction helpers.
 
+import { $tc } from '../i18n';
+
 type Attrs = Record<string, string | number | boolean | null | undefined | EventListener | Partial<CSSStyleDeclaration>>;
 type Child = Node | string | number | null | undefined | false | Child[];
 
@@ -77,6 +79,9 @@ export const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(
 /** Formats a shortcut like "Ctrl+S" for the platform ("Control+" is the Control key, ⌃ on macOS). */
 export function formatShortcut(s?: string): string {
   if (!s) return '';
+  // Named keys as the person's keyboard names them; the shortcut itself stays as it is.
+  s = s.replace(/\b(Delete|Enter|Space|Backspace)\b/g, (k) => $tc('key', k));
+  if (!isMac) s = s.replace(/Shift(?=\+)/g, $tc('key', 'Shift'));
   return isMac ? s.replace(/Control\+/g, '⌃').replace(/Ctrl\+/g, '⌘').replace(/Alt\+/g, '⌥').replace(/Shift\+/g, '⇧') : s.replace(/Control\+/g, 'Ctrl+');
 }
 

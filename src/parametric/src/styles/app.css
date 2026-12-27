@@ -248,7 +248,7 @@ a.icon-btn { text-decoration: none; }
   min-width: 52px; max-width: 78px; padding: 4px 4px 3px; background: none; border: 1px solid transparent;
   border-radius: var(--radius-sm); color: var(--text); font-size: var(--fs-xs); line-height: 1.15; text-align: center;
 }
-.tool .lbl { white-space: normal; overflow-wrap: anywhere; }
+.tool .lbl { white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
 /* The sheet metal, surfaces, weldments, drawing and assembly tabs: labels break between words only, and a word wider than the button widens it. */
 :is(.cm-tools[data-tab='sheetMetal'], .cm-tools[data-tab='surfaces'], .cm-tools[data-tab='weldments'], .cm-tools[data-tab='drawing'], .cm-tools[data-tab='annotation'], .cm-tools[data-tab='assembly'], .cm-tools[data-tab='analysis']) .tool:not(.row) { max-width: none; }
 :is(.cm-tools[data-tab='sheetMetal'], .cm-tools[data-tab='surfaces'], .cm-tools[data-tab='weldments'], .cm-tools[data-tab='drawing'], .cm-tools[data-tab='annotation'], .cm-tools[data-tab='assembly'], .cm-tools[data-tab='analysis']) .tool:not(.row) .lbl { overflow-wrap: normal; min-width: min-content; max-width: 68px; }

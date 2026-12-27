@@ -2,6 +2,7 @@
 // stock, heights) and each kind of operation (tool, passes, geometry,
 // feeds), with the toolpath previewed while the values change.
 
+import { $data, $t, $tc } from '../../i18n';
 import type { CamAxis, CamOperation, CamOrigin, CamSetup, CamTool, ClearingPattern, DrillCycle, EntryKind } from '../../model/cam';
 import { CAM_OP_ICONS, CAM_OP_LABELS, TOOL_TYPE_LABELS, newCamDoc, opDefaults, opToolTypes } from '../../model/cam';
 import { allocateId } from '../../model/document';
@@ -23,20 +24,20 @@ export abstract class CamPanel extends PropertyPanel {
 }
 
 const AXES: { value: CamAxis; label: string }[] = [
-  { value: '+Y', label: 'From the top (+Y)' },
-  { value: '-Y', label: 'From the bottom (−Y)' },
-  { value: '+Z', label: 'From the front (+Z)' },
-  { value: '-Z', label: 'From the back (−Z)' },
-  { value: '+X', label: 'From the right (+X)' },
-  { value: '-X', label: 'From the left (−X)' },
+  { value: '+Y', label: $t('From the top (+Y)') },
+  { value: '-Y', label: $t('From the bottom (−Y)') },
+  { value: '+Z', label: $t('From the front (+Z)') },
+  { value: '-Z', label: $t('From the back (−Z)') },
+  { value: '+X', label: $t('From the right (+X)') },
+  { value: '-X', label: $t('From the left (−X)') },
 ];
 
 const ORIGINS: { value: CamOrigin; label: string }[] = [
-  { value: 'topFrontLeft', label: 'Stock top, front left corner' },
-  { value: 'topBackLeft', label: 'Stock top, back left corner' },
-  { value: 'topCenter', label: 'Stock top, centre' },
-  { value: 'bottomFrontLeft', label: 'Stock bottom, front left corner' },
-  { value: 'modelOrigin', label: 'Part origin' },
+  { value: 'topFrontLeft', label: $t('Stock top, front left corner') },
+  { value: 'topBackLeft', label: $t('Stock top, back left corner') },
+  { value: 'topCenter', label: $t('Stock top, centre') },
+  { value: 'bottomFrontLeft', label: $t('Stock bottom, front left corner') },
+  { value: 'modelOrigin', label: $t('Part origin') },
 ];
 
 /**
@@ -54,7 +55,7 @@ export function rateField(label: string, value: number | undefined, unit: string
     const t = input.value.trim();
     if (t === '' && opts.placeholder !== undefined) { input.classList.remove('invalid'); input.removeAttribute('aria-invalid'); input.title = ''; onChange(undefined); return; }
     const v = Number(t);
-    const bad = !Number.isFinite(v) || t === '' ? 'Enter a number' : v < (opts.min ?? 0) ? `Must be at least ${opts.min ?? 0}` : '';
+    const bad = !Number.isFinite(v) || t === '' ? $t('Enter a number') : v < (opts.min ?? 0) ? $t('Must be at least {0}', opts.min ?? 0) : '';
     input.classList.toggle('invalid', !!bad);
     if (bad) { input.setAttribute('aria-invalid', 'true'); input.title = bad; return; }
     input.removeAttribute('aria-invalid');
@@ -79,7 +80,7 @@ function len(label: string, value: number, ctx: UnitContext, onChange: (v: numbe
 export class SetupPanel extends CamPanel {
   title: string;
   icon = 'camSetup';
-  helpText = 'Where the part sits on the machine: the direction the tool comes from, the stock around the part and the work origin (G54).';
+  helpText = $t('Where the part sits on the machine: the direction the tool comes from, the stock around the part and the work origin (G54).');
   private s: CamSetup;
   private dirty = false;
   /** The flat face picked for the direction, shown in its box while the direction is its own. */
@@ -88,7 +89,7 @@ export class SetupPanel extends CamPanel {
   constructor(private app: App, private ws: CamWorkspace, setup: CamSetup, private readonly isNew: boolean) {
     super();
     this.s = structuredClone(setup);
-    this.title = isNew ? 'New Setup' : setup.name;
+    this.title = isNew ? $t('New Setup') : setup.name;
     this.editingId = null;
     this.update();
   }
@@ -113,41 +114,41 @@ export class SetupPanel extends CamPanel {
   render(): HTMLElement[] {
     const s = this.s;
     const ctx = this.app.unitContext();
-    const face = new SelectionBox(this, 'Top face (sets the direction)', { face: true, planarOnly: true }, (it) => this.toFace(it), (items) => {
+    const face = new SelectionBox(this, $t('Top face (sets the direction)'), { face: true, planarOnly: true }, (it) => this.toFace(it), (items) => {
       this.topFace = items;
       const f = items[0]?.data as { axis: CamAxis } | undefined;
       if (f) { s.axis = f.axis; this.changed(); this.app.refreshPanel(); }
-    }, { single: true, placeholder: 'Optional: a flat face facing the tool', icon: 'camSetup' });
+    }, { single: true, placeholder: $t('Optional: a flat face facing the tool'), icon: 'camSetup' });
     // Redrawn with the direction it set (a direction chosen since replaces it).
     if ((this.topFace[0]?.data as { axis: CamAxis } | undefined)?.axis !== s.axis) this.topFace = [];
     face.setItems(this.topFace);
     const stock = s.stock;
     const offsets = h('div', {},
-      len('Sides', stock.side, ctx, (v) => { stock.side = v; this.changed(); }),
-      len('Above the part', stock.top, ctx, (v) => { stock.top = v; this.changed(); }),
-      len('Below the part', stock.bottom, ctx, (v) => { stock.bottom = v; this.changed(); }));
+      len($t('Sides'), stock.side, ctx, (v) => { stock.side = v; this.changed(); }),
+      len($t('Above the part'), stock.top, ctx, (v) => { stock.top = v; this.changed(); }),
+      len($t('Below the part'), stock.bottom, ctx, (v) => { stock.bottom = v; this.changed(); }));
     const fixed = h('div', {},
-      len('Width (X)', stock.size[0], ctx, (v) => { stock.size[0] = v; this.changed(); }),
-      len('Depth (Y)', stock.size[1], ctx, (v) => { stock.size[1] = v; this.changed(); }),
-      len('Height (Z)', stock.size[2], ctx, (v) => { stock.size[2] = v; this.changed(); }),
-      len('Above the part', stock.top, ctx, (v) => { stock.top = v; this.changed(); }));
+      len($t('Width (X)'), stock.size[0], ctx, (v) => { stock.size[0] = v; this.changed(); }),
+      len($t('Depth (Y)'), stock.size[1], ctx, (v) => { stock.size[1] = v; this.changed(); }),
+      len($t('Height (Z)'), stock.size[2], ctx, (v) => { stock.size[2] = v; this.changed(); }),
+      len($t('Above the part'), stock.top, ctx, (v) => { stock.top = v; this.changed(); }));
     offsets.hidden = stock.mode !== 'offset';
     fixed.hidden = stock.mode !== 'fixed';
     const frame = this.ws.frameOf(s);
     const size = frame ? frame.stock : null;
     const u = UNIT_SYSTEMS[ctx.units];
     return [
-      section('Setup', [
-        nameField('Name', s.name, (v) => { s.name = v; this.dirty = true; }),
-        selectField<CamAxis>('Tool direction', s.axis, AXES, (v) => { s.axis = v; this.topFace = []; face.setItems([]); this.changed(); }, 'camSetup'),
+      section($t('Setup'), [
+        nameField($t('Name'), s.name, (v) => { s.name = v; this.dirty = true; }),
+        selectField<CamAxis>($t('Tool direction'), s.axis, AXES, (v) => { s.axis = v; this.topFace = []; face.setItems([]); this.changed(); }, 'camSetup'),
         face.el,
-        h('div', { class: 'field-label' }, 'Turn about the tool'),
-        segmented('Turn about the tool', String(s.rotation) as '0', [0, 90, 180, 270].map((a) => ({ value: String(a) as '0', label: `${a}°` })), (v) => { s.rotation = Number(v); this.changed(); }),
-        selectField<CamOrigin>('Work origin (G54)', s.origin, ORIGINS, (v) => { s.origin = v; this.changed(); }, 'origin'),
-        selectField<string>('Work offset', String(s.workOffset), [54, 55, 56, 57, 58, 59].map((n) => ({ value: String(n), label: `G${n}` })), (v) => { s.workOffset = Number(v); this.dirty = true; }),
+        h('div', { class: 'field-label' }, $t('Turn about the tool')),
+        segmented($t('Turn about the tool'), String(s.rotation) as '0', [0, 90, 180, 270].map((a) => ({ value: String(a) as '0', label: `${a}°` })), (v) => { s.rotation = Number(v); this.changed(); }),
+        selectField<CamOrigin>($t('Work origin (G54)'), s.origin, ORIGINS, (v) => { s.origin = v; this.changed(); }, 'origin'),
+        selectField<string>($t('Work offset'), String(s.workOffset), [54, 55, 56, 57, 58, 59].map((n) => ({ value: String(n), label: `G${n}` })), (v) => { s.workOffset = Number(v); this.dirty = true; }),
       ], { icon: 'camSetup' }),
-      section('Stock', [
-        segmented('Stock size', stock.mode, [{ value: 'offset', label: 'Around the part' }, { value: 'fixed', label: 'Fixed size' }], (v) => {
+      section($t('Stock'), [
+        segmented($t('Stock size'), stock.mode, [{ value: 'offset', label: $t('Around the part') }, { value: 'fixed', label: $t('Fixed size') }], (v) => {
           stock.mode = v;
           if (v === 'fixed' && frame && stock.size.every((x) => !x)) stock.size = [0, 1, 2].map((k) => Math.ceil(frame.stock.max[k] - frame.stock.min[k])) as [number, number, number];
           offsets.hidden = v !== 'offset';
@@ -156,12 +157,12 @@ export class SetupPanel extends CamPanel {
           this.app.refreshPanel();
         }),
         offsets, fixed,
-        size ? h('p', { class: 'field-label', role: 'note' }, `Stock: ${formatNumber((size.max[0] - size.min[0]) / u.scale, ctx.decimals)} × ${formatNumber((size.max[1] - size.min[1]) / u.scale, ctx.decimals)} × ${formatNumber((size.max[2] - size.min[2]) / u.scale, ctx.decimals)} ${u.length}`) : null,
+        size ? h('p', { class: 'field-label', role: 'note' }, $t('Stock: {0} × {1} × {2} {3}', formatNumber((size.max[0] - size.min[0]) / u.scale, ctx.decimals), formatNumber((size.max[1] - size.min[1]) / u.scale, ctx.decimals), formatNumber((size.max[2] - size.min[2]) / u.scale, ctx.decimals), u.length)) : null,
       ], { icon: 'camStock' }),
-      section('Heights', [
-        h('p', { class: 'field-label' }, 'Above the top of the stock: rapid moves between features go at the clearance height, feeds start from the retract height.'),
-        len('Clearance', s.clearance, ctx, (v) => { s.clearance = v; this.changed(); }),
-        len('Retract', s.retract, ctx, (v) => { s.retract = v; this.changed(); }),
+      section($t('Heights'), [
+        h('p', { class: 'field-label' }, $t('Above the top of the stock: rapid moves between features go at the clearance height, feeds start from the retract height.')),
+        len($t('Clearance'), s.clearance, ctx, (v) => { s.clearance = v; this.changed(); }),
+        len($t('Retract'), s.retract, ctx, (v) => { s.retract = v; this.changed(); }),
       ]),
     ];
   }
@@ -172,16 +173,16 @@ export class SetupPanel extends CamPanel {
     if (!f?.normal) return null;
     const n = f.normal;
     const k = [0, 1, 2].reduce((a, b) => (Math.abs(n[b]) > Math.abs(n[a]) ? b : a), 0);
-    if (Math.abs(n[k]) < 0.999) { this.setMessage('warn', 'Pick a face square to the model\'s X, Y or Z axis.'); return null; }
+    if (Math.abs(n[k]) < 0.999) { this.setMessage('warn', $t('Pick a face square to the model\'s X, Y or Z axis.')); return null; }
     const axis = `${n[k] > 0 ? '+' : '-'}${'XYZ'[k]}` as CamAxis;
     return { item: it, data: { axis }, label: this.app.describe(it) };
   }
 
   ok(): boolean {
     const s = this.s;
-    if (!s.name.trim()) { this.setMessage('error', 'Enter a name'); return false; }
+    if (!s.name.trim()) { this.setMessage('error', $t('Enter a name')); return false; }
     const app = this.app;
-    app.store.change(this.isNew ? (app.store.doc.cam ? 'New setup' : 'Start CAM') : 'Edit setup', (d) => {
+    app.store.change(this.isNew ? (app.store.doc.cam ? $t('New setup') : $t('Start CAM')) : $t('Edit setup'), (d) => {
       // The first setup brings the tool library with it (one undo step).
       d.cam ??= newCamDoc((p) => allocateId(d, p), d.units === 'IPS');
       const cam = d.cam;
@@ -244,7 +245,7 @@ export class OperationPanel extends CamPanel {
   constructor(private app: App, private ws: CamWorkspace, private setupId: Id, op: CamOperation, private readonly isNew: boolean) {
     super();
     this.o = structuredClone(op);
-    this.title = isNew ? `New ${CAM_OP_LABELS[op.type]}` : op.name;
+    this.title = isNew ? $t('New {0}', $tc('cam', CAM_OP_LABELS[op.type])) : op.name;
     this.icon = CAM_OP_ICONS[op.type];
     this.helpText = HELP[op.type];
     // An operation already generated shows its toolpath at once.
@@ -297,7 +298,7 @@ export class OperationPanel extends CamPanel {
     this.busy = false;
     const why = this.ws.ready();
     if (why) { this.error = why; this.renderInfo(); return; }
-    if (this.o.type === 'pocket' && !this.o.faces.length) { this.toolpath = null; this.error = 'Pick the floor faces of the pockets.'; this.showPreview(); return; }
+    if (this.o.type === 'pocket' && !this.o.faces.length) { this.toolpath = null; this.error = $t('Pick the floor faces of the pockets.'); this.showPreview(); return; }
     this.busy = true;
     this.renderInfo();
     const key = this.ws.keyOf(setup, this.o);
@@ -312,7 +313,7 @@ export class OperationPanel extends CamPanel {
       if ((e as Error).message === 'Cancelled') return;
       this.toolpath = null;
       this.toolpathKey = null;
-      this.error = (e as Error).message;
+      this.error = $data((e as Error).message);
     }
     this.busy = false;
     this.showPreview();
@@ -331,18 +332,18 @@ export class OperationPanel extends CamPanel {
     const ctx = this.app.unitContext();
     const el = this.info;
     el.textContent = '';
-    if (this.busy) { el.append(h('p', { class: 'field-label', role: 'status' }, 'Generating the toolpath...')); return; }
-    if (this.error) { el.append(h('p', { class: 'pm-msg error', role: 'alert' }, this.error)); return; }
+    if (this.busy) { el.append(h('p', { class: 'field-label', role: 'status' }, $t('Generating the toolpath...'))); return; }
+    if (this.error) { el.append(h('p', { class: 'pm-msg error', role: 'alert' }, $data(this.error))); return; }
     const tp = this.toolpath;
     const tool = this.tools().find((t) => t.id === this.o.tool);
     if (!tp || !tool) return;
     const feed = this.o.feed ?? tool.feed, plunge = this.o.plunge ?? tool.plunge;
     const st = pathStats(tp, feed, plunge, this.ws.cam?.post.rapidFeed ?? 5000);
     el.append(h('table', { class: 'table cam-stats' }, h('tbody', {},
-      h('tr', {}, h('th', {}, 'Machining time'), h('td', { class: 'num' }, formatTime(st.time))),
-      h('tr', {}, h('th', {}, 'Cutting length'), h('td', { class: 'num' }, fmt(st.cutLength, 'length', ctx))),
-      h('tr', {}, h('th', {}, 'Lowest point'), h('td', { class: 'num' }, Number.isFinite(st.zMin) ? fmt(st.zMin, 'length', ctx) : '–')))));
-    for (const w of tp.warnings) el.append(h('p', { class: 'pm-msg warn', role: 'note' }, w));
+      h('tr', {}, h('th', {}, $t('Machining time')), h('td', { class: 'num' }, formatTime(st.time))),
+      h('tr', {}, h('th', {}, $t('Cutting length')), h('td', { class: 'num' }, fmt(st.cutLength, 'length', ctx))),
+      h('tr', {}, h('th', {}, $t('Lowest point')), h('td', { class: 'num' }, Number.isFinite(st.zMin) ? fmt(st.zMin, 'length', ctx) : '–')))));
+    for (const w of tp.warnings) el.append(h('p', { class: 'pm-msg warn', role: 'note' }, $data(w)));
   }
 
   render(): HTMLElement[] {
@@ -351,14 +352,14 @@ export class OperationPanel extends CamPanel {
     const tools = this.tools();
     const tool = tools.find((t) => t.id === o.tool);
     const fits = opToolTypes(o.type);
-    const toolOptions = tools.filter((t) => fits.includes(t.type) || t.id === o.tool).map((t) => ({ value: t.id, label: `T${t.number} ${t.name}` }));
-    if (!tool) toolOptions.unshift({ value: o.tool, label: 'Choose a tool' });
+    const toolOptions = tools.filter((t) => fits.includes(t.type) || t.id === o.tool).map((t) => ({ value: t.id, label: `T${t.number} ${$data(t.name)}` }));
+    if (!tool) toolOptions.unshift({ value: o.tool, label: $t('Choose a tool') });
     const fs = feedScale(ctx), fu = feedUnit(ctx);
     const geometry = this.geometry(ctx);
     const out = [
-      section('Operation', [
-        nameField('Name', o.name, (v) => { o.name = v; this.dirty = true; }),
-        selectField<string>('Tool', o.tool, toolOptions, (v) => {
+      section($t('Operation'), [
+        nameField($t('Name'), o.name, (v) => { o.name = v; this.dirty = true; }),
+        selectField<string>($t('Tool'), o.tool, toolOptions, (v) => {
           const t = tools.find((x) => x.id === v);
           if (!t) return;
           // Values made for the old tool follow the new one's size.
@@ -370,18 +371,18 @@ export class OperationPanel extends CamPanel {
           this.changed();
           this.app.refreshPanel();
         }, 'camTool'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => this.app.commands.run('cam:tools') }, 'Tool Library...'),
-        tool ? h('p', { class: 'field-label' }, `${TOOL_TYPE_LABELS[tool.type]}, ${fmt(tool.diameter, 'length', ctx)}`) : h('p', { class: 'pm-msg warn' }, 'The tool is not in the tool library.'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => this.app.commands.run('cam:tools') }, $t('Tool Library...')),
+        tool ? h('p', { class: 'field-label' }, `${$tc('tool', TOOL_TYPE_LABELS[tool.type])}, ${fmt(tool.diameter, 'length', ctx)}`) : h('p', { class: 'pm-msg warn' }, $t('The tool is not in the tool library.')),
       ], { icon: this.icon }),
       ...geometry,
       ...this.passes(ctx),
-      section('Feeds and Speeds', [
-        h('p', { class: 'field-label' }, 'Empty: the tool\'s values.'),
-        rateField('Spindle speed', o.rpm, 'rpm', 1, (v) => { o.rpm = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.rpm, whole: true }),
-        rateField('Cutting feed', o.feed, fu, fs, (v) => { o.feed = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.feed, min: 0.001 }),
-        rateField('Plunge feed', o.plunge, fu, fs, (v) => { o.plunge = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.plunge, min: 0.001 }),
+      section($t('Feeds and Speeds'), [
+        h('p', { class: 'field-label' }, $t('Empty: the tool\'s values.')),
+        rateField($t('Spindle speed'), o.rpm, 'rpm', 1, (v) => { o.rpm = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.rpm, whole: true }),
+        rateField($t('Cutting feed'), o.feed, fu, fs, (v) => { o.feed = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.feed, min: 0.001 }),
+        rateField($t('Plunge feed'), o.plunge, fu, fs, (v) => { o.plunge = v; this.dirty = true; this.renderInfo(); }, { placeholder: tool?.plunge, min: 0.001 }),
       ], { collapsed: o.rpm === undefined && o.feed === undefined && o.plunge === undefined }),
-      section('Toolpath', [this.info]),
+      section($t('Toolpath'), [this.info]),
     ];
     this.renderInfo();
     return out;
@@ -391,20 +392,20 @@ export class OperationPanel extends CamPanel {
   private geometry(_ctx: UnitContext): HTMLElement[] {
     const o = this.o;
     if (o.type === 'pocket') {
-      const box = new SelectionBox(this, 'Pocket floors', { face: true, planarOnly: true }, (it) => this.toFace(it, 'plane'), (items) => {
+      const box = new SelectionBox(this, $t('Pocket floors'), { face: true, planarOnly: true }, (it) => this.toFace(it, 'plane'), (items) => {
         o.faces = items.map((i) => i.data as FaceRef);
         this.changed();
-      }, { placeholder: 'Pick the flat floors of the pockets', icon: 'camPocket' });
+      }, { placeholder: $t('Pick the flat floors of the pockets'), icon: 'camPocket' });
       box.setItems(this.itemsOf(o.faces));
-      return [section('Geometry', [box.el])];
+      return [section($t('Geometry'), [box.el])];
     }
     if (o.type === 'drill' || o.type === 'bore') {
-      const box = new SelectionBox(this, 'Holes', { face: true }, (it) => this.toFace(it, 'cylinder'), (items) => {
+      const box = new SelectionBox(this, $t('Holes'), { face: true }, (it) => this.toFace(it, 'cylinder'), (items) => {
         o.holes = items.map((i) => ({ face: i.data as FaceRef }));
         this.changed();
-      }, { placeholder: o.type === 'drill' ? 'All holes of the drill\'s size, or pick holes' : 'Pick the holes to bore', icon: 'camDrill' });
+      }, { placeholder: o.type === 'drill' ? $t('All holes of the drill\'s size, or pick holes') : $t('Pick the holes to bore'), icon: 'camDrill' });
       box.setItems(this.itemsOf(o.holes.map((x) => x.face)));
-      return [section('Geometry', [box.el])];
+      return [section($t('Geometry'), [box.el])];
     }
     return [];
   }
@@ -413,7 +414,7 @@ export class OperationPanel extends CamPanel {
     return refs.map((r) => {
       const i = this.ws.faceIndex(r);
       const item: SelItem | null = i >= 0 ? { kind: 'face', index: i, name: this.app.faces[i].name } : null;
-      return { item, data: r, label: item ? this.app.describe(item) : `${r.name} (missing)` };
+      return { item, data: r, label: item ? this.app.describe(item) : $t('{0} (missing)', r.name) };
     });
   }
 
@@ -421,7 +422,7 @@ export class OperationPanel extends CamPanel {
     if (it.kind !== 'face') return null;
     const f = this.app.faces[it.index];
     if (!f || f.type !== type) {
-      this.setMessage('warn', type === 'plane' ? 'Pick flat faces.' : 'Pick the cylindrical wall of a hole.');
+      this.setMessage('warn', type === 'plane' ? $t('Pick flat faces.') : $t('Pick the cylindrical wall of a hole.'));
       return null;
     }
     this.setMessage(null);
@@ -431,74 +432,74 @@ export class OperationPanel extends CamPanel {
   private passes(ctx: UnitContext): HTMLElement[] {
     const o = this.o;
     const set = <K extends string>(k: K) => (v: number) => { (o as unknown as Record<string, number>)[k] = v; this.changed(); };
-    const dir = (value: 'climb' | 'conventional', on: (v: 'climb' | 'conventional') => void) => segmented('Direction', value, [{ value: 'climb', label: 'Climb' }, { value: 'conventional', label: 'Conventional' }], (v) => { on(v); this.changed(); });
+    const dir = (value: 'climb' | 'conventional', on: (v: 'climb' | 'conventional') => void) => segmented($t('Direction'), value, [{ value: 'climb', label: $t('Climb') }, { value: 'conventional', label: $t('Conventional') }], (v) => { on(v); this.changed(); });
     const angle = (label: string, value: number, on: (v: number) => void, min = 0, max = 180) => numberField({ label, value, kind: 'angle', ctx, min, max, allowExpr: false, onChange: (v) => { on(Number(v)); this.changed(); } });
-    const pattern = (value: ClearingPattern, on: (v: ClearingPattern) => void) => selectField<ClearingPattern>('Pattern', value, [{ value: 'offset', label: 'Offset (follows the walls)' }, { value: 'zigzag', label: 'Zigzag (parallel lines)' }], (v) => { on(v); this.changed(); });
-    const entry = (value: EntryKind, on: (v: EntryKind) => void) => selectField<EntryKind>('Entry', value, [{ value: 'helix', label: 'Helix' }, { value: 'ramp', label: 'Ramp' }, { value: 'plunge', label: 'Plunge' }], (v) => { on(v); this.changed(); });
+    const pattern = (value: ClearingPattern, on: (v: ClearingPattern) => void) => selectField<ClearingPattern>($t('Pattern'), value, [{ value: 'offset', label: $t('Offset (follows the walls)') }, { value: 'zigzag', label: $t('Zigzag (parallel lines)') }], (v) => { on(v); this.changed(); });
+    const entry = (value: EntryKind, on: (v: EntryKind) => void) => selectField<EntryKind>($t('Entry'), value, [{ value: 'helix', label: $t('Helix') }, { value: 'ramp', label: $t('Ramp') }, { value: 'plunge', label: $t('Plunge') }], (v) => { on(v); this.changed(); });
     switch (o.type) {
-      case 'face': return [section('Passes', [
-        len('Stepover', o.stepover, ctx, set('stepover'), 0.01),
-        len('Stepdown', o.stepdown, ctx, set('stepdown'), 0.01),
-        len('Stock to leave', o.leave, ctx, set('leave')),
-        angle('Pass angle', o.angle, (v) => { o.angle = v; }, -360, 360),
+      case 'face': return [section($t('Passes'), [
+        len($t('Stepover'), o.stepover, ctx, set('stepover'), 0.01),
+        len($t('Stepdown'), o.stepdown, ctx, set('stepdown'), 0.01),
+        len($t('Stock to leave'), o.leave, ctx, set('leave')),
+        angle($t('Pass angle'), o.angle, (v) => { o.angle = v; }, -360, 360),
       ])];
-      case 'contour': return [section('Passes', [
-        len('Stepdown', o.stepdown, ctx, set('stepdown'), 0.01),
-        len('Stock to leave', o.leave, ctx, set('leave')),
-        len('Below the part', o.breakthrough, ctx, set('breakthrough')),
+      case 'contour': return [section($t('Passes'), [
+        len($t('Stepdown'), o.stepdown, ctx, set('stepdown'), 0.01),
+        len($t('Stock to leave'), o.leave, ctx, set('leave')),
+        len($t('Below the part'), o.breakthrough, ctx, set('breakthrough')),
         dir(o.direction, (v) => { o.direction = v; }),
-        len('Lead-in radius', o.lead, ctx, set('lead')),
-        angle('Ramp angle', o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
-      ]), section('Tabs', [
-        h('p', { class: 'field-label' }, 'Bridges left on the last passes to hold the part.'),
-        numberField({ label: 'Number of tabs', value: o.tabs.count, kind: 'count', ctx, min: 0, max: 64, allowExpr: false, onChange: (v) => { o.tabs.count = Number(v); this.changed(); } }),
-        len('Tab width', o.tabs.width, ctx, (v) => { o.tabs.width = v; this.changed(); }),
-        len('Tab height', o.tabs.height, ctx, (v) => { o.tabs.height = v; this.changed(); }),
+        len($t('Lead-in radius'), o.lead, ctx, set('lead')),
+        angle($t('Ramp angle'), o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
+      ]), section($t('Tabs'), [
+        h('p', { class: 'field-label' }, $t('Bridges left on the last passes to hold the part.')),
+        numberField({ label: $t('Number of tabs'), value: o.tabs.count, kind: 'count', ctx, min: 0, max: 64, allowExpr: false, onChange: (v) => { o.tabs.count = Number(v); this.changed(); } }),
+        len($t('Tab width'), o.tabs.width, ctx, (v) => { o.tabs.width = v; this.changed(); }),
+        len($t('Tab height'), o.tabs.height, ctx, (v) => { o.tabs.height = v; this.changed(); }),
       ], { collapsed: !o.tabs.count })];
-      case 'pocket': return [section('Passes', [
+      case 'pocket': return [section($t('Passes'), [
         pattern(o.pattern, (v) => { o.pattern = v; }),
-        len('Stepover', o.stepover, ctx, set('stepover'), 0.01),
-        len('Stepdown', o.stepdown, ctx, set('stepdown'), 0.01),
-        len('Stock to leave (walls)', o.leave, ctx, set('leave')),
-        len('Stock to leave (floor)', o.floorLeave, ctx, set('floorLeave')),
+        len($t('Stepover'), o.stepover, ctx, set('stepover'), 0.01),
+        len($t('Stepdown'), o.stepdown, ctx, set('stepdown'), 0.01),
+        len($t('Stock to leave (walls)'), o.leave, ctx, set('leave')),
+        len($t('Stock to leave (floor)'), o.floorLeave, ctx, set('floorLeave')),
         dir(o.direction, (v) => { o.direction = v; }),
         entry(o.entry, (v) => { o.entry = v; }),
-        angle('Ramp angle', o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
+        angle($t('Ramp angle'), o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
       ])];
-      case 'rough': return [section('Passes', [
+      case 'rough': return [section($t('Passes'), [
         pattern(o.pattern, (v) => { o.pattern = v; }),
-        len('Stepover', o.stepover, ctx, set('stepover'), 0.01),
-        len('Stepdown', o.stepdown, ctx, set('stepdown'), 0.01),
-        len('Stock to leave (walls)', o.leave, ctx, set('leave')),
-        len('Stock to leave (floors)', o.floorLeave, ctx, set('floorLeave')),
+        len($t('Stepover'), o.stepover, ctx, set('stepover'), 0.01),
+        len($t('Stepdown'), o.stepdown, ctx, set('stepdown'), 0.01),
+        len($t('Stock to leave (walls)'), o.leave, ctx, set('leave')),
+        len($t('Stock to leave (floors)'), o.floorLeave, ctx, set('floorLeave')),
         dir(o.direction, (v) => { o.direction = v; }),
         entry(o.entry, (v) => { o.entry = v; }),
-        angle('Ramp angle', o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
+        angle($t('Ramp angle'), o.rampAngle, (v) => { o.rampAngle = v; }, 0.5, 45),
       ])];
-      case 'drill': return [section('Cycle', [
-        selectField<DrillCycle>('Cycle', o.cycle, [{ value: 'drill', label: 'Drill (G81)' }, { value: 'peck', label: 'Deep peck (G83)' }, { value: 'chipBreak', label: 'Chip breaking (G73)' }], (v) => { o.cycle = v; this.changed(); this.app.refreshPanel(); }),
-        o.cycle === 'drill' ? null : len('Peck depth', o.peck, ctx, set('peck'), 0.01),
-        rateField('Dwell at the bottom', o.dwell, 's', 1, (v) => { o.dwell = v ?? 0; this.changed(); }),
-        len('Through holes: below the part', o.breakthrough, ctx, set('breakthrough')),
-        checkbox('Through holes: drill point through', o.tipThrough, (v) => { o.tipThrough = v; this.changed(); }),
+      case 'drill': return [section($t('Cycle'), [
+        selectField<DrillCycle>($t('Cycle'), o.cycle, [{ value: 'drill', label: $t('Drill (G81)') }, { value: 'peck', label: $t('Deep peck (G83)') }, { value: 'chipBreak', label: $t('Chip breaking (G73)') }], (v) => { o.cycle = v; this.changed(); this.app.refreshPanel(); }),
+        o.cycle === 'drill' ? null : len($t('Peck depth'), o.peck, ctx, set('peck'), 0.01),
+        rateField($t('Dwell at the bottom'), o.dwell, 's', 1, (v) => { o.dwell = v ?? 0; this.changed(); }),
+        len($t('Through holes: below the part'), o.breakthrough, ctx, set('breakthrough')),
+        checkbox($t('Through holes: drill point through'), o.tipThrough, (v) => { o.tipThrough = v; this.changed(); }),
       ])];
-      case 'bore': return [section('Passes', [
-        len('Depth per turn', o.pitch, ctx, set('pitch'), 0.01),
-        len('Stock to leave', o.leave, ctx, set('leave')),
-        len('Through holes: below the part', o.breakthrough, ctx, set('breakthrough')),
+      case 'bore': return [section($t('Passes'), [
+        len($t('Depth per turn'), o.pitch, ctx, set('pitch'), 0.01),
+        len($t('Stock to leave'), o.leave, ctx, set('leave')),
+        len($t('Through holes: below the part'), o.breakthrough, ctx, set('breakthrough')),
         dir(o.direction, (v) => { o.direction = v; }),
       ])];
-      case 'parallel': return [section('Passes', [
-        len('Stepover', o.stepover, ctx, set('stepover'), 0.01),
-        angle('Pass angle', o.angle, (v) => { o.angle = v; }, -360, 360),
-        len('Stock to leave', o.leave, ctx, set('leave')),
-        len('Tolerance', o.tolerance, ctx, set('tolerance'), 0.0001),
-        selectField<'stock' | 'silhouette'>('Area', o.boundary, [{ value: 'silhouette', label: 'Over the part' }, { value: 'stock', label: 'Whole stock' }], (v) => { o.boundary = v; this.changed(); }),
+      case 'parallel': return [section($t('Passes'), [
+        len($t('Stepover'), o.stepover, ctx, set('stepover'), 0.01),
+        angle($t('Pass angle'), o.angle, (v) => { o.angle = v; }, -360, 360),
+        len($t('Stock to leave'), o.leave, ctx, set('leave')),
+        len($t('Tolerance'), o.tolerance, ctx, set('tolerance'), 0.0001),
+        selectField<'stock' | 'silhouette'>($t('Area'), o.boundary, [{ value: 'silhouette', label: $t('Over the part') }, { value: 'stock', label: $t('Whole stock') }], (v) => { o.boundary = v; this.changed(); }),
       ])];
-      case 'waterline': return [section('Passes', [
-        len('Stepdown', o.stepdown, ctx, set('stepdown'), 0.01),
-        len('Stock to leave', o.leave, ctx, set('leave')),
-        len('Tolerance', o.tolerance, ctx, set('tolerance'), 0.0001),
+      case 'waterline': return [section($t('Passes'), [
+        len($t('Stepdown'), o.stepdown, ctx, set('stepdown'), 0.01),
+        len($t('Stock to leave'), o.leave, ctx, set('leave')),
+        len($t('Tolerance'), o.tolerance, ctx, set('tolerance'), 0.0001),
         dir(o.direction, (v) => { o.direction = v; }),
       ])];
     }
@@ -506,12 +507,12 @@ export class OperationPanel extends CamPanel {
 
   ok(): boolean {
     const o = this.o;
-    if (!o.name.trim()) { this.setMessage('error', 'Enter a name'); return false; }
-    if (!this.tools().some((t) => t.id === o.tool)) { this.setMessage('error', 'Choose a tool'); return false; }
-    if (o.type === 'pocket' && !o.faces.length) { this.setMessage('error', 'Pick the floor faces of the pockets'); return false; }
-    if (o.type === 'bore' && !o.holes.length) { this.setMessage('error', 'Pick the holes to bore'); return false; }
+    if (!o.name.trim()) { this.setMessage('error', $t('Enter a name')); return false; }
+    if (!this.tools().some((t) => t.id === o.tool)) { this.setMessage('error', $t('Choose a tool')); return false; }
+    if (o.type === 'pocket' && !o.faces.length) { this.setMessage('error', $t('Pick the floor faces of the pockets')); return false; }
+    if (o.type === 'bore' && !o.holes.length) { this.setMessage('error', $t('Pick the holes to bore')); return false; }
     const setupId = this.setupId;
-    this.app.store.change(this.isNew ? `New ${CAM_OP_LABELS[o.type]}` : `Edit ${o.name}`, (d) => {
+    this.app.store.change(this.isNew ? $t('New {0}', $tc('cam', CAM_OP_LABELS[o.type])) : $t('Edit {0}', o.name), (d) => {
       const s = d.cam?.setups.find((x) => x.id === setupId);
       if (!s) return;
       const i = s.ops.findIndex((x) => x.id === o.id);
@@ -543,14 +544,14 @@ export function formatTime(sec: number): string {
 }
 
 const HELP: Record<CamOperation['type'], string> = {
-  face: 'Cuts the top of the stock flat, down to the top of the part, in passes across it.',
-  contour: 'Cuts round the outside of the part through its full height, with a lead-in arc, ramping down along the wall; tabs can hold the part on the last passes.',
-  pocket: 'Clears pockets down to the flat floors picked, from the inside out, entering with a helix or a ramp.',
-  drill: 'Drills the holes of the drill\'s size (or those picked) with a drilling cycle.',
-  bore: 'Mills holes larger than the tool along a helix, finishing with a full circle at the bottom.',
-  rough: 'Removes the stock around the whole part in levels, leaving an allowance for finishing.',
-  parallel: 'Finishes the surfaces with passes side by side that follow the part; best on shallow areas, with a ball end mill.',
-  waterline: 'Finishes the walls with passes at constant heights round the part; best on steep areas.',
+  face: $t('Cuts the top of the stock flat, down to the top of the part, in passes across it.'),
+  contour: $t('Cuts round the outside of the part through its full height, with a lead-in arc, ramping down along the wall; tabs can hold the part on the last passes.'),
+  pocket: $t('Clears pockets down to the flat floors picked, from the inside out, entering with a helix or a ramp.'),
+  drill: $t('Drills the holes of the drill\'s size (or those picked) with a drilling cycle.'),
+  bore: $t('Mills holes larger than the tool along a helix, finishing with a full circle at the bottom.'),
+  rough: $t('Removes the stock around the whole part in levels, leaving an allowance for finishing.'),
+  parallel: $t('Finishes the surfaces with passes side by side that follow the part; best on shallow areas, with a ball end mill.'),
+  waterline: $t('Finishes the walls with passes at constant heights round the part; best on steep areas.'),
 };
 
 export function opIcon(type: CamOperation['type']) {

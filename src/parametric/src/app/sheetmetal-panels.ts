@@ -2,6 +2,7 @@
 // PropertyManager panels for its features, the flat pattern view (with DXF
 // export) and the Sheet-Metal and Flat-Pattern rows of the design tree.
 
+import { $data, $t, $tc } from '../i18n';
 import type { Vec3 } from '../math/vec';
 import { add, scale } from '../math/vec';
 import { Camera } from '../render/camera';
@@ -11,7 +12,7 @@ import {
   type SketchedBendFeature, type SketchedBendPosition, newBaseFlange, newEdgeFlange, newHem, newSketchedBend,
 } from '../model/sheetmetal';
 import { type FlatPattern, bendNote, flatPatternDxf, flatSize } from '../model/flat-pattern';
-import { defaultName, nextName } from '../model/features';
+import { defaultName, nextName } from './names';
 import { buildProfiles } from '../sketch/profiles';
 import type { FlatPatternResult } from '../kernel/protocol';
 import { download, safeName } from '../platform/files';
@@ -61,7 +62,7 @@ function ratioField(label: string, value: number, opts: { min: number; max?: num
   const input = h('input', { class: 'input', id, inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false', 'aria-label': label, value: String(value) }) as HTMLInputElement;
   input.addEventListener('change', () => {
     const v = Number(input.value.trim());
-    const bad = !Number.isFinite(v) || input.value.trim() === '' ? 'Enter a number' : v < opts.min ? `Must be at least ${opts.min}` : opts.max !== undefined && v > opts.max ? `Must be at most ${opts.max}` : '';
+    const bad = !Number.isFinite(v) || input.value.trim() === '' ? $t('Enter a number') : v < opts.min ? $t('Must be at least {0}', opts.min) : opts.max !== undefined && v > opts.max ? $t('Must be at most {0}', opts.max) : '';
     input.classList.toggle('invalid', !!bad);
     if (bad) { input.setAttribute('aria-invalid', 'true'); input.title = bad; return; }
     input.removeAttribute('aria-invalid');
@@ -93,8 +94,8 @@ const toStraightEdge = (app: App) => (it: import('./selection').SelItem): SelBox
 };
 
 function edgeBox(panel: PropertyPanel, app: App, f: { edges: EdgeRef[] }, onChange: () => void): SelectionBox {
-  const box = new SelectionBox(panel, 'Edges', { edge: true }, toStraightEdge(app), (items) => { f.edges = items.map((i) => i.data as EdgeRef); onChange(); }, { placeholder: 'Select edges of the sheet', icon: 'edgeFlange' });
-  box.setItems(f.edges.map((e) => ({ item: { kind: 'edge', index: app.edges.findIndex((x) => x.name === e.name), name: e.name }, data: e, label: e.sig?.type ? `Edge (${e.sig.type})` : 'Edge' })));
+  const box = new SelectionBox(panel, $t('Edges'), { edge: true }, toStraightEdge(app), (items) => { f.edges = items.map((i) => i.data as EdgeRef); onChange(); }, { placeholder: $t('Select edges of the sheet'), icon: 'edgeFlange' });
+  box.setItems(f.edges.map((e) => ({ item: { kind: 'edge', index: app.edges.findIndex((x) => x.name === e.name), name: e.name }, data: e, label: e.sig?.type ? $t('Edge ({0})', e.sig.type) : $t('Edge') })));
   return box;
 }
 
@@ -114,7 +115,7 @@ export class BaseFlangePanel extends FeaturePanel<BaseFlangeFeature> {
   }
 
   get title() {
-    return this.editingId ? this.f.name : this.owner ? 'Base Flange' : 'Tab';
+    return this.editingId ? this.f.name : this.owner ? $t('Base Flange') : $t('Tab');
   }
 
   private open(): boolean {
@@ -125,45 +126,45 @@ export class BaseFlangePanel extends FeaturePanel<BaseFlangeFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const sketch = this.sketchBox('Profile sketch', () => f.sketch, (id) => { f.sketch = id ?? ''; this.app.refreshPanel(); });
-    const out: HTMLElement[] = [section('Profile', [sketch.el])];
+    const sketch = this.sketchBox($t('Profile sketch'), () => f.sketch, (id) => { f.sketch = id ?? ''; this.app.refreshPanel(); });
+    const out: HTMLElement[] = [section($t('Profile'), [sketch.el])];
     if (!this.owner) {
-      out.push(section('Tab', [h('p', { class: 'field-label' }, 'Sketch a closed profile on a flat face of the sheet. The tab adds it in the sheet\'s thickness.')]));
+      out.push(section($t('Tab'), [h('p', { class: 'field-label' }, $t('Sketch a closed profile on a flat face of the sheet. The tab adds it in the sheet\'s thickness.'))]));
       return out;
     }
     const open = this.open();
     if (open) {
-      const depth = numberField({ label: 'Depth', icon: 'ruler', value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
-      out.push(section('Direction 1', [
-        h('div', { class: 'row' }, flipButton('Reverse direction', f.depthFlip, (v) => { f.depthFlip = v; this.changed(); }), h('div', { class: 'grow' },
-          selectField('End condition', f.depthEnd, [{ value: 'blind' as const, label: 'Blind' }, { value: 'midPlane' as const, label: 'Mid Plane' }], (v) => { f.depthEnd = v; this.changed(); }))),
+      const depth = numberField({ label: $t('Depth'), icon: 'ruler', value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
+      out.push(section($t('Direction 1'), [
+        h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.depthFlip, (v) => { f.depthFlip = v; this.changed(); }), h('div', { class: 'grow' },
+          selectField($t('End condition'), f.depthEnd, [{ value: 'blind' as const, label: $t('Blind') }, { value: 'midPlane' as const, label: $t('Mid Plane') }], (v) => { f.depthEnd = v; this.changed(); }))),
         depth,
       ]));
     }
     const sm = f.sm;
-    const allowance = numberField({ label: sm.allowance === 'bendDeduction' ? 'Bend deduction' : 'Bend allowance', icon: 'ruler', value: sm.allowanceValue, kind: 'length', ctx, onChange: (v) => { sm.allowanceValue = v; this.changed(); } });
+    const allowance = numberField({ label: sm.allowance === 'bendDeduction' ? $t('Bend deduction') : $t('Bend allowance'), icon: 'ruler', value: sm.allowanceValue, kind: 'length', ctx, onChange: (v) => { sm.allowanceValue = v; this.changed(); } });
     allowance.hidden = sm.allowance === 'kFactor';
-    const deductionNote = h('p', { class: 'field-label' }, 'Bends over 90° use the K-factor this deduction gives a 90° bend.');
+    const deductionNote = h('p', { class: 'field-label' }, $t('Bends over 90° use the K-factor this deduction gives a 90° bend.'));
     deductionNote.hidden = sm.allowance !== 'bendDeduction';
-    const k = ratioField('K-factor', sm.kFactor, { min: 0, max: 1 }, (v) => { sm.kFactor = v; this.changed(); });
+    const k = ratioField($t('K-factor'), sm.kFactor, { min: 0, max: 1 }, (v) => { sm.kFactor = v; this.changed(); });
     k.hidden = sm.allowance !== 'kFactor';
-    const ratio = ratioField('Relief ratio', sm.reliefRatio, { min: 0.05, max: 10 }, (v) => { sm.reliefRatio = v; this.changed(); });
+    const ratio = ratioField($t('Relief ratio'), sm.reliefRatio, { min: 0.05, max: 10 }, (v) => { sm.reliefRatio = v; this.changed(); });
     ratio.hidden = sm.relief === 'none';
     out.push(
-      section('Sheet Metal Parameters', [
-        h('div', { class: 'row' }, flipButton('Reverse thickness direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
-          numberField({ label: 'Thickness', icon: 'sheetThickness', value: sm.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { sm.thickness = v; this.changed(); } }))),
-        checkbox('Mid-plane thickness', f.mid, (v) => { f.mid = v; this.changed(); }),
-        numberField({ label: 'Bend radius', icon: 'bendRadius', value: sm.radius, kind: 'length', ctx, min: 0, onChange: (v) => { sm.radius = v; this.changed(); } }),
+      section($t('Sheet Metal Parameters'), [
+        h('div', { class: 'row' }, flipButton($t('Reverse thickness direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
+          numberField({ label: $t('Thickness'), icon: 'sheetThickness', value: sm.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { sm.thickness = v; this.changed(); } }))),
+        checkbox($t('Mid-plane thickness'), f.mid, (v) => { f.mid = v; this.changed(); }),
+        numberField({ label: $t('Bend radius'), icon: 'bendRadius', value: sm.radius, kind: 'length', ctx, min: 0, onChange: (v) => { sm.radius = v; this.changed(); } }),
       ], { icon: 'sheetMetal' }),
-      section('Bend Allowance', [
-        selectField<BendAllowanceType>('Bend allowance type', sm.allowance, [
-          { value: 'kFactor', label: 'K-Factor' }, { value: 'bendAllowance', label: 'Bend Allowance' }, { value: 'bendDeduction', label: 'Bend Deduction' },
+      section($t('Bend Allowance'), [
+        selectField<BendAllowanceType>($t('Bend allowance type'), sm.allowance, [
+          { value: 'kFactor', label: $t('K-Factor') }, { value: 'bendAllowance', label: $t('Bend Allowance') }, { value: 'bendDeduction', label: $t('Bend Deduction') },
         ], (v) => { sm.allowance = v; this.changed(); this.app.refreshPanel(); }),
         k, allowance, deductionNote,
       ]),
-      section('Auto Relief', [
-        selectField<ReliefType>('Relief type', sm.relief, [{ value: 'rectangular', label: 'Rectangular' }, { value: 'obround', label: 'Obround' }, { value: 'none', label: 'None' }], (v) => {
+      section($t('Auto Relief'), [
+        selectField<ReliefType>($t('Relief type'), sm.relief, [{ value: 'rectangular', label: $t('Rectangular') }, { value: 'obround', label: $t('Obround') }, { value: 'none', label: $t('None') }], (v) => {
           sm.relief = v; ratio.hidden = v === 'none'; this.changed();
         }),
         ratio,
@@ -173,14 +174,14 @@ export class BaseFlangePanel extends FeaturePanel<BaseFlangeFeature> {
   }
 
   protected validate() {
-    return this.f.sketch ? null : 'Select a sketch for the base flange';
+    return this.f.sketch ? null : $t('Select a sketch for the base flange');
   }
 }
 
 // ---------- Edge Flange ----------
 
 const POSITIONS: { value: FlangePosition; label: string }[] = [
-  { value: 'materialInside', label: 'Material Inside' }, { value: 'materialOutside', label: 'Material Outside' }, { value: 'bendOutside', label: 'Bend Outside' },
+  { value: 'materialInside', label: $t('Material Inside') }, { value: 'materialOutside', label: $t('Material Outside') }, { value: 'bendOutside', label: $t('Bend Outside') },
 ];
 
 export class EdgeFlangePanel extends FeaturePanel<EdgeFlangeFeature> {
@@ -189,19 +190,19 @@ export class EdgeFlangePanel extends FeaturePanel<EdgeFlangeFeature> {
     const ctx = this.ctx();
     const box = edgeBox(this, this.app, f, () => this.changed());
     return [
-      section('Flange Parameters', [box.el, h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, 'Reverse direction'))]),
-      section('Angle', [numberField({ label: 'Flange angle', icon: 'angle', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 179.999, onChange: (v) => { f.angle = v; this.changed(); } })]),
-      section('Flange Length', [
-        numberField({ label: 'Length', icon: 'ruler', value: f.length, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.length = v; this.changed(); } }),
-        selectField<FlangeLengthRef>('Measured from', f.lengthRef, [
-          { value: 'outer', label: 'Outer Virtual Sharp' }, { value: 'inner', label: 'Inner Virtual Sharp' }, { value: 'tangent', label: 'Tangent Bend' },
+      section($t('Flange Parameters'), [box.el, h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, $t('Reverse direction')))]),
+      section($t('Angle'), [numberField({ label: $t('Flange angle'), icon: 'angle', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 179.999, onChange: (v) => { f.angle = v; this.changed(); } })]),
+      section($t('Flange Length'), [
+        numberField({ label: $t('Length'), icon: 'ruler', value: f.length, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.length = v; this.changed(); } }),
+        selectField<FlangeLengthRef>($t('Measured from'), f.lengthRef, [
+          { value: 'outer', label: $t('Outer Virtual Sharp') }, { value: 'inner', label: $t('Inner Virtual Sharp') }, { value: 'tangent', label: $t('Tangent Bend') },
         ], (v) => { f.lengthRef = v; this.changed(); }),
       ]),
-      section('Flange Position', [selectField<FlangePosition>('Flange position', f.position, POSITIONS, (v) => { f.position = v; this.changed(); })]),
-      section('Offsets', [
-        h('p', { class: 'field-label' }, 'Stop the flange short of the ends of the edge; reliefs are cut beside its bend.'),
-        numberField({ label: 'Offset 1', icon: 'ruler', value: f.offset1, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset1 = v; this.changed(); } }),
-        numberField({ label: 'Offset 2', icon: 'ruler', value: f.offset2, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset2 = v; this.changed(); } }),
+      section($t('Flange Position'), [selectField<FlangePosition>($t('Flange position'), f.position, POSITIONS, (v) => { f.position = v; this.changed(); })]),
+      section($t('Offsets'), [
+        h('p', { class: 'field-label' }, $t('Stop the flange short of the ends of the edge; reliefs are cut beside its bend.')),
+        numberField({ label: $t('Offset 1'), icon: 'ruler', value: f.offset1, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset1 = v; this.changed(); } }),
+        numberField({ label: $t('Offset 2'), icon: 'ruler', value: f.offset2, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset2 = v; this.changed(); } }),
       ], { collapsed: !Number(f.offset1) && !Number(f.offset2) }),
     ];
   }
@@ -211,7 +212,7 @@ export class EdgeFlangePanel extends FeaturePanel<EdgeFlangeFeature> {
   }
 
   protected validate() {
-    return this.f.edges.length ? null : 'Select one or more edges of the sheet';
+    return this.f.edges.length ? null : $t('Select one or more edges of the sheet');
   }
 }
 
@@ -221,20 +222,20 @@ export class SketchedBendPanel extends FeaturePanel<SketchedBendFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const sketch = this.sketchBox('Bend line sketch', () => f.sketch, (id) => { f.sketch = id ?? ''; });
+    const sketch = this.sketchBox($t('Bend line sketch'), () => f.sketch, (id) => { f.sketch = id ?? ''; });
     return [
-      section('Bend Parameters', [
+      section($t('Bend Parameters'), [
         sketch.el,
-        h('div', { class: 'row' }, flipButton('Reverse fixed side', f.flipFixed, (v) => { f.flipFixed = v; this.changed(); }), h('span', { class: 'field-label' }, 'Fixed side: reverse')),
-        selectField<SketchedBendPosition>('Bend position', f.position, [{ value: 'centerline', label: 'Bend Centerline' }, ...POSITIONS], (v) => { f.position = v; this.changed(); }),
-        h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
-          numberField({ label: 'Bend angle', icon: 'angle', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 179.999, onChange: (v) => { f.angle = v; this.changed(); } }))),
+        h('div', { class: 'row' }, flipButton($t('Reverse fixed side'), f.flipFixed, (v) => { f.flipFixed = v; this.changed(); }), h('span', { class: 'field-label' }, $t('Fixed side: reverse'))),
+        selectField<SketchedBendPosition>($t('Bend position'), f.position, [{ value: 'centerline', label: $t('Bend Centerline') }, ...POSITIONS], (v) => { f.position = v; this.changed(); }),
+        h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
+          numberField({ label: $t('Bend angle'), icon: 'angle', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 179.999, onChange: (v) => { f.angle = v; this.changed(); } }))),
       ]),
     ];
   }
 
   protected validate() {
-    return this.f.sketch ? null : 'Select a sketch with the bend line';
+    return this.f.sketch ? null : $t('Select a sketch with the bend line');
   }
 }
 
@@ -245,14 +246,14 @@ export class HemPanel extends FeaturePanel<HemFeature> {
     const f = this.f;
     const ctx = this.ctx();
     const box = edgeBox(this, this.app, f, () => this.changed());
-    const gap = numberField({ label: 'Gap distance', icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.gap = v; this.changed(); } });
+    const gap = numberField({ label: $t('Gap distance'), icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.gap = v; this.changed(); } });
     gap.hidden = f.kind === 'closed';
     return [
-      section('Edges', [box.el, h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, 'Reverse direction')),
-        selectField<HemFeature['position']>('Position', f.position, [{ value: 'materialInside', label: 'Material Inside' }, { value: 'bendOutside', label: 'Bend Outside' }], (v) => { f.position = v; this.changed(); })]),
-      section('Type and Size', [
-        selectField<HemFeature['kind']>('Hem type', f.kind, [{ value: 'closed', label: 'Closed' }, { value: 'open', label: 'Open' }], (v) => { f.kind = v; gap.hidden = v === 'closed'; this.changed(); }),
-        numberField({ label: 'Length', icon: 'ruler', value: f.length, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.length = v; this.changed(); } }),
+      section($t('Edges'), [box.el, h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, $t('Reverse direction'))),
+        selectField<HemFeature['position']>($t('Position'), f.position, [{ value: 'materialInside', label: $t('Material Inside') }, { value: 'bendOutside', label: $t('Bend Outside') }], (v) => { f.position = v; this.changed(); })]),
+      section($t('Type and Size'), [
+        selectField<HemFeature['kind']>($t('Hem type'), f.kind, [{ value: 'closed', label: $t('Closed') }, { value: 'open', label: $tc('hem', 'Open') }], (v) => { f.kind = v; gap.hidden = v === 'closed'; this.changed(); }),
+        numberField({ label: $t('Length'), icon: 'ruler', value: f.length, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.length = v; this.changed(); } }),
         gap,
       ]),
     ];
@@ -263,7 +264,7 @@ export class HemPanel extends FeaturePanel<HemFeature> {
   }
 
   protected validate() {
-    return this.f.edges.length ? null : 'Select one or more edges of the sheet';
+    return this.f.edges.length ? null : $t('Select one or more edges of the sheet');
   }
 }
 
@@ -283,11 +284,11 @@ featurePanelFactories.push(sheetMetalPanelFor);
 
 /** Shows the part flattened in place of the folded body while it is open. */
 export class FlatPatternPanel extends PropertyPanel {
-  title = 'Flat Pattern';
+  title = $t('Flat Pattern');
   icon = 'flatPattern';
   confirm = false;
-  closeLabel = 'Exit Flat Pattern';
-  helpText = 'The part unfolded, with bend lines (dashed) and the bend notes.';
+  closeLabel = $t('Exit Flat Pattern');
+  helpText = $t('The part unfolded, with bend lines (dashed) and the bend notes.');
   private result: FlatPatternResult | null = null;
   private error: string | null = null;
   private seq = 0;
@@ -319,7 +320,7 @@ export class FlatPatternPanel extends PropertyPanel {
     try {
       res = await this.app.kernel.flatPattern(this.app.settings.quality);
     } catch (e) {
-      res = { pattern: null, mesh: null, error: (e as Error).message };
+      res = { pattern: null, mesh: null, error: $data((e as Error).message) };
     }
     if (this.disposed || seq !== this.seq) return;
     this.result = res;
@@ -362,26 +363,26 @@ export class FlatPatternPanel extends PropertyPanel {
     const app = this.app;
     const ctx = app.unitContext();
     const r = this.result;
-    if (!r) return [section('Flat Pattern', [h('p', { class: 'field-label' }, 'Flattening the part...')])];
-    if (!r.pattern) return [section('Flat Pattern', [h('p', { class: 'pm-msg error', role: 'alert' }, r.error ?? 'The part cannot be flattened')])];
+    if (!r) return [section($t('Flat Pattern'), [h('p', { class: 'field-label' }, $t('Flattening the part...'))])];
+    if (!r.pattern) return [section($t('Flat Pattern'), [h('p', { class: 'pm-msg error', role: 'alert' }, r.error ? $data(r.error) : $t('The part cannot be flattened'))])];
     const p = r.pattern;
     const [w, ht] = flatSize(p);
     const len = (v: number) => `${fmt(v, 'length', ctx)}`;
-    const notes = p.notes.length ? p.notes : ['Holes and cuts through flat regions are shown.'];
+    const notes = p.notes.length ? p.notes : [$t('Holes and cuts through flat regions are shown.')];
     return [
-      section('Flat Pattern', [
+      section($t('Flat Pattern'), [
         h('table', { class: 'table flat-size' }, h('tbody', {},
-          h('tr', {}, h('th', {}, 'Overall size'), h('td', { class: 'num' }, `${len(w)} × ${len(ht)}`)),
-          h('tr', {}, h('th', {}, 'Thickness'), h('td', { class: 'num' }, len(p.thickness))),
-          h('tr', {}, h('th', {}, 'Bends'), h('td', { class: 'num' }, String(p.bends.length))))),
-        h('button', { class: 'btn small', type: 'button', onclick: () => exportDxf(app, p) }, 'Export DXF...'),
+          h('tr', {}, h('th', {}, $t('Overall size')), h('td', { class: 'num' }, `${len(w)} × ${len(ht)}`)),
+          h('tr', {}, h('th', {}, $t('Thickness')), h('td', { class: 'num' }, len(p.thickness))),
+          h('tr', {}, h('th', {}, $t('Bends')), h('td', { class: 'num' }, String(p.bends.length))))),
+        h('button', { class: 'btn small', type: 'button', onclick: () => exportDxf(app, p) }, $t('Export DXF...')),
       ], { icon: 'flatPattern' }),
-      ...(p.bends.length ? [section('Bend Notes', [
+      ...(p.bends.length ? [section($t('Bend Notes'), [
         h('table', { class: 'table flat-bends' },
-          h('thead', {}, h('tr', {}, h('th', {}, 'Bend'), h('th', {}, 'Note'), h('th', {}, 'Allowance'))),
-          h('tbody', {}, p.bends.map((b, i) => h('tr', {}, h('td', {}, `${app.store.feature(b.feature)?.name ?? 'Bend'} (${i + 1})`), h('td', {}, bendNote(b, (v) => fmt(v, 'length', ctx))), h('td', { class: 'num' }, len(b.allowance)))))),
+          h('thead', {}, h('tr', {}, h('th', {}, $t('Bend')), h('th', {}, $t('Note')), h('th', {}, $t('Allowance')))),
+          h('tbody', {}, p.bends.map((b, i) => h('tr', {}, h('td', {}, `${app.store.feature(b.feature)?.name ?? $t('Bend')} (${i + 1})`), h('td', {}, bendNote(b, (v) => fmt(v, 'length', ctx))), h('td', { class: 'num' }, len(b.allowance)))))),
       ])] : []),
-      section('Notes', notes.map((n) => h('p', { class: p.notes.length ? 'pm-msg warn' : 'field-label', role: 'note' }, n))),
+      section($t('Notes'), notes.map((n) => h('p', { class: p.notes.length ? 'pm-msg warn' : 'field-label', role: 'note' }, n))),
     ];
   }
 
@@ -396,16 +397,16 @@ export class FlatPatternPanel extends PropertyPanel {
 
 function exportDxf(app: App, p: FlatPattern) {
   download(flatPatternDxf(p), `${safeName(app.store.doc.name)}-flat.dxf`, 'application/dxf');
-  toast({ kind: 'success', message: 'Flat pattern exported as DXF' });
+  toast({ kind: 'success', message: $t('Flat pattern exported as DXF') });
 }
 
 async function exportFlatDxf(app: App) {
   try {
     const res = await app.kernel.flatPattern(0);
-    if (!res.pattern) { toast({ kind: 'error', title: 'Export DXF', message: res.error ?? 'The part cannot be flattened' }); return; }
+    if (!res.pattern) { toast({ kind: 'error', title: $t('Export DXF'), message: res.error ? $data(res.error) : $t('The part cannot be flattened') }); return; }
     exportDxf(app, res.pattern);
   } catch (e) {
-    toast({ kind: 'error', title: 'Export DXF', message: (e as Error).message });
+    toast({ kind: 'error', title: $t('Export DXF'), message: $data((e as Error).message) });
   }
 }
 
@@ -450,25 +451,25 @@ export function sheetMetalCommands(app: App): Command[] {
   };
   return [
     {
-      id: 'baseFlange', label: 'Base Flange/Tab', icon: 'baseFlange', keywords: 'sheet metal plate tab thickness bend',
-      description: 'Make a sheet metal part from a sketch: a closed profile gives a flat plate, an open one a bent profile. In a sheet metal part, adds a tab on a face.',
+      id: 'baseFlange', label: $t('Base Flange/Tab'), icon: 'baseFlange', keywords: 'sheet metal plate tab thickness bend',
+      description: $t('Make a sheet metal part from a sketch: a closed profile gives a flat plate, an open one a bent profile. In a sheet metal part, adds a tab on a face.'),
       run: sketchFirst('baseFlange'),
     },
     {
-      id: 'edgeFlange', label: 'Edge Flange', icon: 'edgeFlange', keywords: 'sheet metal flange bend wall', enabled: needsSheet,
-      description: 'Add a bent wall along edges of the sheet.', run: () => startFeature(app, 'edgeFlange'),
+      id: 'edgeFlange', label: $t('Edge Flange'), icon: 'edgeFlange', keywords: 'sheet metal flange bend wall', enabled: needsSheet,
+      description: $t('Add a bent wall along edges of the sheet.'), run: () => startFeature(app, 'edgeFlange'),
     },
     {
-      id: 'sketchedBend', label: 'Sketched Bend', icon: 'sketchedBend', keywords: 'sheet metal bend line fold', enabled: needsSheet,
-      description: 'Bend the sheet along a line sketched on a flat face.', run: sketchFirst('sketchedBend'),
+      id: 'sketchedBend', label: $t('Sketched Bend'), icon: 'sketchedBend', keywords: 'sheet metal bend line fold', enabled: needsSheet,
+      description: $t('Bend the sheet along a line sketched on a flat face.'), run: sketchFirst('sketchedBend'),
     },
     {
-      id: 'hem', label: 'Hem', icon: 'hem', keywords: 'sheet metal fold back edge', enabled: needsSheet,
-      description: 'Fold an edge of the sheet back over itself.', run: () => startFeature(app, 'hem'),
+      id: 'hem', label: $t('Hem'), icon: 'hem', keywords: 'sheet metal fold back edge', enabled: needsSheet,
+      description: $t('Fold an edge of the sheet back over itself.'), run: () => startFeature(app, 'hem'),
     },
     {
-      id: 'flatten', label: 'Flatten', icon: 'flatPattern', keywords: 'sheet metal flat pattern unfold blank', enabled: needsSheet,
-      description: 'Show the sheet metal part unfolded, with bend lines and notes.',
+      id: 'flatten', label: $t('Flatten'), icon: 'flatPattern', keywords: 'sheet metal flat pattern unfold blank', enabled: needsSheet,
+      description: $t('Show the sheet metal part unfolded, with bend lines and notes.'),
       checked: () => app.panel instanceof FlatPatternPanel,
       run: () => {
         if (app.panel instanceof FlatPatternPanel) { void app.closePanel(false); return; }
@@ -477,18 +478,18 @@ export function sheetMetalCommands(app: App): Command[] {
       },
     },
     {
-      id: 'exportFlatDxf', label: 'Export DXF', icon: 'export', keywords: 'sheet metal flat pattern dxf laser cut', enabled: needsSheet,
-      description: 'Export the flat pattern as a DXF file for cutting.', run: () => { void exportFlatDxf(app); },
+      id: 'exportFlatDxf', label: $t('Export DXF'), icon: 'export', keywords: 'sheet metal flat pattern dxf laser cut', enabled: needsSheet,
+      description: $t('Export the flat pattern as a DXF file for cutting.'), run: () => { void exportFlatDxf(app); },
     },
     {
-      id: 'sheetMetalParameters', label: 'Sheet Metal Parameters', icon: 'sheetMetal', keywords: 'thickness bend radius k-factor', enabled: () => hasSheetMetal(app),
-      description: 'Thickness, bend radius, bend allowance and reliefs of the part.', run: () => { const o = sheetOwner(app); if (o) app.editFeature(o.id); },
+      id: 'sheetMetalParameters', label: $t('Sheet Metal Parameters'), icon: 'sheetMetal', keywords: 'thickness bend radius k-factor', enabled: () => hasSheetMetal(app),
+      description: $t('Thickness, bend radius, bend allowance and reliefs of the part.'), run: () => { const o = sheetOwner(app); if (o) app.editFeature(o.id); },
     },
   ];
 }
 
 export const SHEET_METAL_TAB: RibbonTab = {
-  id: 'sheetMetal', label: 'Sheet Metal',
+  id: 'sheetMetal', label: $t('Sheet Metal'),
   groups: [
     [{ cmd: 'baseFlange' }, { cmd: 'edgeFlange' }, { stack: [{ cmd: 'sketchedBend' }, { cmd: 'hem' }] }],
     [{ cmd: 'flatten' }, { cmd: 'exportFlatDxf' }],
@@ -501,8 +502,8 @@ export function sheetMetalTreeRows(app: App): { key: string; item: null; label: 
   const o = sheetOwner(app);
   if (!o) return [];
   return [
-    { key: 'sheetMetal', item: null, label: 'Sheet-Metal', icon: 'sheetMetal', depth: 1, action: () => app.editFeature(o.id) },
-    { key: 'flatPattern', item: null, label: 'Flat-Pattern', icon: 'flatPattern', depth: 1, action: () => app.commands.run('flatten') },
+    { key: 'sheetMetal', item: null, label: $t('Sheet-Metal'), icon: 'sheetMetal', depth: 1, action: () => app.editFeature(o.id) },
+    { key: 'flatPattern', item: null, label: $t('Flat-Pattern'), icon: 'flatPattern', depth: 1, action: () => app.commands.run('flatten') },
   ];
 }
 

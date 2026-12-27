@@ -1,5 +1,6 @@
 // Start screen and account menu (or puter.js's <puter-user-menu>, see user-menu.ts).
 
+import { $data, $t } from '../i18n';
 import { UNIT_SYSTEMS } from '../model/units';
 import type { UnitSystem } from '../model/types';
 import { accountPartsChanged, locationLabel, recentParts, sameLocation } from '../platform/files';
@@ -13,6 +14,7 @@ import type { App } from './app';
 import { closeAppsPanel, syncAppsLauncher } from './apps-panel';
 import { syncUserMenu, syncUserMenuTheme } from './user-menu';
 import { EXAMPLES } from './examples';
+import { localName } from './names';
 import type { FileOps } from './fileops';
 import { REPO_URL } from './shell';
 
@@ -29,7 +31,7 @@ export class StartScreen {
     // Named by its visible label, so speech input can use what it sees.
     const unitSel = h('select', { class: 'input', id: nextDomId('start-units'), style: { width: 'auto' } }) as HTMLSelectElement;
     for (const u of Object.values(UNIT_SYSTEMS)) {
-      const o = h('option', { value: u.id }, u.label) as HTMLOptionElement;
+      const o = h('option', { value: u.id }, $data(u.label)) as HTMLOptionElement;
       if (u.id === units) o.selected = true;
       unitSel.append(o);
     }
@@ -41,25 +43,27 @@ export class StartScreen {
     };
     const recents = recentParts().slice(0, 6);
     // The part can have changed behind the start screen (assistant, ribbon): ask before replacing it.
-    const examples = h('div', { class: 'start-actions' }, EXAMPLES.map((ex) => action('part', ex.name, ex.description, async () => {
-      if (!(await this.files.confirmDiscard('open an example'))) return;
+    const examples = h('div', { class: 'start-actions' }, EXAMPLES.map((ex) => action('part', $data(ex.name), ex.description, async () => {
+      if (!(await this.files.confirmDiscard($t('open an example')))) return;
       this.hide();
-      app.loadDocument(ex.make(), null);
+      const doc = ex.make();
+      for (const f of doc.features) f.name = localName(f.name);
+      app.loadDocument(doc, null);
     })));
     const card = h('div', { class: 'start-card', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': 'start-title' },
       h('h1', { id: 'start-title' }, h('img', { src: './icon-128.png', alt: '' }), 'Parametric'),
-      h('div', { class: 'sub' }, 'Feature-based 3D part modeling in your browser.'),
+      h('div', { class: 'sub' }, $t('Feature-based 3D part modeling in your browser.')),
       h('div', { class: 'start-actions' },
-        action('new', 'New part', 'Start from a blank part', async () => {
-          if (!(await this.files.confirmDiscard('start a new part'))) return;
+        action('new', $t('New part'), $t('Start from a blank part'), async () => {
+          if (!(await this.files.confirmDiscard($t('start a new part')))) return;
           this.hide();
-          app.newDocument('Part1');
+          app.newDocument($t('Part1'));
         }),
-        action('open', 'Open', cloudAvailable() ? 'Open a part from your Puter cloud or this browser' : 'Open a part saved in this browser', () => { this.hide(); void this.files.open(); }),
-        action('upload', 'Open from device', 'Open a part file, or a STEP, IGES or SolidWorks file', () => { this.hide(); void this.files.openFromDevice(); }),
+        action('open', $t('Open'), cloudAvailable() ? $t('Open a part from your Puter cloud or this browser') : $t('Open a part saved in this browser'), () => { this.hide(); void this.files.open(); }),
+        action('upload', $t('Open from device'), $t('Open a part file, or a STEP, IGES or SolidWorks file'), () => { this.hide(); void this.files.openFromDevice(); }),
       ),
-      h('div', { class: 'row' }, h('label', { class: 'field-label', for: unitSel.id }, 'Units for new parts'), unitSel),
-      recents.length ? h('div', { class: 'start-section' }, h('h2', {}, 'Recent'), h('div', { class: 'file-list' }, recents.map((r) => {
+      h('div', { class: 'row' }, h('label', { class: 'field-label', for: unitSel.id }, $t('Units for new parts')), unitSel),
+      recents.length ? h('div', { class: 'start-section' }, h('h2', {}, $t('Recent')), h('div', { class: 'file-list' }, recents.map((r) => {
         const b = h('button', { class: 'file-item', type: 'button' }, icon(r.location.type === 'cloud' ? 'cloud' : 'device', 16),
           h('span', { class: 'txt' }, h('span', { class: 'n' }, r.name), h('span', { class: 'meta' }, locationLabel(r.location))));
         // The start screen goes once the part opens; one that cannot be opened leaves it here.
@@ -74,11 +78,11 @@ export class StartScreen {
         });
         return b;
       }))) : null,
-      h('div', { class: 'start-section' }, h('h2', {}, 'Examples'), examples),
+      h('div', { class: 'start-section' }, h('h2', {}, $t('Examples')), examples),
       h('div', { class: 'start-foot' },
-        !isSignedIn() && env() !== 'app' && puter() ? h('button', { class: 'btn small', type: 'button', onclick: () => void doSignIn(app) }, icon('signIn', 14), 'Sign in to save to the cloud') : null,
-        h('span', {}, 'You can use Parametric without an account; parts are then saved in this browser.'),
-        h('a', { href: REPO_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Open source on GitHub')),
+        !isSignedIn() && env() !== 'app' ? h('button', { class: 'btn small', type: 'button', onclick: () => void doSignIn(app) }, icon('signIn', 14), $t('Sign in to save to the cloud')) : null,
+        h('span', {}, $t('You can use Parametric without an account; parts are then saved in this browser.')),
+        h('a', { href: REPO_URL, target: '_blank', rel: 'noopener noreferrer' }, $t('Open source on GitHub'))),
     );
     this.el = h('div', { class: 'start' }, card);
     // Work started elsewhere (the assistant, the ribbon) needs the graphics area.
@@ -112,7 +116,7 @@ export async function doSignIn(app: App): Promise<boolean> {
     if (ok) await signedIn(app);
     return ok;
   } catch (e) {
-    toast({ kind: 'error', title: 'Sign-in failed', message: (e as Error).message });
+    toast({ kind: 'error', title: $t('Sign-in failed'), message: $data((e as Error).message) });
     return false;
   }
 }
@@ -122,8 +126,8 @@ async function signedIn(app: App) {
   const local = app.location?.type === 'local';
   toast({
     kind: 'success',
-    message: local ? `Signed in. New parts will be saved to your Puter cloud. "${app.store.doc.name}" stays in this browser until you save it to the cloud with Save As.` : 'Signed in. Your parts will now be saved to your Puter cloud.',
-    actions: local ? [{ label: 'Save As...', run: () => app.commands.run('saveAs') }] : undefined,
+    message: local ? $t('Signed in. New parts will be saved to your Puter cloud. "{0}" stays in this browser until you save it to the cloud with Save As.', app.store.doc.name) : $t('Signed in. Your parts will now be saved to your Puter cloud.'),
+    actions: local ? [{ label: $t('Save As...'), run: () => app.commands.run('saveAs') }] : undefined,
     timeout: local ? 9000 : undefined,
   });
   await refreshAccount(app);
@@ -143,13 +147,13 @@ export async function refreshAccount(app: App) {
   btn.textContent = '';
   if (!isSignedIn() && env() !== 'app') {
     btn.append(icon('signIn', 16));
-    btn.setAttribute('aria-label', 'Account: not signed in');
+    btn.setAttribute('aria-label', $t('Account: not signed in'));
     return;
   }
   const [user, pic] = await Promise.all([getUser(), getProfilePicture()]);
   if (pic) btn.append(h('img', { src: pic, alt: '' }));
   else btn.append((user?.username?.[0] ?? '?').toUpperCase());
-  btn.setAttribute('aria-label', `Account: ${user?.username ?? 'signed in'}`);
+  btn.setAttribute('aria-label', $t('Account: {0}', user?.username ?? $t('signed in')));
   btn.title = user?.username ?? '';
 }
 
@@ -162,31 +166,31 @@ export function bindAccountMenu(app: App) {
     const user = signedIn ? await getUser() : null;
     const theme = getThemeChoice();
     const items: MenuItem[] = [];
-    if (signedIn) items.push({ group: user?.username ? `Signed in as ${user.username}` : 'Signed in' });
-    else if (puter()) items.push({ label: 'Sign in with Puter', icon: 'signIn', run: () => void doSignIn(app) });
-    else items.push({ group: 'Cloud storage is unavailable offline' });
+    if (signedIn) items.push({ group: user?.username ? $t('Signed in as {0}', user.username) : $t('Signed in') });
+    else if (puter() || navigator.onLine !== false) items.push({ label: $t('Sign in with Puter'), icon: 'signIn', run: () => void doSignIn(app) });
+    else items.push({ group: $t('Cloud storage is unavailable offline') });
     items.push(
       { separator: true },
-      { group: 'Theme' },
-      { label: 'System', icon: 'system', checked: theme === 'system', radio: true, run: () => setThemeChoice('system') },
-      { label: 'Light', icon: 'light', checked: theme === 'light', radio: true, run: () => setThemeChoice('light') },
-      { label: 'Dark', icon: 'dark', checked: theme === 'dark', radio: true, run: () => setThemeChoice('dark') },
+      { group: $t('Theme') },
+      { label: $t('System'), icon: 'system', checked: theme === 'system', radio: true, run: () => setThemeChoice('system') },
+      { label: $t('Light'), icon: 'light', checked: theme === 'light', radio: true, run: () => setThemeChoice('light') },
+      { label: $t('Dark'), icon: 'dark', checked: theme === 'dark', radio: true, run: () => setThemeChoice('dark') },
       { separator: true },
-      { label: 'Options...', icon: 'settings', run: () => app.commands.run('options') },
-      { label: 'Keyboard Shortcuts', icon: 'keyboard', run: () => app.commands.run('shortcuts') },
-      { label: 'Source code on GitHub', icon: 'github', run: () => window.open(REPO_URL, '_blank', 'noopener') },
+      { label: $t('Options...'), icon: 'settings', run: () => app.commands.run('options') },
+      { label: $t('Keyboard Shortcuts'), icon: 'keyboard', run: () => app.commands.run('shortcuts') },
+      { label: $t('Source code on GitHub'), icon: 'github', run: () => window.open(REPO_URL, '_blank', 'noopener') },
     );
     if (canSignOut()) {
       items.push({ separator: true }, {
-        label: 'Sign out', icon: 'signOut', run: async () => {
+        label: $t('Sign out'), icon: 'signOut', run: async () => {
           await signOut();
           await refreshAccount(app);
           accountPartsChanged();
-          toast({ message: 'Signed out. New parts will be saved in this browser.' });
+          toast({ message: $t('Signed out. New parts will be saved in this browser.') });
         },
       });
     }
-    dropdown(btn, items, { label: 'Account' });
+    dropdown(btn, items, { label: $t('Account') });
   });
 }
 
@@ -206,6 +210,6 @@ export function bindUserMenu(app: App) {
     accountChanged();
     void refreshAccount(app);
     accountPartsChanged();
-    toast({ message: 'Signed out. New parts will be saved in this browser.' });
+    toast({ message: $t('Signed out. New parts will be saved in this browser.') });
   });
 }

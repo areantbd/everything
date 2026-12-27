@@ -2,6 +2,7 @@
 // displacements times a scale, coloured by a field with a legend, the mesh
 // lines on request, and probe pins that read the field where they are put.
 
+import { $t } from '../../i18n';
 import { type FeaMeshInfo, type FeaSolution, type FieldName, SUB, colorAt, fieldValues, interpolate, rayHit } from '../../fea/results';
 import type { Vec3 } from '../../fea/static';
 import { feaUnits } from '../../model/fea';
@@ -11,8 +12,8 @@ import type { App } from '../app';
 import type { ViewportTool } from '../viewport';
 
 export const FIELD_LABELS: Record<FieldName, string> = {
-  vonMises: 'von Mises stress', p1: 'Principal stress 1 (largest)', p2: 'Principal stress 2', p3: 'Principal stress 3 (smallest)',
-  disp: 'Displacement', ux: 'Displacement X', uy: 'Displacement Y', uz: 'Displacement Z', strain: 'Equivalent strain', fos: 'Factor of safety',
+  vonMises: $t('von Mises stress'), p1: $t('Principal stress 1 (largest)'), p2: $t('Principal stress 2'), p3: $t('Principal stress 3 (smallest)'),
+  disp: $t('Displacement'), ux: $t('Displacement X'), uy: $t('Displacement Y'), uz: $t('Displacement Z'), strain: $t('Equivalent strain'), fos: $t('Factor of safety'),
 };
 
 export type FieldKind = 'stress' | 'length' | 'none';
@@ -169,11 +170,11 @@ export class ResultPlot {
   caption(): string {
     const [lo, hi] = this.range();
     const kind = fieldKind(this.field);
-    const top = this.field === 'fos' && hi >= FOS_CAP ? `${FOS_CAP} or more` : formatValue(this.app, hi, kind);
-    const colours = this.field === 'fos' ? 'red lowest, blue highest' : 'blue lowest, red highest';
+    const top = this.field === 'fos' && hi >= FOS_CAP ? $t('{0} or more', FOS_CAP) : formatValue(this.app, hi, kind);
+    const colours = this.field === 'fos' ? $t('red lowest, blue highest') : $t('blue lowest, red highest');
     const k = this.scale();
-    const shape = this.deform === 'none' ? 'undeformed shape' : `deformation scale ${k >= 100 ? Math.round(k).toLocaleString('en-US') : Number(k.toPrecision(3))}${this.deform === 'true' ? ' (true scale)' : ''}`;
-    return `${FIELD_LABELS[this.field]} from ${formatValue(this.app, lo, kind)} to ${top} (${colours}); ${shape}.`;
+    const shape = this.deform === 'none' ? $t('undeformed shape') : $t('deformation scale {0}{1}', k >= 100 ? Math.round(k).toLocaleString('en-US') : Number(k.toPrecision(3)), this.deform === 'true' ? $t(' (true scale)') : '');
+    return $t('{0} from {1} to {2} ({3}); {4}.', FIELD_LABELS[this.field], formatValue(this.app, lo, kind), top, colours, shape);
   }
 
   private drawLegend(lo: number, hi: number) {
@@ -199,10 +200,10 @@ export class ResultPlot {
     const stops = Array.from({ length: 9 }, (_, i) => { const c = colorAt(this.field === 'fos' ? i / 8 : 1 - i / 8); return `rgb(${c.join(',')}) ${(i / 8) * 100}%`; });
     const bar = h('div', { class: 'fea-legend-bar', style: { background: `linear-gradient(to bottom, ${stops.join(', ')})` } });
     const extra: HTMLElement[] = [];
-    if (kind === 'stress' && this.field === 'vonMises') extra.push(h('div', { class: 'fea-legend-note' }, `Yield strength: ${formatValue(app, this.yieldStrength, 'stress')}`));
+    if (kind === 'stress' && this.field === 'vonMises') extra.push(h('div', { class: 'fea-legend-note' }, $t('Yield strength: {0}', formatValue(app, this.yieldStrength, 'stress'))));
     const k = this.scale();
-    extra.push(h('div', { class: 'fea-legend-note' }, this.deform === 'none' ? 'Undeformed shape' : `Deformation scale: ${k >= 100 ? Math.round(k).toLocaleString('en-US') : Number(k.toPrecision(3))}${this.deform === 'true' ? ' (true scale)' : ''}`));
-    this.legend = h('div', { class: 'fea-legend', role: 'img', 'aria-label': `Legend: ${FIELD_LABELS[this.field]} from ${formatValue(app, lo, kind)} to ${formatValue(app, hi, kind)}` },
+    extra.push(h('div', { class: 'fea-legend-note' }, this.deform === 'none' ? $t('Undeformed shape') : $t('Deformation scale: {0}{1}', k >= 100 ? Math.round(k).toLocaleString('en-US') : Number(k.toPrecision(3)), this.deform === 'true' ? $t(' (true scale)') : '')));
+    this.legend = h('div', { class: 'fea-legend', role: 'img', 'aria-label': $t('Legend: {0} from {1} to {2}', FIELD_LABELS[this.field], formatValue(app, lo, kind), formatValue(app, hi, kind)) },
       h('div', { class: 'fea-legend-title' }, `${FIELD_LABELS[this.field]}${unit ? ` (${unit})` : ''}`),
       h('div', { class: 'fea-legend-scale' }, bar, ticks), ...extra);
     app.shell.viewport.append(this.legend);

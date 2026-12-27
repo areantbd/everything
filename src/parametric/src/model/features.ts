@@ -196,9 +196,13 @@ export function nextName(doc: PartDocument, base: string): string {
   return `${base}${n}`;
 }
 
+/** What a new feature is named after, before its number. */
+export function defaultBaseName(type: FeatureType, cut = false): string {
+  return cut && (type === 'extrude' || type === 'revolve') ? `Cut-${BASE_NAMES[type]}` : BASE_NAMES[type];
+}
+
 export function defaultName(doc: PartDocument, type: FeatureType, cut = false): string {
-  const base = cut && (type === 'extrude' || type === 'revolve') ? `Cut-${BASE_NAMES[type]}` : BASE_NAMES[type];
-  return nextName(doc, base);
+  return nextName(doc, defaultBaseName(type, cut));
 }
 
 export const newSketch = (id: Id, name: string, plane: PlaneRef): SketchFeature => ({ id, name, type: 'sketch', plane, entities: [], constraints: [] });

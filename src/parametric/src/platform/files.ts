@@ -5,6 +5,7 @@
 // with browser storage and import or download files at any time.
 // Files never go into the key-value store.
 
+import { $t } from '../i18n';
 import { cloudAvailable, isMissing, puter, toMs } from './puter';
 
 export const EXT = '.parametric';
@@ -13,13 +14,13 @@ export const IMPORT_EXTS = ['.step', '.stp', '.igs', '.iges', '.sldprt'];
 export const isStepFile = (name: string) => /\.(step|stp)$/i.test(name);
 export const isIgesFile = (name: string) => /\.(igs|iges)$/i.test(name);
 export const isSolidWorksFile = (name: string) => /\.(sldprt|sldasm|slddrw)$/i.test(name);
-export const CLOUD_DIR = 'Parts';
+export const CLOUD_DIR = $t('Parts');
 /** A part file's name, whatever the case of its extension. */
 export const isPartFile = (name: string) => name.toLowerCase().endsWith(EXT);
 const LOCAL_DIR = 'parametric-parts';
 const LOCAL_INDEX = 'parametric:local-parts';
 const RECENT_KEY = 'parametric:recent';
-const NO_LOCAL_STORAGE = 'This browser cannot store parts locally. Download the part or sign in to save it to your Puter cloud.';
+const NO_LOCAL_STORAGE = $t('This browser cannot store parts locally. Download the part or sign in to save it to your Puter cloud.');
 
 export type Location = { type: 'cloud'; path: string } | { type: 'local'; id: string };
 
@@ -36,7 +37,7 @@ export interface FileEntry {
  * counted as characters so a cut never splits an emoji in half.
  */
 export const safeName = (name: string) =>
-  Array.from((name || 'Untitled').replace(/\s+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]+/g, '').replace(/[\\/:*?"<>|]+/g, '-').trim()).slice(0, 120).join('').trim() || 'Untitled';
+  Array.from((name || $t('Untitled')).replace(/\s+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]+/g, '').replace(/[\\/:*?"<>|]+/g, '-').trim()).slice(0, 120).join('').trim() || $t('Untitled');
 
 // ---- Local (OPFS) ----
 
@@ -135,7 +136,7 @@ function writeInWorker(name: string, text: string): Promise<void> {
       pendingWrites.delete(e.data.id);
       if (!req) return;
       if (e.data.ok) req.resolve();
-      else req.reject(Object.assign(new Error(e.data.name === 'TypeError' ? NO_LOCAL_STORAGE : e.data.message || NO_LOCAL_STORAGE), { name: e.data.name ?? 'Error' }));
+      else req.reject(Object.assign(new Error(e.data.name === 'TypeError' ? NO_LOCAL_STORAGE : e.data.message || NO_LOCAL_STORAGE), { name: e.data.name ?? $t('Error') }));
     };
     // A worker that cannot start fails every write waiting for it.
     writer.onerror = () => {
@@ -179,14 +180,14 @@ function keepStorage() {
 
 async function localRead(id: string): Promise<string> {
   const dir = await opfsDir();
-  if (!dir) throw new Error('Browser storage is not available.');
+  if (!dir) throw new Error($t('Browser storage is not available.'));
   const fh = await dir.getFileHandle(`${id}${EXT}`);
   return (await fh.getFile()).text();
 }
 
 async function localDelete(id: string) {
   const dir = await opfsDir();
-  if (!dir) throw new Error('Browser storage is not available.');
+  if (!dir) throw new Error($t('Browser storage is not available.'));
   try {
     await dir.removeEntry(`${id}${EXT}`);
   } catch (e) {
@@ -201,9 +202,9 @@ async function localDelete(id: string) {
 
 async function cloudWrite(path: string, text: string, isNew: boolean) {
   const fs = puter()?.fs;
-  if (!fs) throw new Error('Puter storage is not available.');
+  if (!fs) throw new Error($t('Puter storage is not available.'));
   // Signed out (in another tab, say): writing would open Puter's sign-in instead.
-  if (!cloudAvailable()) throw new Error('Sign in to Puter to save this part to your cloud, or use Save As to keep it in this browser.');
+  if (!cloudAvailable()) throw new Error($t('Sign in to Puter to save this part to your cloud, or use Save As to keep it in this browser.'));
   const data = new Blob([text], { type: 'application/json' });
   // A new part never replaces a file another tab created under the same name meanwhile.
   return fs.write(path, data, isNew ? { overwrite: false, dedupeName: true, createMissingParents: true } : { overwrite: true, createMissingParents: true });
@@ -245,8 +246,8 @@ export async function cloudEntry(path: string): Promise<{ path: string; version:
 
 async function cloudRead(path: string): Promise<string> {
   const p = puter();
-  if (!p?.fs) throw new Error('Puter is not available right now. Check your connection and try again.');
-  if (!cloudAvailable()) throw new Error('Sign in to Puter to open parts saved in your cloud.');
+  if (!p?.fs) throw new Error($t('Puter is not available right now. Check your connection and try again.'));
+  if (!cloudAvailable()) throw new Error($t('Sign in to Puter to open parts saved in your cloud.'));
   const blob = await p.fs.read(path);
   return blob.text();
 }
@@ -395,7 +396,7 @@ async function trashCloud(path: string) {
     // missing, and the part stays rather than being deleted for good.
     const left = await cloudEntry(path);
     if (left === null) return;
-    throw new Error('The part was not deleted: your Puter Trash could not be found.');
+    throw new Error($t('The part was not deleted: your Puter Trash could not be found.'));
   }
 }
 
@@ -429,7 +430,7 @@ export async function renameCloud(location: Location & { type: 'cloud' }, newNam
 
 /** Renames a cloud part's file; returns its new location and version. */
 export async function renameCloudPart(location: Location & { type: 'cloud' }, newName: string): Promise<{ location: Location; version: FileVersion | null }> {
-  if (!cloudAvailable()) throw new Error('Sign in to Puter to rename parts saved in your cloud.');
+  if (!cloudAvailable()) throw new Error($t('Sign in to Puter to rename parts saved in your cloud.'));
   const item = await puter()!.fs.rename(location.path, `${safeName(newName)}${EXT}`);
   const renamed: Location = { type: 'cloud', path: item?.path || location.path.replace(/[^/]+$/, `${safeName(newName)}${EXT}`) };
   partsChanged();
@@ -483,7 +484,7 @@ async function localParts() {
       if (!m || known.has(m[1]) || handle.kind !== 'file') continue;
       const f = await (handle as FileSystemFileHandle).getFile();
       if (!f.size) continue;
-      let name = 'Untitled';
+      let name = $t('Untitled');
       try {
         const parsed = JSON.parse(await f.text()) as { name?: unknown };
         if (typeof parsed?.name === 'string' && parsed.name) name = parsed.name;
@@ -543,7 +544,7 @@ export function forgetRecent(location: Location) {
 }
 
 export const locationLabel = (loc?: Location | null) =>
-  !loc ? 'Not saved' : loc.type === 'cloud' ? loc.path.replace(/^.*\/AppData\/[^/]+\//, '') : 'This browser';
+  !loc ? $t('Not saved') : loc.type === 'cloud' ? loc.path.replace(/^.*\/AppData\/[^/]+\//, '') : $t('This browser');
 
 /** Opens a file chosen from Puter storage: a part, or a STEP, IGES or SolidWorks file to import. */
 export async function pickCloudFile(): Promise<{ blob: Blob; fileName: string; location: Location; name: string; version: FileVersion | null } | null> {

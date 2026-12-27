@@ -6,6 +6,7 @@
 // 1568 px on its long edge down itself, at full cost, so an image is sent at
 // most that size. A phone photo is routinely 3-12 MB and 4000 px or more.
 
+import { $t } from '../i18n';
 import {
   type Attachment, MAX_PDF_PAGES, MAX_TEXT_CHARS, VISION_TYPES, attachmentKind, attachmentProblem, condenseDxf, estimatePdfPages, imageBlock, imageType,
   isBinaryDxf, pdfBlock, textBlock,
@@ -213,10 +214,10 @@ export async function readAttachment(file: File): Promise<Attachment> {
   const problem = attachmentProblem(file);
   if (problem) throw new AttachmentError(problem);
   const kind = attachmentKind(file)!;
-  const base = { name: file.name || (kind === 'image' ? 'Pasted image' : 'File'), kind, size: file.size };
+  const base = { name: file.name || (kind === 'image' ? $t('Pasted image') : $t('File')), kind, size: file.size };
   if (kind === 'image') {
     const fit = await fitImageForVision(file, await imageMediaType(file));
-    if (!fit) throw new AttachmentError(`${base.name} could not be read as an image. Try a PNG or JPEG.`);
+    if (!fit) throw new AttachmentError($t('{0} could not be read as an image. Try a PNG or JPEG.', base.name));
     return { ...base, thumb: fit.thumb ?? null, blocks: [imageBlock(fit.mediaType, bytesToBase64(await readBytes(fit.blob)))] };
   }
   if (kind === 'pdf') {
@@ -224,20 +225,20 @@ export async function readAttachment(file: File): Promise<Attachment> {
     // The model refuses a file that is not a PDF (a web page saved as .pdf, a
     // download that failed), and the refused file would fail the next messages it goes with too.
     const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
-    if (!head.includes('%PDF-')) throw new AttachmentError(`${base.name} is not a PDF file. Attach the PDF itself, or an image of the drawing.`);
+    if (!head.includes('%PDF-')) throw new AttachmentError($t('{0} is not a PDF file. Attach the PDF itself, or an image of the drawing.', base.name));
     const { text, streams } = await pdfText(bytes);
     const pages = estimatePdfPages(text, streams);
-    if (pages > MAX_PDF_PAGES) throw new AttachmentError(`${base.name} has about ${pages} pages; the assistant reads at most ${MAX_PDF_PAGES}. Attach the pages you need as a shorter PDF.`);
+    if (pages > MAX_PDF_PAGES) throw new AttachmentError($t('{0} has about {1} pages; the assistant reads at most {2}. Attach the pages you need as a shorter PDF.', base.name, pages, MAX_PDF_PAGES));
     return { ...base, pages: Math.max(1, pages), blocks: [pdfBlock(bytesToBase64(bytes))] };
   }
   const bytes = await readBytes(file);
-  if (isBinaryDxf(bytes)) throw new AttachmentError(`${base.name} is a binary DXF, which the assistant cannot read. Save it as an ASCII DXF, or as a PDF, and attach that.`);
+  if (isBinaryDxf(bytes)) throw new AttachmentError($t('{0} is a binary DXF, which the assistant cannot read. Save it as an ASCII DXF, or as a PDF, and attach that.', base.name));
   const raw = decodeText(bytes);
-  if (!raw.trim()) throw new AttachmentError(`${base.name} is empty.`);
+  if (!raw.trim()) throw new AttachmentError($t('{0} is empty.', base.name));
   // Binary data with a text file's name reads as noise: a hundred thousand characters of it.
   const head = raw.slice(0, 8192);
   if ((head.match(/[\u0000-\u0008\u000e-\u001a\u001c-\u001f]/g)?.length ?? 0) > head.length / 100) {
-    throw new AttachmentError(`${base.name} is not a text file the assistant can read. Attach an image, a PDF or a text file (DXF, CSV, SVG…).`);
+    throw new AttachmentError($t('{0} is not a text file the assistant can read. Attach an image, a PDF or a text file (DXF, CSV, SVG…).', base.name));
   }
   const text = /\.dxf$/i.test(base.name) || /^\s*0\r?\n\s*SECTION\r?\n/.test(raw) ? condenseDxf(raw) ?? raw : raw;
   return { ...base, chars: Math.min(text.length, MAX_TEXT_CHARS), blocks: [textBlock(base.name, text)] };

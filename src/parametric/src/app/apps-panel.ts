@@ -7,6 +7,7 @@
 // reopening keeps the embed's scroll and search. Signing in or out discards
 // it, so the next open loads the embed for the new account.
 
+import { $t } from '../i18n';
 import { h } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { closeMenus } from '../ui/menu';
@@ -40,10 +41,10 @@ export function inPuterApp() {
 /** The title bar button. Hidden inside a Puter app window (see syncAppsLauncher). */
 export function appsButton(): HTMLButtonElement {
   const b = h('button', {
-    class: 'icon-btn apps-btn', type: 'button', 'aria-label': 'Apps', 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+    class: 'icon-btn apps-btn', type: 'button', 'aria-label': $t('Apps'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
   }, icon('apps', 18));
   b.hidden = inPuterApp();
-  attachTooltip(b, 'Apps');
+  attachTooltip(b, $t('Apps'));
   b.addEventListener('click', () => {
     if (isOpen && trigger === b) closeAppsPanel();
     else openAppsPanel(b);
@@ -93,23 +94,23 @@ export function closeAppsPanel({ focus = false } = {}) {
 }
 
 function build() {
-  const close = h('button', { class: 'icon-btn apps-panel-action apps-panel-close', type: 'button', 'aria-label': 'Close' }, icon('close', 16));
+  const close = h('button', { class: 'icon-btn apps-panel-action apps-panel-close', type: 'button', 'aria-label': $t('Close') }, icon('close', 16));
   close.addEventListener('click', () => closeAppsPanel({ focus: true }));
-  attachTooltip(close, 'Close');
+  attachTooltip(close, $t('Close'));
   const newTab = h('a', {
     class: 'icon-btn apps-panel-action apps-panel-newtab', href: APPS_NEWTAB_URL, target: '_blank', rel: 'noopener noreferrer',
-    'aria-label': 'Open Apps in a new tab',
+    'aria-label': $t('Open Apps in a new tab'),
   }, icon('external', 16));
-  attachTooltip(newTab, 'Open in new tab');
+  attachTooltip(newTab, $t('Open in new tab'));
   const f = h('iframe', {
-    class: 'apps-frame', title: 'Your Puter apps', referrerpolicy: 'strict-origin-when-cross-origin', allow: 'clipboard-read; clipboard-write',
+    class: 'apps-frame', title: $t('Your Puter apps'), referrerpolicy: 'strict-origin-when-cross-origin', allow: 'clipboard-read; clipboard-write',
   });
   const body = h('div', { class: 'apps-panel-body is-loading' },
-    h('div', { class: 'apps-panel-loading', role: 'status', 'aria-label': 'Loading your apps' }, h('span', { class: 'spinner', 'aria-hidden': 'true' })),
+    h('div', { class: 'apps-panel-loading', role: 'status', 'aria-label': $t('Loading your apps') }, h('span', { class: 'spinner', 'aria-hidden': 'true' })),
     f);
-  const p = h('div', { class: 'apps-panel', role: 'dialog', 'aria-label': 'Apps', tabindex: '-1', hidden: true },
+  const p = h('div', { class: 'apps-panel', role: 'dialog', 'aria-label': $t('Apps'), tabindex: '-1', hidden: true },
     h('div', { class: 'apps-panel-header' },
-      h('span', { class: 'apps-panel-title' }, 'Apps'),
+      h('span', { class: 'apps-panel-title' }, $t('Apps')),
       h('div', { class: 'apps-panel-actions' }, newTab, close)),
     body);
   p.addEventListener('keydown', (e) => {

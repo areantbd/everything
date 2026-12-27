@@ -9,6 +9,7 @@
 // an image over 5 MB or 8000 px and reads a PDF of at most 100 pages, and a
 // refused block would fail every later request of the chat it sat in.
 
+import { $t } from '../i18n';
 import { IMPORT_EXTS } from '../platform/files';
 
 export type AttachmentKind = 'image' | 'pdf' | 'text';
@@ -95,18 +96,18 @@ export const formatSize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes /
 
 /** Why a file cannot be attached, in words for the user, or null when it can. */
 export function attachmentProblem(file: FileLike, count = 0): string | null {
-  const name = file.name || 'This file';
-  if (count >= MAX_ATTACHMENTS) return `Up to ${MAX_ATTACHMENTS} files can go with one message.`;
+  const name = file.name || $t('This file');
+  if (count >= MAX_ATTACHMENTS) return $t('Up to {0} files can go with one message.', MAX_ATTACHMENTS);
   const kind = attachmentKind(file);
   if (!kind) {
     const ext = extOf(file.name);
-    if (CAD_IMPORTS.has(ext)) return `To bring in ${name}, use File › Import (or Open). The assistant reads images, PDFs and text files such as DXF or CSV.`;
-    if (`.${ext}` === '.parametric') return `To work on ${name}, open it with File › Open.`;
-    if (ext === 'dwg') return `${name} is a DWG drawing, which the assistant cannot read. Export it as DXF or PDF and attach that.`;
-    return `${name} cannot be read by the assistant. Attach an image, a PDF or a text file (DXF, CSV, SVG…).`;
+    if (CAD_IMPORTS.has(ext)) return $t('To bring in {0}, use File › Import (or Open). The assistant reads images, PDFs and text files such as DXF or CSV.', name);
+    if (`.${ext}` === '.parametric') return $t('To work on {0}, open it with File › Open.', name);
+    if (ext === 'dwg') return $t('{0} is a DWG drawing, which the assistant cannot read. Export it as DXF or PDF and attach that.', name);
+    return $t('{0} cannot be read by the assistant. Attach an image, a PDF or a text file (DXF, CSV, SVG…).', name);
   }
-  if (!file.size) return `${name} is empty.`;
-  if (file.size > MAX_FILE_BYTES[kind]) return `${name} is ${formatSize(file.size)}; the largest ${kind === 'pdf' ? 'PDF' : kind} the assistant takes is ${formatSize(MAX_FILE_BYTES[kind])}.`;
+  if (!file.size) return $t('{0} is empty.', name);
+  if (file.size > MAX_FILE_BYTES[kind]) return $t('{0} is {1}; the largest {2} the assistant takes is {3}.', name, formatSize(file.size), kind === 'pdf' ? 'PDF' : kind, formatSize(MAX_FILE_BYTES[kind]));
   return null;
 }
 
@@ -228,11 +229,11 @@ export function attachmentsFit(list: AttachmentMeta[]): boolean {
 /** Why a message's files cannot go together, in words for the user, or null when they can. */
 export function attachmentsTooLarge(list: Attachment[]): string | null {
   const pages = pdfPages(list);
-  if (pages > MAX_PDF_PAGES) return `These PDFs have about ${pages} pages together; the assistant reads at most ${MAX_PDF_PAGES} with one message. Send some of them with your next message.`;
+  if (pages > MAX_PDF_PAGES) return $t('These PDFs have about {0} pages together; the assistant reads at most {1} with one message. Send some of them with your next message.', pages, MAX_PDF_PAGES);
   const chars = textChars(list);
-  if (chars > MAX_REQUEST_TEXT_CHARS) return `These text files come to ${chars.toLocaleString('en-US')} characters together; the assistant reads at most ${MAX_REQUEST_TEXT_CHARS.toLocaleString('en-US')} with one message. Send some of them with your next message.`;
+  if (chars > MAX_REQUEST_TEXT_CHARS) return $t('These text files come to {0} characters together; the assistant reads at most {1} with one message. Send some of them with your next message.', chars.toLocaleString('en-US'), MAX_REQUEST_TEXT_CHARS.toLocaleString('en-US'));
   const bytes = list.reduce((n, a) => n + sentBytes(a.blocks), 0);
-  if (bytes > MAX_REQUEST_FILE_BYTES) return `These files come to ${formatSize(bytes * 0.75)} together; the assistant takes at most ${formatSize(MAX_REQUEST_FILE_BYTES * 0.75)} with one message. Send some of them with your next message.`;
+  if (bytes > MAX_REQUEST_FILE_BYTES) return $t('These files come to {0} together; the assistant takes at most {1} with one message. Send some of them with your next message.', formatSize(bytes * 0.75), formatSize(MAX_REQUEST_FILE_BYTES * 0.75));
   return null;
 }
 
@@ -257,5 +258,5 @@ export function attachmentsGone(list: { name: string }[]): string {
 export function attachmentsRefused(list: { name: string }[]): string {
   const names = list.map((a) => quoteName(a.name)).join(', ');
   const one = list.length === 1;
-  return `[Attached to this message: ${names}. The AI service could not read ${one ? 'it' : 'them'}, so ${one ? 'it was' : 'they were'} not shown to you. Ask the user for what you need from ${one ? 'it' : 'them'}, for example as an image or typed in.]`;
+  return `[Attached to this message: ${names}. The AI service could not read ${one ? 'it' : 'them'}, so ${one ? $t('it was') : $t('they were')} not shown to you. Ask the user for what you need from ${one ? 'it' : 'them'}, for example as an image or typed in.]`;
 }

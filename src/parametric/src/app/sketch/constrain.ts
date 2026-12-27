@@ -3,6 +3,7 @@
 // projects model edges, faces and vertices into the sketch as geometry that
 // stays linked to the model.
 
+import { $data, $t } from '../../i18n';
 import type { EdgeInfo } from '../../kernel/protocol';
 import type { Vec3 } from '../../math/vec';
 import type { RelationType } from '../../model/types';
@@ -21,18 +22,18 @@ export const CONSTRAINTS: RelationType[] = [
 
 /** What each constraint does and what to pick for it. */
 export const CONSTRAINT_HINTS: Record<RelationType, string> = {
-  coincident: 'Make a point lie on another point, or on a line, arc, circle or spline. Pick two points, or a point and a curve. Model edges and vertices work too.',
-  horizontal: 'Make lines horizontal, or line up points horizontally. Pick a line, or two points.',
-  vertical: 'Make lines vertical, or line up points vertically. Pick a line, or two points.',
-  parallel: 'Make two lines parallel. Pick two lines.',
-  perpendicular: 'Make two lines perpendicular. Pick two lines.',
-  tangent: 'Make a curve touch another without crossing it. Pick a line and an arc or circle, or two arcs or circles.',
-  equal: 'Give two lines the same length, or two arcs or circles the same radius. Pick two of them.',
-  concentric: 'Give arcs and circles the same centre. Pick two arcs or circles, or a point and an arc or circle.',
-  midpoint: 'Put a point at the middle of a line. Pick a point and a line.',
-  collinear: 'Put two lines on the same infinite line. Pick two lines.',
-  symmetric: 'Mirror two points, lines, arcs or circles about a line. Pick the two, then the line.',
-  fix: 'Hold sketch geometry where it is. Pick the geometry to fix.',
+  coincident: $t('Make a point lie on another point, or on a line, arc, circle or spline. Pick two points, or a point and a curve. Model edges and vertices work too.'),
+  horizontal: $t('Make lines horizontal, or line up points horizontally. Pick a line, or two points.'),
+  vertical: $t('Make lines vertical, or line up points vertically. Pick a line, or two points.'),
+  parallel: $t('Make two lines parallel. Pick two lines.'),
+  perpendicular: $t('Make two lines perpendicular. Pick two lines.'),
+  tangent: $t('Make a curve touch another without crossing it. Pick a line and an arc or circle, or two arcs or circles.'),
+  equal: $t('Give two lines the same length, or two arcs or circles the same radius. Pick two of them.'),
+  concentric: $t('Give arcs and circles the same centre. Pick two arcs or circles, or a point and an arc or circle.'),
+  midpoint: $t('Put a point at the middle of a line. Pick a point and a line.'),
+  collinear: $t('Put two lines on the same infinite line. Pick two lines.'),
+  symmetric: $t('Mirror two points, lines, arcs or circles about a line. Pick the two, then the line.'),
+  fix: $t('Hold sketch geometry where it is. Pick the geometry to fix.'),
 };
 
 /** Picks that complete a constraint, given what was picked first. */
@@ -66,7 +67,7 @@ function pickTarget(ed: SketchEditor, raw: [number, number], e: VPEvent): Target
 function applyPicks(ed: SketchEditor, type: RelationType, picks: TargetItem[]): 'applied' | 'refused' | 'more' {
   if (!picks.length || picks.length < picksNeeded(type, itemKind(ed, picks[0]))) return 'more';
   if (!ed.selectionRelations(picks).includes(type)) {
-    toast({ kind: 'warning', title: `${RELATION_LABELS[type]} does not fit`, message: CONSTRAINT_HINTS[type] });
+    toast({ kind: 'warning', title: $t('{0} does not fit', $data(RELATION_LABELS[type])), message: CONSTRAINT_HINTS[type] });
     return 'refused';
   }
   ed.addRelation(type, picks);
@@ -80,8 +81,8 @@ function applyPicks(ed: SketchEditor, type: RelationType, picks: TargetItem[]): 
  */
 export function constraintTool(ed: SketchEditor, type: RelationType, seed: TargetItem[] = []): SkTool {
   let picks: TargetItem[] = [...seed];
-  const label = RELATION_LABELS[type];
-  const hint = `${label}: ${CONSTRAINT_HINTS[type]} Esc to finish.`;
+  const label = $data(RELATION_LABELS[type]);
+  const hint = $t('{0}: {1} Esc to finish.', label, CONSTRAINT_HINTS[type]);
   if (picks.length) ed.app.selection.set(picks);
   return {
     id: `constraint:${type}`,
@@ -104,7 +105,7 @@ export function constraintTool(ed: SketchEditor, type: RelationType, seed: Targe
       const r = applyPicks(ed, type, picks);
       if (r === 'more') {
         const need = picks.length ? picksNeeded(type, itemKind(ed, picks[0])) : 0;
-        ed.app.setStatus(picks.length ? `${label}: picked ${picks.length} of ${need}. Pick the next one, or press Esc to start again.` : hint);
+        ed.app.setStatus(picks.length ? $t('{0}: picked {1} of {2}. Pick the next one, or press Esc to start again.', label, picks.length, need) : hint);
         return true;
       }
       picks = [];
@@ -162,11 +163,11 @@ export function projectModelItems(ed: SketchEditor, items: SelItem[]): number {
     } else if (it.kind === 'vertex') vertices.push(it.p);
   }
   let skipped = 0;
-  ed.edit('Convert entities', (sk, newId) => {
+  ed.edit($t('Convert entities'), (sk, newId) => {
     for (const e of edges) if (!projectEdgeInto(sk, ed.frame, e, newId)) skipped++;
     for (const p of vertices) if (!projectVertexInto(sk, ed.frame, p, app.edges, newId)) skipped++;
   });
-  if (skipped) toast({ kind: 'warning', message: `${skipped} item(s) could not be converted. Lines and vertices can be, and circles and arcs parallel to the sketch plane.` });
+  if (skipped) toast({ kind: 'warning', message: $t('{0} item(s) could not be converted. Lines and vertices can be, and circles and arcs parallel to the sketch plane.', skipped) });
   return skipped;
 }
 
@@ -175,8 +176,8 @@ export function convertTool(ed: SketchEditor): SkTool {
   const filter = { edge: true, vertex: true, face: true };
   return {
     id: 'convertEntities',
-    label: 'Convert Entities',
-    hint: 'Click model edges, faces or vertices to project them into the sketch. Projected geometry stays linked to the model. Esc to finish.',
+    label: $t('Convert Entities'),
+    hint: $t('Click model edges, faces or vertices to project them into the sketch. Projected geometry stays linked to the model. Esc to finish.'),
     picks: true,
     move(_s, e) {
       ed.app.selection.setHover(ed.app.viewport.pickItem(e.x, e.y, filter));

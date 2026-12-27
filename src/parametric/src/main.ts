@@ -1,3 +1,4 @@
+import { $data, $t } from './i18n';
 import './styles/app.css';
 import { App } from './app/app';
 import { makeHooks, registerCommands } from './app/actions';
@@ -5,6 +6,7 @@ import { installAssembly } from './app/assembly';
 import { installCam } from './app/cam';
 import { installFea } from './app/fea';
 import { FileOps } from './app/fileops';
+import { partToReopen, setLanguage } from './app/language';
 import { StartScreen, bindAccountMenu, bindUserMenu, refreshAccount } from './app/start';
 import { TaskPane, recentItems } from './app/taskpane';
 import { AssistantPanel } from './assistant/panel';
@@ -28,9 +30,11 @@ function localSettings(): unknown {
 async function boot() {
   applyTheme();
   const root = document.getElementById('app')!;
+  document.querySelector('.skip-link')!.textContent = $t('Skip to the graphics area');
   const app = new App();
   const files = new FileOps(app);
   app.renamePart = (name) => files.rename(name);
+  app.setLanguage = (id) => setLanguage(app, files, id);
   registerCommands(app, files);
   const hooks = makeHooks(app);
   installAssembly(app, files, hooks);
@@ -74,7 +78,7 @@ async function boot() {
   bindAccountMenu(app);
   bindUserMenu(app);
   root.removeAttribute('aria-busy');
-  app.newDocument('Part1');
+  app.newDocument($t('Part1'));
   const startupDocument = app.documentSignal;
 
   await loadPuter();
@@ -85,6 +89,8 @@ async function boot() {
   files.handleWindowClose();
   const launched = !!puter()?.ui?.wasLaunchedWithItems?.();
   const restored = launched || startupDocument.aborted ? false : await files.checkRecovery();
+  const reopen = partToReopen();
+  if (reopen && !restored && !launched && !startupDocument.aborted) await files.openLocation(reopen.location, reopen.name);
   if (!restored && !launched && !startupDocument.aborted && !app.store.dirty && !app.panel?.edited) start.show();
 }
 
@@ -96,5 +102,5 @@ window.addEventListener('unhandledrejection', (e) => {
 
 boot().catch((e) => {
   console.error(e);
-  toast({ kind: 'error', title: 'Parametric could not start', message: (e as Error).message, timeout: 0 });
+  toast({ kind: 'error', title: $t('Parametric could not start'), message: $data((e as Error).message), timeout: 0 });
 });

@@ -3,6 +3,7 @@
 // the model, centre marks, notes and a title block. Views and annotations can be
 // dragged, added and removed; the sheet exports to PDF, SVG and DXF.
 
+import { $data, $t } from '../i18n';
 import type { EdgeInfo, ProjectionResult } from '../kernel/protocol';
 import type { DrawingAnnotation, DrawingBom, DrawingCutList, DrawingDimension, DrawingDoc, DrawingRef, DrawingView, DrawingViewKind, HoleFeature, Id, SheetSize } from '../model/types';
 import type { Vec3 } from '../math/vec';
@@ -40,8 +41,8 @@ function localDate(ms: number): string {
 export type DrawingToolKind = 'projected' | 'section' | 'detail' | 'auxiliary' | 'dimension' | 'note' | 'centerMark' | 'centerline' | 'holeCallout' | 'balloon' | 'autoBalloon';
 
 export const TOOL_LABELS: Record<DrawingToolKind, string> = {
-  projected: 'Projected View', section: 'Section View', detail: 'Detail View', auxiliary: 'Auxiliary View', dimension: 'Smart Dimension',
-  note: 'Note', centerMark: 'Center Mark', centerline: 'Centerline', holeCallout: 'Hole Callout', balloon: 'Balloon', autoBalloon: 'Auto Balloon',
+  projected: $t('Projected View'), section: $t('Section View'), detail: $t('Detail View'), auxiliary: $t('Auxiliary View'), dimension: $t('Smart Dimension'),
+  note: $t('Note'), centerMark: $t('Center Mark'), centerline: $t('Centerline'), holeCallout: $t('Hole Callout'), balloon: $t('Balloon'), autoBalloon: $t('Auto Balloon'),
 };
 
 /** Commands that start by picking the view they work on. */
@@ -71,11 +72,11 @@ const SHEET_ORDER: SheetSize[] = ['A4', 'A3', 'A2', 'A1', 'Letter', 'Tabloid', '
 /** The name of a view in lists and messages. */
 export function viewName(d: DrawingDoc, v: DrawingView): string {
   const t = v.type ?? 'model';
-  if (t === 'model') return v.label ? `${VIEW_LABELS[v.kind]} (${v.label})` : VIEW_LABELS[v.kind];
+  if (t === 'model') return v.label ? `${$data(VIEW_LABELS[v.kind])} (${v.label})` : $data(VIEW_LABELS[v.kind]);
   const r = resolveViews(d).get(v.id);
-  if (!r) return 'View';
+  if (!r) return $t('View');
   const cap = viewCaption(d, r).replace(/\s+SCALE .*$/, '');
-  return cap.charAt(0) + cap.slice(1).toLowerCase().replace(/ ([a-z])-([a-z])$/, (_, a: string, b: string) => ` ${a.toUpperCase()}-${b.toUpperCase()}`).replace(/ ([a-z])$/, (_, a: string) => ` ${a.toUpperCase()}`);
+  return $data(cap.charAt(0) + cap.slice(1).toLowerCase().replace(/ ([a-z])-([a-z])$/, (_, a: string, b: string) => ` ${a.toUpperCase()}-${b.toUpperCase()}`).replace(/ ([a-z])$/, (_, a: string) => ` ${a.toUpperCase()}`));
 }
 
 /** The next unused view letter (I, O and Q are skipped: they read as numbers). */
@@ -123,7 +124,7 @@ export class DrawingWorkspace {
   readonly sources = new Map<string, DrawingSource>();
 
   constructor(private app: App) {
-    this.paper = h('div', { class: 'paper', role: 'img', 'aria-label': 'Drawing sheet' });
+    this.paper = h('div', { class: 'paper', role: 'img', 'aria-label': $t('Drawing sheet') });
     this.selBox = h('div', { class: 'view-sel', hidden: true });
     this.overlay = h('div', { class: 'drw-overlay', 'aria-hidden': 'true' });
     this.host = h('div', { class: 'sheet-host' }, this.paper, this.selBox, this.overlay);
@@ -131,9 +132,9 @@ export class DrawingWorkspace {
     // (and a label on a plain div is not read at all).
     this.el = h('div', {
       class: 'drawing-ws', hidden: true, tabindex: '0', role: 'application',
-      'aria-label': 'Drawing. Drag views to move them, or select one in the Views list (or an annotation in the Annotations list) of the Drawing panel and move it with the arrow keys; Escape deselects it and Delete removes it. With nothing selected the arrow keys move the sheet; plus and minus zoom.',
+      'aria-label': $t('Drawing. Drag views to move them, or select one in the Views list (or an annotation in the Annotations list) of the Drawing panel and move it with the arrow keys; Escape deselects it and Delete removes it. With nothing selected the arrow keys move the sheet; plus and minus zoom.'),
     }, this.host,
-      h('div', { class: 'drawing-empty', hidden: true }, 'There is no solid to draw yet. Build the part in the Model tab first.'),
+      h('div', { class: 'drawing-empty', hidden: true }, $t('There is no solid to draw yet. Build the part in the Model tab first.')),
       this.busy);
     app.shell.viewport.append(this.el);
     this.sources.set('part', {
@@ -298,8 +299,8 @@ export class DrawingWorkspace {
     const annos = (d.annotations ?? []).filter((a) => a.view).length;
     if (views || annos) {
       const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-      const lost = [views && n(views, 'section, detail or other added view', 'section, detail and other added views'), annos && n(annos, 'annotation on a view', 'annotations on views')].filter(Boolean).join(' and ');
-      const ok = await confirmDialog('Arrange standard views', `This replaces the views on the sheet with the standard ones, so the ${lost} will be deleted.`, 'Arrange', true);
+      const lost = [views && n(views, $t('section, detail or other added view'), $t('section, detail and other added views')), annos && n(annos, $t('annotation on a view'), $t('annotations on views'))].filter(Boolean).join($t(' and '));
+      const ok = await confirmDialog($t('Arrange standard views'), $t('This replaces the views on the sheet with the standard ones, so the {0} will be deleted.', lost), $t('Arrange'), true);
       if (!ok || !this.doc) return false;
     }
     this.relayout();
@@ -341,10 +342,10 @@ export class DrawingWorkspace {
       // Not a document change, which would re-enable the commands that need views.
       this.app.commands.changed();
       void this.refresh();
-    } else this.app.store.change('Arrange views', (doc) => arrange(doc.drawing!));
+    } else this.app.store.change($t('Arrange views'), (doc) => arrange(doc.drawing!));
   }
 
-  update(fn: (d: DrawingDoc) => void, label = 'Edit drawing') {
+  update(fn: (d: DrawingDoc) => void, label = $t('Edit drawing')) {
     this.app.store.change(label, (doc) => { if (doc.drawing) fn(doc.drawing); });
   }
 
@@ -440,7 +441,7 @@ export class DrawingWorkspace {
       const versions = new Map([...bySource.keys()].map((s) => [s, this.source(s)!.version()]));
       // A sheet opened for the first time shows its border and title block meanwhile, not nothing.
       if (!this.paper.firstChild) this.render();
-      const slow = setTimeout(() => { this.busy.textContent = 'Projecting the views…'; }, 300);
+      const slow = setTimeout(() => { this.busy.textContent = $t('Projecting the views…'); }, 300);
       try {
         for (const [name, list] of bySource) {
           const res = await this.source(name)!.project(list.map((x) => projectionRequest(x.r, x.hidden)));
@@ -450,7 +451,7 @@ export class DrawingWorkspace {
           }
         }
       } catch (e) {
-        toast({ kind: 'error', title: 'Could not project the views', message: (e as Error).message });
+        toast({ kind: 'error', title: $t('Could not project the views'), message: $data((e as Error).message) });
       } finally {
         this.pending = false;
         clearTimeout(slow);
@@ -477,7 +478,7 @@ export class DrawingWorkspace {
     const u = UNIT_SYSTEMS[doc.units];
     return {
       partName: doc.name,
-      material: this.app.assembly ? 'See bill of materials' : doc.material?.name ?? 'Not specified',
+      material: this.app.assembly ? $t('See bill of materials') : doc.material?.name ?? $t('Not specified'),
       units: u.length,
       date: localDate(doc.modified || Date.now()),
       formatLength: (mm: number) => formatNumber(mm / u.scale, doc.decimals),
@@ -526,7 +527,7 @@ export class DrawingWorkspace {
     this.annoBoxes = s.annos;
     // What does not fit on the sheet is said once (and stays in red on the sheet).
     const warn = s.warnings.join('\n');
-    if (warn && warn !== this.warned) toast({ kind: 'warning', title: 'Drawing', message: warn });
+    if (warn && warn !== this.warned) toast({ kind: 'warning', title: $t('Drawing'), message: s.warnings.map($data).join('\n') });
     this.warned = warn;
     if (this.selectedAnno && !(d.annotations ?? []).some((a) => a.id === this.selectedAnno)) this.selectedAnno = null;
     if (this.selected && !d.views.some((v) => v.id === this.selected)) this.selected = null;
@@ -618,7 +619,7 @@ export class DrawingWorkspace {
     this.el.classList.remove('drw-tool');
     this.drawOverlay();
     this.syncPanel();
-    this.app.setStatus('Drawing. Drag views to arrange them; export to PDF, SVG or DXF from the Drafting tab.');
+    this.app.setStatus($t('Drawing. Drag views to arrange them; export to PDF, SVG or DXF from the Drafting tab.'));
     // The command's ribbon button shows it is no longer on.
     this.app.commands.changed();
     return true;
@@ -637,21 +638,21 @@ export class DrawingWorkspace {
   toolPrompt(): string {
     const t = this.tool;
     if (!t) return '';
-    if (t.kind === 'autoBalloon') return 'Click the view to add balloons to.';
-    if (fromView(t.kind) && !t.parent) return 'Click the view to make it from.';
+    if (t.kind === 'autoBalloon') return $t('Click the view to add balloons to.');
+    if (fromView(t.kind) && !t.parent) return $t('Click the view to make it from.');
     switch (t.kind) {
-      case 'projected': return 'Move the pointer to the side of the view to project to, and click to place the view.';
+      case 'projected': return $t('Move the pointer to the side of the view to project to, and click to place the view.');
       case 'section':
-        if (t.orient === 'aligned') return t.pts.length === 0 ? 'Click the first end of the cutting line.' : t.pts.length === 1 ? 'Click the other end of the cutting line.' : 'Click on the side to look from to place the section view.';
-        return t.pts.length === 0 ? `Click where the ${t.orient} cutting line goes (it snaps to centres and corners).` : 'Click on the side to look from to place the section view.';
-      case 'detail': return t.pts.length === 0 ? 'Click the centre of the detail circle.' : t.pts.length === 1 ? 'Click to set the size of the circle.' : 'Click where the detail view goes.';
-      case 'auxiliary': return t.pts.length === 0 ? 'Click a straight edge to look square to.' : 'Click on a side of the edge to place the auxiliary view.';
-      case 'dimension': return t.picks.length === 0 ? 'Click an edge, circle or point of a view to dimension.' : t.picks.length === 1 ? 'Click a second edge or point, or click where the dimension goes.' : 'Click where the dimension goes.';
-      case 'note': return t.leader && t.pts.length === 0 ? 'Click where the leader arrow points.' : 'Click where the note goes.';
-      case 'centerMark': return 'Click a circle or arc of a view.';
-      case 'centerline': return t.picks.length === 0 ? 'Click the first of two parallel edges.' : 'Click the second edge.';
-      case 'holeCallout': return t.picks.length === 0 ? 'Click a hole (a circle seen end on).' : 'Click where the callout goes.';
-      case 'balloon': return t.picks.length === 0 ? 'Click an edge of a component (or member) in a view.' : 'Click where the balloon goes.';
+        if (t.orient === 'aligned') return t.pts.length === 0 ? $t('Click the first end of the cutting line.') : t.pts.length === 1 ? $t('Click the other end of the cutting line.') : $t('Click on the side to look from to place the section view.');
+        return t.pts.length === 0 ? $t('Click where the {0} cutting line goes (it snaps to centres and corners).', t.orient) : $t('Click on the side to look from to place the section view.');
+      case 'detail': return t.pts.length === 0 ? $t('Click the centre of the detail circle.') : t.pts.length === 1 ? $t('Click to set the size of the circle.') : $t('Click where the detail view goes.');
+      case 'auxiliary': return t.pts.length === 0 ? $t('Click a straight edge to look square to.') : $t('Click on a side of the edge to place the auxiliary view.');
+      case 'dimension': return t.picks.length === 0 ? $t('Click an edge, circle or point of a view to dimension.') : t.picks.length === 1 ? $t('Click a second edge or point, or click where the dimension goes.') : $t('Click where the dimension goes.');
+      case 'note': return t.leader && t.pts.length === 0 ? $t('Click where the leader arrow points.') : $t('Click where the note goes.');
+      case 'centerMark': return $t('Click a circle or arc of a view.');
+      case 'centerline': return t.picks.length === 0 ? $t('Click the first of two parallel edges.') : $t('Click the second edge.');
+      case 'holeCallout': return t.picks.length === 0 ? $t('Click a hole (a circle seen end on).') : $t('Click where the callout goes.');
+      case 'balloon': return t.picks.length === 0 ? $t('Click an edge of a component (or member) in a view.') : $t('Click where the balloon goes.');
     }
   }
 
@@ -756,7 +757,7 @@ export class DrawingWorkspace {
     const needsParent = fromView(t.kind);
     if (needsParent && !t.parent) {
       const id = this.viewAt(x, y);
-      if (id && this.placements.has(id) && !this.parentAllowed(t.kind, id)) { toast({ kind: 'info', message: 'A flat pattern view can only have detail views made from it.' }); return; }
+      if (id && this.placements.has(id) && !this.parentAllowed(t.kind, id)) { toast({ kind: 'info', message: $t('A flat pattern view can only have detail views made from it.') }); return; }
       if (id && this.placements.has(id) && t.kind === 'autoBalloon') { this.cancelTool(); this.autoBalloon(id); return; }
       if (id && this.placements.has(id)) { t.parent = id; this.selected = id; this.drawSelection(); this.syncPanel(); }
       this.app.setStatus(this.toolPrompt());
@@ -779,7 +780,7 @@ export class DrawingWorkspace {
         const cx = (p!.frame.x0 + p!.frame.x1) / 2, cy = (p!.frame.y0 + p!.frame.y1) / 2;
         const [nx, ny] = side === 'left' || side === 'right' ? [x, cy] : [cx, y];
         this.selected = id;
-        finish('Projected view', (dd) => { dd.views.push({ id, kind, type: 'projected', parent: t.parent, side, x: nx, y: ny, hidden: kind !== 'isometric', dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
+        finish($t('Projected view'), (dd) => { dd.views.push({ id, kind, type: 'projected', parent: t.parent, side, x: nx, y: ny, hidden: kind !== 'isometric', dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
         return;
       }
       case 'section': {
@@ -802,7 +803,7 @@ export class DrawingWorkspace {
         const cx = (p!.frame.x0 + p!.frame.x1) / 2, cy = (p!.frame.y0 + p!.frame.y1) / 2;
         const [nx, ny] = !aligned ? [x, y] : Math.abs(n[0]) < 1e-9 ? [cx, y] : [x, cy];
         this.selected = id;
-        finish('Section view', (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'section', parent: t.parent, line: line.map((v) => +v.toFixed(6)) as [number, number, number, number], label, x: nx, y: ny, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
+        finish($t('Section view'), (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'section', parent: t.parent, line: line.map((v) => +v.toFixed(6)) as [number, number, number, number], label, x: nx, y: ny, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
         return;
       }
       case 'detail': {
@@ -821,7 +822,7 @@ export class DrawingWorkspace {
         const c = t.pts[0], r = t.pts[1][0];
         const scale = detailScale(p!.s);
         this.selected = id;
-        finish('Detail view', (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'detail', parent: t.parent, circle: [+c[0].toFixed(6), +c[1].toFixed(6), +r.toFixed(6)], scale, label, x, y, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
+        finish($t('Detail view'), (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'detail', parent: t.parent, circle: [+c[0].toFixed(6), +c[1].toFixed(6), +r.toFixed(6)], scale, label, x, y, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
         return;
       }
       case 'auxiliary': {
@@ -838,7 +839,7 @@ export class DrawingWorkspace {
         const id = this.newViewId(d);
         const label = nextLetter(d);
         this.selected = id;
-        finish('Auxiliary view', (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'auxiliary', parent: t.parent, line: line.map((v) => +v.toFixed(6)) as [number, number, number, number], label, x, y, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
+        finish($t('Auxiliary view'), (dd) => { dd.views.push({ id, kind: p!.r.v.kind, type: 'auxiliary', parent: t.parent, line: line.map((v) => +v.toFixed(6)) as [number, number, number, number], label, x, y, hidden: false, dims: false, centerMarks: true }); this.placeOnSheet(dd, id); });
         return;
       }
       case 'dimension': {
@@ -857,10 +858,10 @@ export class DrawingWorkspace {
         const at = this.toView(pv, x, y);
         const gs = t.picks.map((k) => k.geo);
         const kind = guessKind(gs, at);
-        if (!measure(kind, gs)) { toast({ kind: 'info', message: 'These cannot be dimensioned together. Pick other edges or points.' }); t.picks = []; this.drawOverlay(); return; }
+        if (!measure(kind, gs)) { toast({ kind: 'info', message: $t('These cannot be dimensioned together. Pick other edges or points.') }); t.picks = []; this.drawOverlay(); return; }
         const id = this.newAnnoId(d);
         const refs = t.picks.map((k) => k.ref);
-        finish('Dimension', (dd) => { (dd.annotations ??= []).push({ id, type: 'dimension', view: first.view, kind, refs, at: [+at[0].toFixed(4), +at[1].toFixed(4)] }); }, true);
+        finish($t('Dimension'), (dd) => { (dd.annotations ??= []).push({ id, type: 'dimension', view: first.view, kind, refs, at: [+at[0].toFixed(4), +at[1].toFixed(4)] }); }, true);
         return;
       }
       case 'note': {
@@ -880,7 +881,7 @@ export class DrawingWorkspace {
         const id = this.newAnnoId(d);
         this.selectedAnno = id;
         const leader = t.leader ? t.pts[0] : undefined;
-        finish('Note', (dd) => {
+        finish($t('Note'), (dd) => {
           const n: DrawingAnnotation = { id, type: 'note', text: 'NOTE', at: [+at[0].toFixed(4), +at[1].toFixed(4)] };
           if (owner) n.view = owner.r.v.id;
           if (leader) n.leader = [+leader[0].toFixed(4), +leader[1].toFixed(4)];
@@ -893,7 +894,7 @@ export class DrawingWorkspace {
         const hit = this.pick(x, y, 'circle');
         if (hit?.geo.kind !== 'circle') return;
         const id = this.newAnnoId(d);
-        finish('Center mark', (dd) => { (dd.annotations ??= []).push({ id, type: 'centerMark', view: hit.view, ref: hit.ref }); }, true);
+        finish($t('Center mark'), (dd) => { (dd.annotations ??= []).push({ id, type: 'centerMark', view: hit.view, ref: hit.ref }); }, true);
         return;
       }
       case 'centerline': {
@@ -904,11 +905,11 @@ export class DrawingWorkspace {
         const g1 = a.geo as Extract<Geo, { kind: 'line' }>, g2 = hit.geo;
         const u1 = [g1.b[0] - g1.a[0], g1.b[1] - g1.a[1]], u2 = [g2.b[0] - g2.a[0], g2.b[1] - g2.a[1]];
         if (Math.abs(u1[0] * u2[1] - u1[1] * u2[0]) > 1e-6 * Math.hypot(...u1) * Math.hypot(...u2) || hit.ref.edge === a.ref.edge) {
-          toast({ kind: 'info', message: 'A centerline goes between two parallel edges.' });
+          toast({ kind: 'info', message: $t('A centerline goes between two parallel edges.') });
           return;
         }
         const id = this.newAnnoId(d);
-        finish('Centerline', (dd) => { (dd.annotations ??= []).push({ id, type: 'centerline', view: a.view, refs: [a.ref, hit.ref] }); }, true);
+        finish($t('Centerline'), (dd) => { (dd.annotations ??= []).push({ id, type: 'centerline', view: a.view, refs: [a.ref, hit.ref] }); }, true);
         return;
       }
       case 'holeCallout': {
@@ -925,7 +926,7 @@ export class DrawingWorkspace {
         if (!pv) return;
         const at = this.toView(pv, x, y);
         const id = this.newAnnoId(d);
-        finish('Hole callout', (dd) => { (dd.annotations ??= []).push({ id, type: 'holeCallout', view: a.view, ref: a.ref, at: [+at[0].toFixed(4), +at[1].toFixed(4)] }); }, true);
+        finish($t('Hole callout'), (dd) => { (dd.annotations ??= []).push({ id, type: 'holeCallout', view: a.view, ref: a.ref, at: [+at[0].toFixed(4), +at[1].toFixed(4)] }); }, true);
         return;
       }
       case 'balloon': {
@@ -934,7 +935,7 @@ export class DrawingWorkspace {
           if (!hit) return;
           const pv = this.placements.get(hit.view);
           if (!pv || this.itemOf(pv.r.source, hit.ref.edge) === null) {
-            toast({ kind: 'info', message: this.app.assembly ? 'Click an edge of a component listed in the bill of materials.' : 'Click an edge of a structural member listed in the cut list.' });
+            toast({ kind: 'info', message: this.app.assembly ? $t('Click an edge of a component listed in the bill of materials.') : $t('Click an edge of a structural member listed in the cut list.') });
             return;
           }
           // The leader ends where the edge was clicked (a vertex: that end of it).
@@ -955,7 +956,7 @@ export class DrawingWorkspace {
         if (!pv) return;
         const at = this.toView(pv, x, y);
         const id = this.newAnnoId(d);
-        finish('Balloon', (dd) => { (dd.annotations ??= []).push({ id, type: 'balloon', view: a.view, ref: a.ref, at: [+at[0].toFixed(4), +at[1].toFixed(4)], ...(a.t !== undefined ? { t: a.t } : {}) }); }, true);
+        finish($t('Balloon'), (dd) => { (dd.annotations ??= []).push({ id, type: 'balloon', view: a.view, ref: a.ref, at: [+at[0].toFixed(4), +at[1].toFixed(4)], ...(a.t !== undefined ? { t: a.t } : {}) }); }, true);
         return;
       }
       case 'autoBalloon': return;
@@ -1188,7 +1189,7 @@ export class DrawingWorkspace {
       }
       const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
       if (!drag.moved && Math.hypot(dx, dy) < 3) return;
-      if (!drag.moved && drag.kind !== 'pan') this.app.store.beginBatch(drag.kind === 'view' ? 'Move view' : 'Move annotation', () => { drag = null; });
+      if (!drag.moved && drag.kind !== 'pan') this.app.store.beginBatch(drag.kind === 'view' ? $t('Move view') : $t('Move annotation'), () => { drag = null; });
       drag.moved = true;
       if (drag.kind === 'pan') {
         this.pan = { x: drag.ox + dx, y: drag.oy + dy };
@@ -1196,7 +1197,7 @@ export class DrawingWorkspace {
       } else if (drag.kind === 'anno') {
         const id = drag.id!, k = (drag.s ?? 1) * this.zoom;
         const nx = drag.ox + dx / k, ny = drag.oy + dy / k;
-        this.update((d) => { const a = d.annotations?.find((q) => q.id === id); if (a && 'at' in a) a.at = [+nx.toFixed(4), +ny.toFixed(4)]; }, 'Move annotation');
+        this.update((d) => { const a = d.annotations?.find((q) => q.id === id); if (a && 'at' in a) a.at = [+nx.toFixed(4), +ny.toFixed(4)]; }, $t('Move annotation'));
       } else {
         const id = drag.id!;
         // A view aligned with its parent moves only along the axis they do not share.
@@ -1209,7 +1210,7 @@ export class DrawingWorkspace {
           const v = d.views.find((q) => q.id === id);
           if (v) { v.x = nx; v.y = ny; }
           for (const f of follow) { const q = d.views.find((w) => w.id === f.id); if (q) { q.x = f.x + ddx; q.y = f.y + ddy; } }
-        }, 'Move view');
+        }, $t('Move view'));
       }
     });
     const end = (e: PointerEvent) => {
@@ -1253,8 +1254,8 @@ export class DrawingWorkspace {
         // A step is a millimetre on the sheet (an annotation of a view has its place in the view's coordinates).
         const s = (anno.view && this.placements.get(anno.view)?.s) || 1;
         const at: [number, number] = [+(anno.at[0] + dx / s).toFixed(4), +(anno.at[1] + dy / s).toFixed(4)];
-        this.update((d) => { const q = d.annotations?.find((x) => x.id === id); if (q && 'at' in q) q.at = at; }, 'Move annotation');
-        if (join) store.squash(mark, 'Move annotation');
+        this.update((d) => { const q = d.annotations?.find((x) => x.id === id); if (q && 'at' in q) q.at = at; }, $t('Move annotation'));
+        if (join) store.squash(mark, $t('Move annotation'));
         nudge = { id, mark, last: store.undoMark };
       };
       const move = (dx: number, dy: number) => {
@@ -1279,8 +1280,8 @@ export class DrawingWorkspace {
           const q = d.views.find((x) => x.id === id);
           if (q) { q.x = nx; q.y = ny; }
           for (const f of follow) { const w = d.views.find((x) => x.id === f); if (w) { w.x += ddx; w.y += ddy; } }
-        }, 'Move view');
-        if (join) store.squash(mark, 'Move view');
+        }, $t('Move view'));
+        if (join) store.squash(mark, $t('Move view'));
         nudge = { id, mark, last: store.undoMark };
       };
       const pan = (dx: number, dy: number) => {
@@ -1440,7 +1441,7 @@ export class DrawingWorkspace {
 
   deleteAnno(anno: Id) {
     if (this.selectedAnno === anno) this.selectedAnno = null;
-    this.update((d) => { d.annotations = (d.annotations ?? []).filter((a) => a.id !== anno); }, 'Delete annotation');
+    this.update((d) => { d.annotations = (d.annotations ?? []).filter((a) => a.id !== anno); }, $t('Delete annotation'));
   }
 
   /** Deletes a view with its annotations; the views made from it go too, after a warning. */
@@ -1453,12 +1454,12 @@ export class DrawingWorkspace {
       this.update((x) => {
         x.views = x.views.filter((v) => !gone.includes(v.id));
         if (x.annotations) x.annotations = x.annotations.filter((a) => !a.view || !gone.includes(a.view));
-      }, 'Delete view');
+      }, $t('Delete view'));
     };
     if (!deps.length || !d) { if (this.selected === id) this.selected = null; remove(); return; }
     const names = deps.map((q) => viewName(d, d.views.find((v) => v.id === q)!)).join(', ');
     const v = d.views.find((q) => q.id === id)!;
-    void confirmDialog('Delete view', `Deleting the ${viewName(d, v)} view also deletes the views made from it: ${names}.`, 'Delete', true).then((ok) => { if (ok) remove(); });
+    void confirmDialog($t('Delete view'), $t('Deleting the {0} view also deletes the views made from it: {1}.', viewName(d, v), names), $t('Delete'), true).then((ok) => { if (ok) remove(); });
   }
 
   addView(kind: DrawingViewKind) {
@@ -1475,7 +1476,7 @@ export class DrawingWorkspace {
     this.selected = id;
     const full = d.titleBlock === 'full';
     const source = this.app.assembly ? { source: ASSEMBLY_SOURCE } : {};
-    this.update((dd) => { dd.views.push({ id, kind, x, y, hidden: dims, dims, ...(full ? { centerMarks: true } : {}), ...source }); }, 'Add view');
+    this.update((dd) => { dd.views.push({ id, kind, x, y, hidden: dims, dims, ...(full ? { centerMarks: true } : {}), ...source }); }, $t('Add view'));
   }
 
   /**
@@ -1489,12 +1490,12 @@ export class DrawingWorkspace {
     try {
       res = await this.app.kernel.flatPattern(0);
     } catch (e) {
-      toast({ kind: 'error', title: 'Flat pattern view', message: (e as Error).message });
+      toast({ kind: 'error', title: $t('Flat pattern view'), message: $data((e as Error).message) });
       return;
     }
     const d = this.doc;
     if (!d || d !== d0 || !this.active) return;
-    if (!res.pattern) { toast({ kind: 'error', title: 'Flat pattern view', message: res.error ?? 'The part cannot be flattened.' }); return; }
+    if (!res.pattern) { toast({ kind: 'error', title: $t('Flat pattern view'), message: res.error ? $data(res.error) : $t('The part cannot be flattened.') }); return; }
     const [fw, fh] = flatSize(res.pattern);
     const sheet = sheetDims(d);
     const fit = Math.min((sheet.w - 2 * MARGIN - 2 * DIM_LEFT) / Math.max(fw, 1e-6), (sheet.h - 2 * MARGIN - TITLE_H - 2 * DIM_BELOW) / Math.max(fh, 1e-6));
@@ -1513,7 +1514,7 @@ export class DrawingWorkspace {
     if (!spot) own = first === d.scale ? undefined : first;
     const id = this.newViewId(d);
     this.selected = id;
-    this.update((dd) => { dd.views.push({ id, kind: 'front', type: 'flat', x, y, hidden: false, dims: true, ...(own ? { scale: own } : {}) }); }, 'Flat pattern view');
+    this.update((dd) => { dd.views.push({ id, kind: 'front', type: 'flat', x, y, hidden: false, dims: true, ...(own ? { scale: own } : {}) }); }, $t('Flat pattern view'));
   }
 
   /** Puts the bill of materials (an assembly) or the cut list (a weldment) on the title block, or selects the one there. */
@@ -1521,11 +1522,11 @@ export class DrawingWorkspace {
     const d = this.doc;
     if (!d) return;
     const there = d.annotations?.find((a) => a.type === type);
-    if (there) { this.selectAnno(there.id); toast({ message: `The ${type === 'bom' ? 'bill of materials' : 'cut list'} is already on the sheet (selected).` }); return; }
+    if (there) { this.selectAnno(there.id); toast({ message: $t('The {0} is already on the sheet (selected).', type === 'bom' ? $t('bill of materials') : $t('cut list')) }); return; }
     const { w, h: sh } = sheetDims(d);
     const id = this.newAnnoId(d);
     this.selectedAnno = id;
-    this.update((dd) => { (dd.annotations ??= []).push({ id, type, at: [w - MARGIN, sh - MARGIN - TITLE_H], anchor: 'bottomRight' }); }, type === 'bom' ? 'Bill of materials' : 'Cut list');
+    this.update((dd) => { (dd.annotations ??= []).push({ id, type, at: [w - MARGIN, sh - MARGIN - TITLE_H], anchor: 'bottomRight' }); }, type === 'bom' ? $t('Bill of materials') : $t('Cut list'));
   }
 
   /** Balloons on every component of the bill of materials a view shows that has none there yet. */
@@ -1537,11 +1538,11 @@ export class DrawingWorkspace {
     if (!p || !pr?.bounds) {
       // Still being projected (a drawing just opened, or the assembly still building), or empty.
       const busy = this.pending || !pr;
-      toast({ kind: 'info', message: busy ? 'Wait for the view to finish updating, then use Auto Balloon again.' : 'This view shows no components to balloon.' });
+      toast({ kind: 'info', message: busy ? $t('Wait for the view to finish updating, then use Auto Balloon again.') : $t('This view shows no components to balloon.') });
       return;
     }
     const rows = this.source(p.r.source)?.bom?.();
-    if (!rows) { toast({ kind: 'info', message: 'Auto Balloon numbers the components of an assembly drawing.' }); return; }
+    if (!rows) { toast({ kind: 'info', message: $t('Auto Balloon numbers the components of an assembly drawing.') }); return; }
     const skip = new Set<number>();
     for (const a of d.annotations ?? []) {
       if (a.type !== 'balloon' || a.view !== viewId) continue;
@@ -1559,11 +1560,11 @@ export class DrawingWorkspace {
     const v = p.r.v;
     const dims = v.dims && v.kind !== 'isometric' && v.type !== 'detail';
     const plan = autoBalloons(prims, rows, bounds, p.s, skip, dims ? [DIM_LEFT + 4, 6, 6, DIM_BELOW + 10] : [6, 6, 6, 12]);
-    if (!plan.length) { toast({ message: skip.size ? 'Every component this view shows has a balloon already.' : 'This view shows no components to balloon.' }); return; }
+    if (!plan.length) { toast({ message: skip.size ? $t('Every component this view shows has a balloon already.') : $t('This view shows no components to balloon.') }); return; }
     this.update((dd) => {
       for (const b of plan) (dd.annotations ??= []).push({ id: this.newAnnoId(dd), type: 'balloon', view: viewId, ref: b.ref, at: b.at });
-    }, 'Auto balloon');
-    this.app.setStatus(`Added ${plan.length} balloon${plan.length === 1 ? '' : 's'}. Drag them to arrange them.`);
+    }, $t('Auto balloon'));
+    this.app.setStatus($t('Added {0} balloon{1}. Drag them to arrange them.', plan.length, plan.length === 1 ? '' : 's'));
   }
 
   // ---------- export ----------
@@ -1633,13 +1634,13 @@ export function detailScale(parent: number): number {
 
 /** PropertyManager for the drawing: sheet, scale, views, annotations and title block. */
 export class DrawingPanel extends PropertyPanel {
-  title = 'Drawing';
+  title = $t('Drawing');
   icon = 'file';
   confirm = false;
 
   constructor(private app: App, private ws: DrawingWorkspace) {
     super();
-    this.closeLabel = 'Back to Model';
+    this.closeLabel = $t('Back to Model');
     this.onCloseClick = () => app.closeDrawing();
   }
 
@@ -1651,16 +1652,16 @@ export class DrawingPanel extends PropertyPanel {
     const ws = this.ws;
     const d = ws.doc;
     if (!d) return [];
-    const sheet = selectField<SheetSize>('Sheet size', d.sheet, SHEET_ORDER.filter((k) => k in SHEETS).map((k) => ({ value: k, label: SHEET_LABELS[k] })), (v) => ws.updateFromPanel((x) => { const was = sheetDims(x); x.sheet = v; ws.keepOnSheet(x, was); }, 'Sheet size'));
+    const sheet = selectField<SheetSize>($t('Sheet size'), d.sheet, SHEET_ORDER.filter((k) => k in SHEETS).map((k) => ({ value: k, label: $data(SHEET_LABELS[k]) })), (v) => ws.updateFromPanel((x) => { const was = sheetDims(x); x.sheet = v; ws.keepOnSheet(x, was); }, $t('Sheet size')));
     const scales = STANDARD_SCALES.map((s) => ({ value: String(s), label: scaleLabel(s) }));
     if (!scales.some((s) => Number(s.value) === d.scale)) scales.push({ value: String(d.scale), label: scaleLabel(d.scale) });
-    const scale = selectField('Scale', String(d.scale), scales, (v) => ws.updateFromPanel((x) => { const old = x.scale; x.scale = Number(v); ws.rescaleViews(x, old); }, 'Sheet scale'));
+    const scale = selectField($t('Scale'), String(d.scale), scales, (v) => ws.updateFromPanel((x) => { const old = x.scale; x.scale = Number(v); ws.rescaleViews(x, old); }, $t('Sheet scale')));
     const views = h('div', { class: 'relations-list' });
     for (const v of d.views) views.append(this.viewRow(d, v));
-    const addSel = h('select', { class: 'input', 'aria-label': 'View to add' }) as HTMLSelectElement;
-    for (const k of Object.keys(VIEW_LABELS) as DrawingViewKind[]) addSel.append(h('option', { value: k }, VIEW_LABELS[k]));
-    if (isSheetMetal(this.app)) addSel.append(h('option', { value: 'flat' }, 'Flat pattern'));
-    const add = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), 'Add view');
+    const addSel = h('select', { class: 'input', 'aria-label': $t('View to add') }) as HTMLSelectElement;
+    for (const k of Object.keys(VIEW_LABELS) as DrawingViewKind[]) addSel.append(h('option', { value: k }, $data(VIEW_LABELS[k])));
+    if (isSheetMetal(this.app)) addSel.append(h('option', { value: 'flat' }, $t('Flat pattern')));
+    const add = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), $t('Add view'));
     add.addEventListener('click', () => (addSel.value === 'flat' ? void ws.addFlatView() : ws.addView(addSel.value as DrawingViewKind)));
     const field = (label: string, value: string, set: (v: string) => void) => {
       const input = h('input', { class: 'input', value, 'aria-label': label }) as HTMLInputElement;
@@ -1673,14 +1674,14 @@ export class DrawingPanel extends PropertyPanel {
     const tool = this.toolSection();
     if (tool) out.push(tool);
     out.push(
-      section('Sheet', [
+      section($t('Sheet'), [
         sheet,
-        checkbox('Landscape', d.landscape, (v) => ws.updateFromPanel((x) => { const was = sheetDims(x); x.landscape = v; ws.keepOnSheet(x, was); }, 'Sheet orientation')),
+        checkbox($t('Landscape'), d.landscape, (v) => ws.updateFromPanel((x) => { const was = sheetDims(x); x.landscape = v; ws.keepOnSheet(x, was); }, $t('Sheet orientation'))),
         scale,
-        selectField('Projection angle', d.projection ?? 'third', [{ value: 'third', label: 'Third angle (ASME)' }, { value: 'first', label: 'First angle (ISO)' }], (v) => ws.updateFromPanel((x) => ws.setProjection(x, v), 'Projection angle')),
-        h('button', { class: 'btn small', type: 'button', onclick: () => void ws.arrange() }, icon('reset', 14), 'Arrange standard views'),
+        selectField($t('Projection angle'), d.projection ?? 'third', [{ value: 'third', label: $t('Third angle (ASME)') }, { value: 'first', label: $t('First angle (ISO)') }], (v) => ws.updateFromPanel((x) => ws.setProjection(x, v), $t('Projection angle'))),
+        h('button', { class: 'btn small', type: 'button', onclick: () => void ws.arrange() }, icon('reset', 14), $t('Arrange standard views')),
       ]),
-      section('Views', [
+      section($t('Views'), [
         views, h('div', { class: 'row' }, h('div', { class: 'grow' }, addSel), add),
         h('div', { class: 'row wrap drw-tools' }, toolButton('projected', 'drawingProjected'), toolButton('section', 'drawingSection'), toolButton('detail', 'drawingDetail'), toolButton('auxiliary', 'drawingAuxiliary')),
       ]),
@@ -1691,14 +1692,14 @@ export class DrawingPanel extends PropertyPanel {
     const anno = ws.selectedAnno ? d.annotations?.find((a) => a.id === ws.selectedAnno) : undefined;
     if (anno) out.push(this.annotationSection(anno));
     out.push(
-      section('Title Block', [
-        field('Title', d.title || this.app.store.doc.name, (v) => ws.updateFromPanel((x) => { x.title = v; }, 'Title')),
-        field('Drawn by', d.drawnBy, (v) => ws.updateFromPanel((x) => { x.drawnBy = v; }, 'Drawn by')),
-        field('Notes', d.notes, (v) => ws.updateFromPanel((x) => { x.notes = v; }, 'Notes')),
-        field('Revision', d.revision ?? '', (v) => ws.updateFromPanel((x) => { x.revision = v; }, 'Revision')),
-        checkbox('Full title block (projection symbol, revision, sheet number)', d.titleBlock === 'full', (v) => ws.updateFromPanel((x) => { x.titleBlock = v ? 'full' : 'basic'; }, 'Title block')),
+      section($t('Title Block'), [
+        field($t('Title'), d.title || this.app.store.doc.name, (v) => ws.updateFromPanel((x) => { x.title = v; }, $t('Title'))),
+        field($t('Drawn by'), d.drawnBy, (v) => ws.updateFromPanel((x) => { x.drawnBy = v; }, $t('Drawn by'))),
+        field($t('Notes'), d.notes, (v) => ws.updateFromPanel((x) => { x.notes = v; }, $t('Notes'))),
+        field($t('Revision'), d.revision ?? '', (v) => ws.updateFromPanel((x) => { x.revision = v; }, $t('Revision'))),
+        checkbox($t('Full title block (projection symbol, revision, sheet number)'), d.titleBlock === 'full', (v) => ws.updateFromPanel((x) => { x.titleBlock = v ? 'full' : 'basic'; }, $t('Title block'))),
       ]),
-      section('Export', [
+      section($t('Export'), [
         h('div', { class: 'row' },
           h('button', { class: 'btn small', type: 'button', onclick: () => void ws.exportPdf() }, icon('download', 14), 'PDF'),
           h('button', { class: 'btn small', type: 'button', onclick: () => void ws.exportSvg() }, icon('download', 14), 'SVG'),
@@ -1714,9 +1715,9 @@ export class DrawingPanel extends PropertyPanel {
     const t = ws.tool;
     if (!t) return null;
     const parts: HTMLElement[] = [h('div', { class: 'pm-msg info', role: 'status' }, ws.toolPrompt())];
-    if (t.kind === 'section') parts.push(segmented('Cutting line', t.orient, [{ value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }, { value: 'aligned', label: 'Aligned' }], (v) => ws.setToolOption({ orient: v })));
-    if (t.kind === 'note') parts.push(checkbox('With a leader arrow', t.leader, (v) => ws.setToolOption({ leader: v })));
-    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.cancelTool() }, icon('close', 14), 'Cancel command'));
+    if (t.kind === 'section') parts.push(segmented($t('Cutting line'), t.orient, [{ value: 'horizontal', label: $t('Horizontal') }, { value: 'vertical', label: $t('Vertical') }, { value: 'aligned', label: $t('Aligned') }], (v) => ws.setToolOption({ orient: v })));
+    if (t.kind === 'note') parts.push(checkbox($t('With a leader arrow'), t.leader, (v) => ws.setToolOption({ leader: v })));
+    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.cancelTool() }, icon('close', 14), $t('Cancel command')));
     return section(TOOL_LABELS[t.kind], parts);
   }
 
@@ -1725,53 +1726,53 @@ export class DrawingPanel extends PropertyPanel {
     const set = (label: string, fn: (x: DrawingView) => void) => ws.updateFromPanel((dd) => { const x = dd.views.find((q) => q.id === v.id); if (x) fn(x); }, label);
     const type = v.type ?? 'model';
     const parts: HTMLElement[] = [];
-    const label = h('input', { class: 'input', value: v.label ?? '', 'aria-label': type === 'section' || type === 'detail' || type === 'auxiliary' ? 'View letter' : 'View caption' }) as HTMLInputElement;
-    label.addEventListener('change', () => set('View label', (x) => { const s = label.value.trim(); if (s) x.label = s; else if (type === 'model' || type === 'projected') delete x.label; }));
-    parts.push(h('div', {}, h('div', { class: 'field-label' }, type === 'model' || type === 'projected' ? 'Caption (empty: the view’s name)' : 'Letter'), label));
+    const label = h('input', { class: 'input', value: v.label ?? '', 'aria-label': type === 'section' || type === 'detail' || type === 'auxiliary' ? $t('View letter') : $t('View caption') }) as HTMLInputElement;
+    label.addEventListener('change', () => set($t('View label'), (x) => { const s = label.value.trim(); if (s) x.label = s; else if (type === 'model' || type === 'projected') delete x.label; }));
+    parts.push(h('div', {}, h('div', { class: 'field-label' }, type === 'model' || type === 'projected' ? $t('Caption (empty: the view’s name)') : $t('Letter')), label));
     if (type === 'model' && v.source && (v.source === ASSEMBLY_SOURCE || v.source === EXPLODED_SOURCE) && this.app.assembly?.doc.explode.length) {
-      parts.push(checkbox('Exploded (the assembly’s exploded view steps)', v.source === EXPLODED_SOURCE, (val) => set('Exploded view', (x) => { x.source = val ? EXPLODED_SOURCE : ASSEMBLY_SOURCE; })));
+      parts.push(checkbox($t('Exploded (the assembly’s exploded view steps)'), v.source === EXPLODED_SOURCE, (val) => set($t('Exploded view'), (x) => { x.source = val ? EXPLODED_SOURCE : ASSEMBLY_SOURCE; })));
     }
     if (type === 'model' || type === 'detail' || type === 'flat') {
       const own = v.scale;
-      const opts = [{ value: '', label: type === 'detail' ? 'Twice the parent’s' : `Sheet scale (${scaleLabel(d.scale)})` }, ...STANDARD_SCALES.map((s) => ({ value: String(s), label: scaleLabel(s) }))];
+      const opts = [{ value: '', label: type === 'detail' ? $t('Twice the parent’s') : $t('Sheet scale ({0})', scaleLabel(d.scale)) }, ...STANDARD_SCALES.map((s) => ({ value: String(s), label: scaleLabel(s) }))];
       if (own !== undefined && !STANDARD_SCALES.includes(own)) opts.push({ value: String(own), label: scaleLabel(own) });
-      parts.push(selectField('View scale', own === undefined ? '' : String(own), opts, (val) => set('View scale', (x) => { if (val) x.scale = Number(val); else delete x.scale; })));
+      parts.push(selectField($t('View scale'), own === undefined ? '' : String(own), opts, (val) => set($t('View scale'), (x) => { if (val) x.scale = Number(val); else delete x.scale; })));
     }
     // A flat pattern has neither hidden lines nor tangent edges.
     if (type !== 'flat') {
       parts.push(
-        checkbox('Show hidden lines', v.hidden, (val) => set('Hidden lines', (x) => { x.hidden = val; })),
-        checkbox('Show tangent edges', v.tangent !== false, (val) => set('Tangent edges', (x) => { if (val) delete x.tangent; else x.tangent = false; })),
+        checkbox($t('Show hidden lines'), v.hidden, (val) => set($t('Hidden lines'), (x) => { x.hidden = val; })),
+        checkbox($t('Show tangent edges'), v.tangent !== false, (val) => set($t('Tangent edges'), (x) => { if (val) delete x.tangent; else x.tangent = false; })),
       );
     }
-    parts.push(checkbox('Center marks and hole centerlines', !!v.centerMarks, (val) => set('Center marks', (x) => { x.centerMarks = val; })));
-    if (type !== 'detail') parts.push(checkbox('Overall dimensions', v.dims, (val) => set('Dimensions', (x) => { x.dims = val; })));
+    parts.push(checkbox($t('Center marks and hole centerlines'), !!v.centerMarks, (val) => set($t('Center marks'), (x) => { x.centerMarks = val; })));
+    if (type !== 'detail') parts.push(checkbox($t('Overall dimensions'), v.dims, (val) => set($t('Dimensions'), (x) => { x.dims = val; })));
     const deps = dependents(d, v.id);
-    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.deleteView(v.id) }, icon('trash', 14), deps.length ? `Delete view and ${deps.length} made from it` : 'Delete view'));
-    return section(`View: ${viewName(d, v)}`, parts);
+    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.deleteView(v.id) }, icon('trash', 14), deps.length ? $t('Delete view and {0} made from it', deps.length) : $t('Delete view')));
+    return section($t('View: {0}', viewName(d, v)), parts);
   }
 
   private annotationsSection(d: DrawingDoc): HTMLElement {
     const ws = this.ws;
     const list = h('div', { class: 'drw-anno-list' });
-    const names: Record<DrawingAnnotation['type'], string> = { dimension: 'Dimension', note: 'Note', centerMark: 'Center mark', centerline: 'Centerline', holeCallout: 'Hole callout', balloon: 'Balloon', bom: 'Bill of materials', cutList: 'Cut list' };
+    const names: Record<DrawingAnnotation['type'], string> = { dimension: $t('Dimension'), note: $t('Note'), centerMark: $t('Center mark'), centerline: $t('Centerline'), holeCallout: $t('Hole callout'), balloon: $t('Balloon'), bom: $t('Bill of materials'), cutList: $t('Cut list') };
     for (const a of d.annotations ?? []) {
       const dangling = ws.dangling(a);
       const item = a.type === 'balloon' ? a.item ?? (a.view && ws.viewSource(a.view) ? ws.itemOf(ws.viewSource(a.view)!, a.ref.edge) : null) : null;
-      const text = a.type === 'balloon' ? `Balloon ${item ?? '?'}` : a.type === 'note' ? `Note: ${a.text.split('\n')[0]}` : a.type === 'dimension' ? `${{ horizontal: 'Horizontal', vertical: 'Vertical', aligned: 'Aligned', radius: 'Radius', diameter: 'Diameter', angle: 'Angle' }[a.kind]} dimension` : names[a.type];
-      const name = h('button', { class: 'grow', type: 'button', 'aria-pressed': String(ws.selectedAnno === a.id), style: { background: 'none', border: '0', padding: '0', textAlign: 'left' } }, text, dangling ? h('span', { class: 'drw-missing' }, ' (geometry missing)') : null);
+      const text = a.type === 'balloon' ? $t('Balloon {0}', item ?? '?') : a.type === 'note' ? $t('Note: {0}', a.text.split('\n')[0]) : a.type === 'dimension' ? $t('{0} dimension', { horizontal: $t('Horizontal'), vertical: $t('Vertical'), aligned: $t('Aligned'), radius: $t('Radius'), diameter: $t('Diameter'), angle: $t('Angle') }[a.kind]) : names[a.type];
+      const name = h('button', { class: 'grow', type: 'button', 'aria-pressed': String(ws.selectedAnno === a.id), style: { background: 'none', border: '0', padding: '0', textAlign: 'left' } }, text, dangling ? h('span', { class: 'drw-missing' }, $t(' (geometry missing)')) : null);
       name.addEventListener('click', () => ws.selectAnno(a.id));
-      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Delete ${text}` }, icon('trash', 14));
+      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('Delete {0}', text) }, icon('trash', 14));
       del.addEventListener('click', () => ws.deleteAnno(a.id));
       list.append(h('div', { class: `rel-btn${ws.selectedAnno === a.id ? ' on' : ''}`, style: { cursor: 'default' } }, name, del));
     }
     const tool = (kind: DrawingToolKind, ic: string) => h('button', { class: 'btn small', type: 'button', 'aria-pressed': String(ws.tool?.kind === kind), onclick: () => ws.startTool(kind) }, icon(ic, 14), TOOL_LABELS[kind]);
-    return section('Annotations', [
-      (d.annotations ?? []).length ? list : h('div', { class: 'field-label' }, 'No annotations yet.'),
+    return section($t('Annotations'), [
+      (d.annotations ?? []).length ? list : h('div', { class: 'field-label' }, $t('No annotations yet.')),
       h('div', { class: 'row wrap drw-tools' }, tool('dimension', 'smartDimension'), tool('centerMark', 'drawingCenterMark'), tool('centerline', 'centerline'), tool('note', 'text'), tool('holeCallout', 'drawingHoleCallout'),
         ...(this.app.assembly || this.app.weldments.length ? [tool('balloon', 'balloon')] : []),
-        ...(this.app.assembly ? [tool('autoBalloon', 'autoBalloon'), h('button', { class: 'btn small', type: 'button', onclick: () => ws.addTable('bom') }, icon('bom', 14), 'Bill of Materials')] : []),
-        ...(!this.app.assembly && this.app.weldments.length ? [h('button', { class: 'btn small', type: 'button', onclick: () => ws.addTable('cutList') }, icon('cutList', 14), 'Cut List')] : [])),
+        ...(this.app.assembly ? [tool('autoBalloon', 'autoBalloon'), h('button', { class: 'btn small', type: 'button', onclick: () => ws.addTable('bom') }, icon('bom', 14), $t('Bill of Materials'))] : []),
+        ...(!this.app.assembly && this.app.weldments.length ? [h('button', { class: 'btn small', type: 'button', onclick: () => ws.addTable('cutList') }, icon('cutList', 14), $t('Cut List'))] : [])),
     ]);
   }
 
@@ -1780,45 +1781,45 @@ export class DrawingPanel extends PropertyPanel {
     const set = (label: string, fn: (x: DrawingAnnotation) => void) => ws.updateFromPanel((dd) => { const x = dd.annotations?.find((q) => q.id === a.id); if (x) fn(x); }, label);
     const parts: HTMLElement[] = [];
     if (a.type === 'note') {
-      const ta = h('textarea', { class: 'input', rows: '3', 'aria-label': 'Note text' }) as HTMLTextAreaElement;
+      const ta = h('textarea', { class: 'input', rows: '3', 'aria-label': $t('Note text') }) as HTMLTextAreaElement;
       ta.value = a.text;
-      ta.addEventListener('change', () => set('Note text', (x) => { if (x.type === 'note') x.text = ta.value; }));
-      parts.push(h('div', {}, h('div', { class: 'field-label' }, 'Text'), ta));
-      parts.push(selectField('Text height', String(a.size ?? 3.5), ['2.5', '3.5', '5', '7'].map((s) => ({ value: s, label: `${s} mm` })), (v) => set('Note size', (x) => { if (x.type === 'note') x.size = Number(v); })));
+      ta.addEventListener('change', () => set($t('Note text'), (x) => { if (x.type === 'note') x.text = ta.value; }));
+      parts.push(h('div', {}, h('div', { class: 'field-label' }, $t('Text')), ta));
+      parts.push(selectField($t('Text height'), String(a.size ?? 3.5), ['2.5', '3.5', '5', '7'].map((s) => ({ value: s, label: `${s} mm` })), (v) => set($t('Note size'), (x) => { if (x.type === 'note') x.size = Number(v); })));
     }
     if (a.type === 'dimension') {
       const doc = this.app.store.doc;
-      parts.push(selectField('Decimals', a.decimals === undefined ? '' : String(a.decimals), [{ value: '', label: `Document (${doc.decimals})` }, ...[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))], (v) => set('Decimals', (x) => { if (x.type === 'dimension') { if (v === '') delete x.decimals; else x.decimals = Number(v); } })));
-      const pre = h('input', { class: 'input', value: a.prefix ?? '', 'aria-label': 'Text before the value' }) as HTMLInputElement;
-      pre.addEventListener('change', () => set('Dimension prefix', (x) => { if (x.type === 'dimension') { if (pre.value) x.prefix = pre.value; else delete x.prefix; } }));
-      parts.push(h('div', {}, h('div', { class: 'field-label' }, 'Text before the value (e.g. 2X)'), pre));
-      if (ws.dangling(a)) parts.push(h('div', { class: 'pm-msg warn', role: 'status' }, 'The model edge this dimension measured is gone. Delete it and dimension the new geometry.'));
+      parts.push(selectField($t('Decimals'), a.decimals === undefined ? '' : String(a.decimals), [{ value: '', label: $t('Document ({0})', doc.decimals) }, ...[0, 1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) }))], (v) => set($t('Decimals'), (x) => { if (x.type === 'dimension') { if (v === '') delete x.decimals; else x.decimals = Number(v); } })));
+      const pre = h('input', { class: 'input', value: a.prefix ?? '', 'aria-label': $t('Text before the value') }) as HTMLInputElement;
+      pre.addEventListener('change', () => set($t('Dimension prefix'), (x) => { if (x.type === 'dimension') { if (pre.value) x.prefix = pre.value; else delete x.prefix; } }));
+      parts.push(h('div', {}, h('div', { class: 'field-label' }, $t('Text before the value (e.g. 2X)')), pre));
+      if (ws.dangling(a)) parts.push(h('div', { class: 'pm-msg warn', role: 'status' }, $t('The model edge this dimension measured is gone. Delete it and dimension the new geometry.')));
     }
-    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.deleteAnno(a.id) }, icon('trash', 14), 'Delete annotation'));
-    return section('Selected annotation', parts);
+    parts.push(h('button', { class: 'btn small', type: 'button', onclick: () => ws.deleteAnno(a.id) }, icon('trash', 14), $t('Delete annotation')));
+    return section($t('Selected annotation'), parts);
   }
 
   private viewRow(d: DrawingDoc, v: DrawingView): HTMLElement {
     const ws = this.ws;
     const vn = viewName(d, v);
-    const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Delete ${vn} view` }, icon('trash', 14));
+    const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('Delete {0} view', vn) }, icon('trash', 14));
     del.addEventListener('click', () => ws.deleteView(v.id));
     const flat = v.type === 'flat';
-    const hidden = h('input', { type: 'checkbox', 'aria-label': `Hidden lines in ${vn} view`, ...(flat ? { disabled: true } : {}) }) as HTMLInputElement;
+    const hidden = h('input', { type: 'checkbox', 'aria-label': $t('Hidden lines in {0} view', vn), ...(flat ? { disabled: true } : {}) }) as HTMLInputElement;
     hidden.checked = v.hidden && !flat;
-    hidden.addEventListener('change', () => ws.updateFromPanel((dd) => { const x = dd.views.find((q) => q.id === v.id); if (x) x.hidden = hidden.checked; }, 'Hidden lines'));
-    const dims = h('input', { type: 'checkbox', 'aria-label': `Dimensions in ${vn} view` }) as HTMLInputElement;
+    hidden.addEventListener('change', () => ws.updateFromPanel((dd) => { const x = dd.views.find((q) => q.id === v.id); if (x) x.hidden = hidden.checked; }, $t('Hidden lines')));
+    const dims = h('input', { type: 'checkbox', 'aria-label': $t('Dimensions in {0} view', vn) }) as HTMLInputElement;
     dims.checked = v.dims;
-    dims.addEventListener('change', () => ws.updateFromPanel((dd) => { const x = dd.views.find((q) => q.id === v.id); if (x) x.dims = dims.checked; }, 'Dimensions'));
+    dims.addEventListener('change', () => ws.updateFromPanel((dd) => { const x = dd.views.find((q) => q.id === v.id); if (x) x.dims = dims.checked; }, $t('Dimensions')));
     const name = h('button', {
-      class: 'grow', type: 'button', 'aria-pressed': String(ws.selected === v.id), title: 'Select the view; arrow keys then move it',
+      class: 'grow', type: 'button', 'aria-pressed': String(ws.selected === v.id), title: $t('Select the view; arrow keys then move it'),
       style: { background: 'none', border: '0', padding: '0', textAlign: 'left' },
     }, vn);
     name.addEventListener('click', () => ws.select(v.id));
     const row = h('div', { class: `rel-btn${ws.selected === v.id ? ' on' : ''}`, style: { cursor: 'default' } },
       name,
-      h('label', { class: 'check', title: flat ? 'A flat pattern has no hidden lines' : 'Hidden lines' }, hidden, h('span', { class: 'field-label' }, 'Hidden')),
-      h('label', { class: 'check', title: 'Overall dimensions' }, dims, h('span', { class: 'field-label' }, 'Dims')),
+      h('label', { class: 'check', title: flat ? $t('A flat pattern has no hidden lines') : $t('Hidden lines') }, hidden, h('span', { class: 'field-label' }, $t('Hidden'))),
+      h('label', { class: 'check', title: $t('Overall dimensions') }, dims, h('span', { class: 'field-label' }, $t('Dims'))),
       del);
     return row;
   }

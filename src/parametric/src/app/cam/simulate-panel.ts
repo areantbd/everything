@@ -3,6 +3,7 @@
 // machining time and what went wrong (gouges, rapid moves through stock,
 // material above the flutes).
 
+import { $data, $t } from '../../i18n';
 import type { SimResult } from '../../cam/simulate';
 import { type MachineFrame, toModel } from '../../cam/frame';
 import { NO_CONTACT } from '../../cam/dropcutter';
@@ -129,15 +130,15 @@ export function toolMesh(tool: CamTool, f: MachineFrame, x: number, y: number, z
 }
 
 export class SimulationPanel extends CamPanel {
-  title = 'Simulation';
+  title = $t('Simulation');
   icon = 'camSimulate';
   confirm = false;
-  closeLabel = 'Exit Simulation';
-  helpText = 'The stock cut by each operation of the setup in turn. Green is finished, amber still has material over the part, red is cut into the part.';
+  closeLabel = $t('Exit Simulation');
+  helpText = $t('The stock cut by each operation of the setup in turn. Green is finished, amber still has material over the part, red is cut into the part.');
   private res: SimResult | null = null;
   private error: string | null = null;
   private progress = 0;
-  private phase = 'Generating toolpaths...';
+  private phase = $t('Generating toolpaths...');
   private t = 0;
   private playing = false;
   private speed = 0;
@@ -177,7 +178,7 @@ export class SimulationPanel extends CamPanel {
     this.res = null;
     this.error = null;
     this.progress = 0;
-    this.phase = 'Generating toolpaths...';
+    this.phase = $t('Generating toolpaths...');
     this.tools = [];
     this.names = [];
     this.shownSnap = -1;
@@ -207,9 +208,9 @@ export class SimulationPanel extends CamPanel {
       this.tools.push(tool);
       this.names.push(o.name);
     }
-    if (!steps.length) { this.error = setup.ops.length ? 'No operation of the setup has a toolpath to simulate.' : 'The setup has no operations yet.'; this.app.refreshPanel(); return; }
-    if (skipped.length) this.setMessage('warn', `Not simulated (no toolpath): ${skipped.join(', ')}`);
-    this.phase = 'Simulating...';
+    if (!steps.length) { this.error = setup.ops.length ? $t('No operation of the setup has a toolpath to simulate.') : $t('The setup has no operations yet.'); this.app.refreshPanel(); return; }
+    if (skipped.length) this.setMessage('warn', $t('Not simulated (no toolpath): {0}', skipped.join(', ')));
+    this.phase = $t('Simulating...');
     this.app.refreshPanel();
     try {
       const res = await ws.simulate(setup, { steps, rapidFeed: cam.post.rapidFeed }, (v) => {
@@ -226,7 +227,7 @@ export class SimulationPanel extends CamPanel {
       this.app.refreshPanel();
     } catch (e) {
       if (this.disposed || run !== this.runs || e instanceof CamCancelled) return;
-      this.error = (e as Error).message;
+      this.error = $data((e as Error).message);
       this.app.refreshPanel();
     }
   }
@@ -278,7 +279,7 @@ export class SimulationPanel extends CamPanel {
     if (on && this.t >= this.res.time - 1e-9) this.t = 0;
     if (this.playBtn) {
       // The label tells the state (a pressed "Pause" toggle read as paused).
-      this.playBtn.replaceChildren(icon(on ? 'pause' : 'play', 16), on ? 'Pause' : 'Play');
+      this.playBtn.replaceChildren(icon(on ? 'pause' : 'play', 16), on ? $t('Pause') : $t('Play'));
     }
     cancelAnimationFrame(this.raf);
     if (!on) return;
@@ -298,51 +299,51 @@ export class SimulationPanel extends CamPanel {
   render(): HTMLElement[] {
     const res = this.res;
     const ctx = this.app.unitContext();
-    if (this.error) return [section('Simulation', [h('p', { class: 'pm-msg error', role: 'alert' }, this.error)])];
+    if (this.error) return [section($t('Simulation'), [h('p', { class: 'pm-msg error', role: 'alert' }, this.error)])];
     if (!res) {
-      const bar = h('progress', { max: '1', value: String(this.progress), 'aria-label': 'Simulation progress' });
-      return [section('Simulation', [h('p', { class: 'field-label', role: 'status' }, this.phase), bar])];
+      const bar = h('progress', { max: '1', value: String(this.progress), 'aria-label': $t('Simulation progress') });
+      return [section($t('Simulation'), [h('p', { class: 'field-label', role: 'status' }, this.phase), bar])];
     }
-    const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: String(Math.round((this.t / Math.max(res.time, 1e-9)) * 1000)), 'aria-label': 'Program position', class: 'cam-slider' }) as HTMLInputElement;
+    const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: String(Math.round((this.t / Math.max(res.time, 1e-9)) * 1000)), 'aria-label': $t('Program position'), class: 'cam-slider' }) as HTMLInputElement;
     slider.addEventListener('input', () => { this.play(false); this.t = (Number(slider.value) / 1000) * res.time; this.showAt(this.t); });
     this.slider = slider;
     this.clock = h('div', { class: 'field-label cam-clock', 'aria-live': 'off' });
-    const play = h('button', { class: 'btn small', type: 'button' }, icon(this.playing ? 'pause' : 'play', 16), this.playing ? 'Pause' : 'Play') as HTMLButtonElement;
+    const play = h('button', { class: 'btn small', type: 'button' }, icon(this.playing ? 'pause' : 'play', 16), this.playing ? $t('Pause') : $t('Play')) as HTMLButtonElement;
     play.addEventListener('click', () => this.play(!this.playing));
     this.playBtn = play;
     const auto = String(Math.max(1, Math.round(res.time / 20)));
     // A preset equal to the whole-program speed would be a second selected option.
     const speeds = [1, 5, 20, 100, 500].filter((x) => String(x) !== auto).map((x) => ({ value: String(x), label: `${x}×` }));
-    const speed = h('select', { class: 'input', 'aria-label': 'Playback speed' }) as HTMLSelectElement;
-    for (const o of [{ value: auto, label: 'Whole program in 20 s' }, ...speeds]) speed.append(h('option', { value: o.value, selected: Number(o.value) === Math.round(this.speed) }, o.label));
+    const speed = h('select', { class: 'input', 'aria-label': $t('Playback speed') }) as HTMLSelectElement;
+    for (const o of [{ value: auto, label: $t('Whole program in 20 s') }, ...speeds]) speed.append(h('option', { value: o.value, selected: Number(o.value) === Math.round(this.speed) }, o.label));
     speed.addEventListener('change', () => { this.speed = Number(speed.value); });
-    const toStart = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'To the start', onclick: () => { this.play(false); this.t = 0; this.showAt(0); } }, icon('upToLine', 16));
-    const toEnd = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'To the end', onclick: () => { this.play(false); this.t = res.time; this.showAt(res.time); } }, icon('downToLine', 16));
+    const toStart = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('To the start'), onclick: () => { this.play(false); this.t = 0; this.showAt(0); } }, icon('upToLine', 16));
+    const toEnd = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('To the end'), onclick: () => { this.play(false); this.t = res.time; this.showAt(res.time); } }, icon('downToLine', 16));
     const rapid = res.rapidCuts.reduce((a, b) => a + b, 0), shank = res.shankHits.reduce((a, b) => a + b, 0);
     const problems: HTMLElement[] = [];
-    if (res.gouges) problems.push(h('p', { class: 'pm-msg error', role: 'alert' }, `The tool cuts into the part (up to ${fmt(res.maxGouge, 'length', ctx)} deep). Shown in red.`));
-    res.rapidCuts.forEach((n, i) => { if (n) problems.push(h('p', { class: 'pm-msg error', role: 'alert' }, `${this.names[i]}: ${n} rapid move${n === 1 ? '' : 's'} through the stock.`)); });
-    res.shankHits.forEach((n, i) => { if (n) problems.push(h('p', { class: 'pm-msg warn', role: 'note' }, `${this.names[i]}: material reaches above the flutes (${n} move${n === 1 ? '' : 's'}). Use a tool with longer flutes or cut in more steps.`)); });
-    if (!res.gouges && !rapid && !shank) problems.push(h('p', { class: 'pm-msg info', role: 'status' }, 'No collisions: no gouges, no rapid moves through the stock.'));
+    if (res.gouges) problems.push(h('p', { class: 'pm-msg error', role: 'alert' }, $t('The tool cuts into the part (up to {0} deep). Shown in red.', fmt(res.maxGouge, 'length', ctx))));
+    res.rapidCuts.forEach((n, i) => { if (n) problems.push(h('p', { class: 'pm-msg error', role: 'alert' }, $t('{0}: {1} rapid move{2} through the stock.', this.names[i], n, n === 1 ? '' : 's'))); });
+    res.shankHits.forEach((n, i) => { if (n) problems.push(h('p', { class: 'pm-msg warn', role: 'note' }, $t('{0}: material reaches above the flutes ({1} move{2}). Use a tool with longer flutes or cut in more steps.', this.names[i], n, n === 1 ? '' : 's'))); });
+    if (!res.gouges && !rapid && !shank) problems.push(h('p', { class: 'pm-msg info', role: 'status' }, $t('No collisions: no gouges, no rapid moves through the stock.')));
     const u = ctx;
     const legend = h('div', { class: 'cam-legend' },
-      ...[[DONE, 'Finished'], [LEFT, 'Material left'], [STOCK, 'Stock'], [GOUGE, 'Gouge']].map(([c, l]) => h('span', {}, h('i', { style: { background: `rgb(${(c as number[]).join(',')})` } }), l as string)));
+      ...[[DONE, $t('Finished')], [LEFT, $t('Material left')], [STOCK, $t('Stock')], [GOUGE, $t('Gouge')]].map(([c, l]) => h('span', {}, h('i', { style: { background: `rgb(${(c as number[]).join(',')})` } }), l as string)));
     queueMicrotask(() => this.showAt(this.t));
     return [
-      section('Playback', [
+      section($t('Playback'), [
         h('div', { class: 'row cam-play' }, toStart, play, toEnd),
         slider, this.clock,
-        h('label', { class: 'field-label' }, 'Speed'), speed,
-        checkbox('Show the part', this.showPart, (v) => { this.showPart = v; this.hideModel(!v); }),
-        checkbox('Show the toolpaths', !this.ws.hidePaths, (v) => { this.ws.hidePaths = !v; this.ws.redraw(); }),
+        h('label', { class: 'field-label' }, $t('Speed')), speed,
+        checkbox($t('Show the part'), this.showPart, (v) => { this.showPart = v; this.hideModel(!v); }),
+        checkbox($t('Show the toolpaths'), !this.ws.hidePaths, (v) => { this.ws.hidePaths = !v; this.ws.redraw(); }),
         legend,
       ], { icon: 'camSimulate' }),
-      section('Results', [
+      section($t('Results'), [
         ...problems,
         h('table', { class: 'table cam-stats' }, h('tbody', {},
-          h('tr', {}, h('th', {}, 'Machining time'), h('td', { class: 'num' }, formatTime(res.time))),
-          h('tr', {}, h('th', {}, 'Material removed'), h('td', { class: 'num' }, `${formatVolume(res.removed, u.units)}`)),
-          h('tr', {}, h('th', {}, 'Most left over the part'), h('td', { class: 'num' }, res.maxRemaining > 0 ? fmt(res.maxRemaining, 'length', ctx) : '–')))),
+          h('tr', {}, h('th', {}, $t('Machining time')), h('td', { class: 'num' }, formatTime(res.time))),
+          h('tr', {}, h('th', {}, $t('Material removed')), h('td', { class: 'num' }, `${formatVolume(res.removed, u.units)}`)),
+          h('tr', {}, h('th', {}, $t('Most left over the part')), h('td', { class: 'num' }, res.maxRemaining > 0 ? fmt(res.maxRemaining, 'length', ctx) : '–')))),
       ]),
     ];
   }

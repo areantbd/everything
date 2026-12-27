@@ -4,6 +4,7 @@
 // loaded the first time a command needs them, so a part without a study
 // costs nothing more to open.
 
+import { $data, $t } from '../../i18n';
 import { FIXTURE_ICONS, FIXTURE_LABELS, LOAD_ICONS, type FixtureType, type FeaLoadType, type StaticStudy } from '../../model/fea';
 import type { FaceRef } from '../../model/types';
 import { addIcons } from '../../ui/icons';
@@ -48,8 +49,8 @@ export async function feaWorkspace(app: App): Promise<FeaWorkspace> {
 /** Runs fn with the workspace, loading it first; a failure to load or to start is told in a toast. */
 export function withWorkspace(app: App, fn: (ws: FeaWorkspace) => unknown) {
   void feaWorkspace(app).then(
-    (ws) => Promise.resolve().then(() => fn(ws)).catch((e) => toast({ kind: 'error', message: `The analysis could not start: ${(e as Error).message}` })),
-    () => toast({ kind: 'error', message: 'The analysis could not be loaded. Check your connection and try again.' }),
+    (ws) => Promise.resolve().then(() => fn(ws)).catch((e) => toast({ kind: 'error', message: $t('The analysis could not start: {0}', $data((e as Error).message)) })),
+    () => toast({ kind: 'error', message: $t('The analysis could not be loaded. Check your connection and try again.') }),
   );
 }
 
@@ -80,7 +81,7 @@ export function installFea(app: App, hooks: AppHooks) {
   };
   const hasStudy = () => partOnly() && !!app.store.doc.study;
   const fixture = (type: FixtureType, desc: string, keywords: string): Command => ({
-    id: `fea:${type}`, label: FIXTURE_LABELS[type], icon: FIXTURE_ICONS[type], description: desc, keywords: `fea analysis simulation fixture restraint support ${keywords}`,
+    id: `fea:${type}`, label: $data(FIXTURE_LABELS[type]), icon: FIXTURE_ICONS[type], description: desc, keywords: `fea analysis simulation fixture restraint support ${keywords}`,
     enabled: partOnly, run: withWs((ws) => ws.newFixture(type)),
   });
   const load = (type: FeaLoadType, label: string, desc: string, keywords: string): Command => ({
@@ -89,27 +90,27 @@ export function installFea(app: App, hooks: AppHooks) {
   });
   const commands: Command[] = [
     {
-      id: 'fea:study', label: 'Static Study', icon: 'feaStudy', keywords: 'fea finite element analysis stress simulation static linear',
-      description: 'Set up a linear static stress analysis of the part: material, fixtures, loads and mesh.', enabled: partOnly, run: withWs((ws) => ws.openStudy()),
+      id: 'fea:study', label: $t('Static Study'), icon: 'feaStudy', keywords: 'fea finite element analysis stress simulation static linear',
+      description: $t('Set up a linear static stress analysis of the part: material, fixtures, loads and mesh.'), enabled: partOnly, run: withWs((ws) => ws.openStudy()),
     },
-    fixture('fixed', 'Hold faces so they cannot move.', 'fixed clamp encastre'),
-    fixture('roller', 'Let faces slide along themselves but not move off them.', 'roller slider symmetry sliding'),
-    fixture('hinge', 'Let a cylindrical face (a pin hole) only turn about its axis.', 'hinge pin pivot bearing'),
-    load('force', 'Force', 'A total force on faces, normal to them or along a direction.', 'force newton push pull'),
-    load('pressure', 'Pressure', 'A pressure on faces, normal to them.', 'pressure psi pascal'),
-    load('gravity', 'Gravity', 'The part\'s own weight, from its material\'s density.', 'gravity weight self acceleration'),
-    { id: 'fea:mesh', label: 'Mesh', icon: 'feaMesh', keywords: 'fea mesh element size tetrahedra coarse fine', description: 'Set the element size and mesh the part.', enabled: hasStudy, run: withWs((ws) => ws.openMesh()) },
-    { id: 'fea:run', label: 'Run', icon: 'feaRun', keywords: 'fea solve run calculate analysis', description: 'Mesh the part and solve the study.', enabled: hasStudy, run: withWs((ws) => ws.run()) },
+    fixture('fixed', $t('Hold faces so they cannot move.'), 'fixed clamp encastre'),
+    fixture('roller', $t('Let faces slide along themselves but not move off them.'), 'roller slider symmetry sliding'),
+    fixture('hinge', $t('Let a cylindrical face (a pin hole) only turn about its axis.'), 'hinge pin pivot bearing'),
+    load('force', $t('Force'), $t('A total force on faces, normal to them or along a direction.'), 'force newton push pull'),
+    load('pressure', $t('Pressure'), $t('A pressure on faces, normal to them.'), 'pressure psi pascal'),
+    load('gravity', $t('Gravity'), $t('The part\'s own weight, from its material\'s density.'), 'gravity weight self acceleration'),
+    { id: 'fea:mesh', label: $t('Mesh'), icon: 'feaMesh', keywords: 'fea mesh element size tetrahedra coarse fine', description: $t('Set the element size and mesh the part.'), enabled: hasStudy, run: withWs((ws) => ws.openMesh()) },
+    { id: 'fea:run', label: $t('Run'), icon: 'feaRun', keywords: 'fea solve run calculate analysis', description: $t('Mesh the part and solve the study.'), enabled: hasStudy, run: withWs((ws) => ws.run()) },
     {
-      id: 'fea:results', label: 'Results', icon: 'feaResults', keywords: 'fea results stress displacement strain factor of safety plot von mises', description: 'Show the stress, displacement, strain and factor of safety plots.',
+      id: 'fea:results', label: $t('Results'), icon: 'feaResults', keywords: 'fea results stress displacement strain factor of safety plot von mises', description: $t('Show the stress, displacement, strain and factor of safety plots.'),
       enabled: hasStudy, run: withWs((ws) => ws.showResults()),
     },
-    { id: 'fea:report', label: 'Report', icon: 'feaReport', keywords: 'fea report export csv print summary', description: 'Export the results summary as a CSV file or a printable report.', enabled: hasStudy, run: withWs((ws) => ws.report()) },
+    { id: 'fea:report', label: $t('Report'), icon: 'feaReport', keywords: 'fea report export csv print summary', description: $t('Export the results summary as a CSV file or a printable report.'), enabled: hasStudy, run: withWs((ws) => ws.report()) },
   ];
   app.commands.register(...commands);
 
   const tab: RibbonTab = {
-    id: 'analysis', label: 'Analysis',
+    id: 'analysis', label: $t('Analysis'),
     groups: [
       [{ cmd: 'fea:study' }, { cmd: 'material' }],
       [{ cmd: 'fea:fixed' }, { stack: [{ cmd: 'fea:roller' }, { cmd: 'fea:hinge' }] }],
@@ -117,7 +118,7 @@ export function installFea(app: App, hooks: AppHooks) {
       [{ cmd: 'fea:mesh' }, { cmd: 'fea:run' }],
       [{ cmd: 'fea:results' }, { cmd: 'fea:report' }],
     ],
-    labels: ['Study', 'Fixtures', 'Loads', 'Solve', 'Results'],
+    labels: [$t('Study'), $t('Fixtures'), $t('Loads'), $t('Solve'), $t('Results')],
   };
   // After CAM, before Drafting.
   const at = hooks.ribbonTabs.findIndex((t) => t.id === 'drawing');
@@ -142,10 +143,10 @@ export function feaTreeRows(app: App, expanded: (key: string) => boolean): CamRo
     muted: state === 'busy' ? ` ${ws?.progressText() ?? 'running'}` : '',
     action: () => { if (app.ribbonTabId !== 'analysis') app.setRibbonTab('analysis'); },
     open: run((w) => w.openStudy()),
-    menu: (x, y) => app.openCommandMenu(['fea:run', 'fea:mesh', 'fea:results', 'fea:report', 'material'], x, y, 'Study menu'),
+    menu: (x, y) => app.openCommandMenu(['fea:run', 'fea:mesh', 'fea:results', 'fea:report', 'material'], x, y, $t('Study menu')),
   }];
   if (!open) return rows;
-  const missing = (faces: FaceRef[]) => (app.faces.length && faces.some((f) => faceIndexOf(app, f) < 0) ? { kind: 'error' as const, text: 'A face it uses is no longer in the part. Edit it and pick the faces again.' } : !faces.length ? { kind: 'error' as const, text: 'No faces picked' } : undefined);
+  const missing = (faces: FaceRef[]) => (app.faces.length && faces.some((f) => faceIndexOf(app, f) < 0) ? { kind: 'error' as const, text: $t('A face it uses is no longer in the part. Edit it and pick the faces again.') } : !faces.length ? { kind: 'error' as const, text: $t('No faces picked') } : undefined);
   for (const f of s.fixtures) {
     rows.push({
       key: `fea:${f.id}`, label: f.name, icon: FIXTURE_ICONS[f.type], depth: 2, selected: ws?.focus === f.id, suppressed: !!f.suppressed, badge: missing(f.faces),
@@ -160,15 +161,15 @@ export function feaTreeRows(app: App, expanded: (key: string) => boolean): CamRo
   }
   const mesh = ws?.meshText() ?? '';
   rows.push({
-    key: 'fea:mesh', label: 'Mesh', icon: 'feaMesh', depth: 2, muted: mesh ? ` ${mesh}` : ' (not meshed)', selected: false,
-    action: run((w) => w.openMesh()), open: run((w) => w.openMesh()), menu: (x, y) => app.openCommandMenu(['fea:mesh', 'fea:run'], x, y, 'Mesh menu'),
+    key: 'fea:mesh', label: $t('Mesh'), icon: 'feaMesh', depth: 2, muted: mesh ? ` ${mesh}` : $t(' (not meshed)'), selected: false,
+    action: run((w) => w.openMesh()), open: run((w) => w.openMesh()), menu: (x, y) => app.openCommandMenu(['fea:mesh', 'fea:run'], x, y, $t('Mesh menu')),
   });
   rows.push({
-    key: 'fea:results', label: 'Results', icon: 'feaResults', depth: 2, selected: false,
-    muted: state === 'none' ? ' (not run)' : state === 'busy' ? ' (running)' : '',
-    badge: state === 'stale' ? { kind: 'warn', text: 'Out of date: the part or the study changed since it was run. Run it again.' } : state === 'error' ? { kind: 'error', text: ws?.errorText() ?? 'The study could not be solved' } : undefined,
+    key: 'fea:results', label: $t('Results'), icon: 'feaResults', depth: 2, selected: false,
+    muted: state === 'none' ? $t(' (not run)') : state === 'busy' ? $t(' (running)') : '',
+    badge: state === 'stale' ? { kind: 'warn', text: $t('Out of date: the part or the study changed since it was run. Run it again.') } : state === 'error' ? { kind: 'error', text: ws?.errorText() ?? $t('The study could not be solved') } : undefined,
     // Shows the results panel (with Run when there are none): a click in the tree does not start a solve.
-    action: run((w) => void w.openResults()), open: run((w) => void w.openResults()), menu: (x, y) => app.openCommandMenu(['fea:results', 'fea:run', 'fea:report'], x, y, 'Results menu'),
+    action: run((w) => void w.openResults()), open: run((w) => void w.openResults()), menu: (x, y) => app.openCommandMenu(['fea:results', 'fea:run', 'fea:report'], x, y, $t('Results menu')),
   });
   return rows;
 }

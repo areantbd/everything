@@ -3,6 +3,7 @@
 // collapsible sections, unit-aware numeric fields with expression support,
 // selection boxes, checkboxes, selects and segmented buttons.
 
+import { $data, $t, $tc } from '../i18n';
 import type { BuildResult } from '../kernel/protocol';
 import type { ParamKind } from '../model/features';
 import type { Feature, Id, Param, UnitSystem } from '../model/types';
@@ -51,7 +52,7 @@ export abstract class PropertyPanel {
   confirm = true;
   helpText = '';
   /** Label and action of the single button shown when confirm is false. */
-  closeLabel = 'Close';
+  closeLabel = $t('Close');
   onCloseClick: (() => void) | null = null;
 
   abstract render(): HTMLElement[];
@@ -122,7 +123,7 @@ export abstract class PropertyPanel {
   checkFields(): boolean {
     const bad = [...this.el.querySelectorAll<HTMLInputElement>('.input[aria-invalid="true"]')].find((x) => x.getClientRects().length > 0);
     if (!bad) return true;
-    this.setMessage('error', `${bad.getAttribute('aria-label') ?? 'Value'}: ${bad.title || 'not a valid value'}`);
+    this.setMessage('error', `${bad.getAttribute('aria-label') ?? $t('Value')}: ${bad.title || $t('not a valid value')}`);
     bad.focus();
     return false;
   }
@@ -152,7 +153,7 @@ export function section(title: string, children: (HTMLElement | null)[], opts: {
   if (opts.checkbox) {
     // The checkbox sits beside the expand button, not inside it: a button
     // cannot contain another control.
-    const cb = h('input', { type: 'checkbox', 'aria-label': `Enable ${title}` }) as HTMLInputElement;
+    const cb = h('input', { type: 'checkbox', 'aria-label': $t('Enable {0}', title) }) as HTMLInputElement;
     cb.checked = opts.checkbox.checked;
     cb.addEventListener('change', () => {
       opts.checkbox!.onChange(cb.checked);
@@ -199,12 +200,12 @@ export function parseParam(text: string, kind: ParamKind, ctx: UnitContext, allo
       lookup: (n) => ctx.variables().get(n),
     });
     // A typed count of 2.5 is a slip to point out, not to round quietly (an equation's result is rounded).
-    if (whole && kind === 'count' && !isExpr && !Number.isInteger(num)) return { ok: false, error: 'Enter a whole number' };
+    if (whole && kind === 'count' && !isExpr && !Number.isInteger(num)) return { ok: false, error: $t('Enter a whole number') };
     const n = kind === 'count' ? Math.round(num) : num;
     if (isExpr && allowExpr) return { ok: true, value: t, num: n };
     return { ok: true, value: n, num: n };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, error: $data((e as Error).message) };
   }
 }
 
@@ -259,13 +260,13 @@ export function numberField(o: NumberFieldOptions): HTMLElement {
       input.classList.add('invalid');
       input.setAttribute('aria-invalid', 'true');
       // A tiny minimum stands for "more than zero" (1e-6 mm reads 3.937007874015748e-8 in inches).
-      input.title = o.min > 0 && o.min <= 1e-6 ? 'Must be greater than 0' : `Must be at least ${limitText(o.min)}`;
+      input.title = o.min > 0 && o.min <= 1e-6 ? $t('Must be greater than 0') : $t('Must be at least {0}', limitText(o.min));
       return;
     }
     if (o.max !== undefined && r.num > o.max) {
       input.classList.add('invalid');
       input.setAttribute('aria-invalid', 'true');
-      input.title = `Must be at most ${limitText(o.max)}`;
+      input.title = $t('Must be at most {0}', limitText(o.max));
       return;
     }
     input.classList.remove('invalid');
@@ -335,8 +336,8 @@ export function numberField(o: NumberFieldOptions): HTMLElement {
   const unit = o.icon && unitSuffix(o.kind, o.ctx);
   const unitEl = unit ? h('span', { class: 'unit', id: nextDomId('unit') }, unit) : null;
   if (unitEl) input.setAttribute('aria-describedby', unitEl.id);
-  const up = h('button', { type: 'button', tabindex: '-1', 'aria-label': `Increase ${o.label}`, onclick: () => step(1) }, icon('chevronUp', 12));
-  const down = h('button', { type: 'button', tabindex: '-1', 'aria-label': `Decrease ${o.label}`, onclick: () => step(-1) }, icon('chevronDown', 12));
+  const up = h('button', { type: 'button', tabindex: '-1', 'aria-label': $t('Increase {0}', o.label), onclick: () => step(1) }, icon('chevronUp', 12));
+  const down = h('button', { type: 'button', tabindex: '-1', 'aria-label': $t('Decrease {0}', o.label), onclick: () => step(-1) }, icon('chevronDown', 12));
   const spinBtns = h('div', { class: 'spin-btns' }, up, down);
   const syncLinked = () => {
     const on = linked();
@@ -344,7 +345,7 @@ export function numberField(o: NumberFieldOptions): HTMLElement {
       if (on) b.setAttribute('aria-disabled', 'true');
       else b.removeAttribute('aria-disabled');
     }
-    if (on) spinBtns.title = 'Driven by an equation: edit the equation to change the value';
+    if (on) spinBtns.title = $t('Driven by an equation: edit the equation to change the value');
     else spinBtns.removeAttribute('title');
   };
   syncLinked();
@@ -360,7 +361,7 @@ export function numberField(o: NumberFieldOptions): HTMLElement {
   }
   row.append(spin);
   const suffix = unitSuffix(o.kind, o.ctx);
-  const wrap = h('div', {}, o.icon ? null : h('div', { class: 'field-label', 'aria-hidden': 'true' }, `${o.label}${suffix ? ` (${suffix})` : ''}`), row);
+  const wrap = h('div', {}, o.icon ? null : h('div', { class: 'field-label', 'aria-hidden': 'true' }, `${o.label}${suffix ? ` (${$tc('unit', suffix)})` : ''}`), row);
   return wrap;
 }
 
@@ -490,11 +491,11 @@ export class SelectionBox {
   private draw() {
     this.list.textContent = '';
     if (!this.items.length) {
-      this.list.append(h('div', { class: 'empty' }, this.opts.placeholder ?? 'Select in the graphics area'));
+      this.list.append(h('div', { class: 'empty' }, this.opts.placeholder ?? $t('Select in the graphics area')));
       return;
     }
     this.items.forEach((it, i) => {
-      const rm = h('button', { class: 'icon-btn rm', type: 'button', 'aria-label': `Remove ${it.label}` }, icon('close', 14));
+      const rm = h('button', { class: 'icon-btn rm', type: 'button', 'aria-label': $t('Remove {0}', it.label) }, icon('close', 14));
       rm.addEventListener('click', (e) => {
         e.stopPropagation();
         const hadFocus = document.activeElement === rm;

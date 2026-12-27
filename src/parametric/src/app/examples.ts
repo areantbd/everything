@@ -1,5 +1,6 @@
 // Built-in example parts shown on the start screen.
 
+import { $t } from '../i18n';
 import { newDocument } from '../model/document';
 import type { Feature, PartDocument, SkConstraint, SkEntity, SketchFeature } from '../model/types';
 
@@ -14,7 +15,7 @@ const dim = (id: string, type: 'distance' | 'hdistance' | 'vdistance' | 'radius'
 
 /** L-shaped bracket with two holes and a fillet in the inside corner. */
 export function bracketExample(): PartDocument {
-  const doc = newDocument('Mounting Bracket');
+  const doc = newDocument($t('Mounting Bracket'));
   const s1: SketchFeature = {
     id: 's1', name: 'Sketch1', type: 'sketch', plane: { kind: 'base', plane: 'front' },
     entities: poly('b', [[0, 0], [60, 0], [60, 8], [8, 8], [8, 40], [0, 40]]),
@@ -51,7 +52,7 @@ export function bracketExample(): PartDocument {
 
 /** Revolved flange with a circular pattern of bolt holes. */
 export function flangeExample(): PartDocument {
-  const doc = newDocument('Pipe Flange');
+  const doc = newDocument($t('Pipe Flange'));
   const s1: SketchFeature = {
     id: 's1', name: 'Sketch1', type: 'sketch', plane: { kind: 'base', plane: 'front' },
     entities: [
@@ -96,6 +97,6 @@ export function flangeExample(): PartDocument {
 }
 
 export const EXAMPLES = [
-  { id: 'bracket', name: 'Mounting Bracket', description: 'Extrude, counterbored holes and a fillet', make: bracketExample },
-  { id: 'flange', name: 'Pipe Flange', description: 'Revolve, hole, circular pattern and chamfer', make: flangeExample },
+  { id: 'bracket', name: 'Mounting Bracket', description: $t('Extrude, counterbored holes and a fillet'), make: bracketExample },
+  { id: 'flange', name: 'Pipe Flange', description: $t('Revolve, hole, circular pattern and chamfer'), make: flangeExample },
 ];

@@ -4,6 +4,7 @@
 // part renderer, and lets components be dragged within what their mates
 // allow. The design tree, ribbon and panels of assemblies are set up here.
 
+import { $data, $t } from '../../i18n';
 import type { FaceInfo, FeatureStatus } from '../../kernel/protocol';
 import type { AsmPartBuild, AsmPartResult, InterferencePair } from '../../kernel/assembly';
 import { KernelRestartError } from '../../kernel/client';
@@ -123,7 +124,7 @@ export class AssemblyMode {
       const k = this.key(p);
       if (this.geoms.has(k)) continue;
       const { doc: pd, error } = this.parts.get(doc, p.id);
-      if (!pd) { this.partErrors.set(p.id, error ?? 'The part could not be read'); continue; }
+      if (!pd) { this.partErrors.set(p.id, error ?? $t('The part could not be read')); continue; }
       const st = new DocStore(pd);
       const res = st.resolve();
       const invalid = Object.fromEntries([...res.errors].filter(([id]) => st.feature(id)?.type !== 'sketch'));
@@ -131,14 +132,14 @@ export class AssemblyMode {
     }
     const t0 = performance.now();
     if (builds.length) {
-      app.setStatus(`Building ${builds.length === 1 ? 'a part' : `${builds.length} parts`} of the assembly...`);
+      app.setStatus($t('Building {0} of the assembly...', builds.length === 1 ? $t('a part') : $t('{0} parts', builds.length)));
       let results: AsmPartResult[];
       try {
         results = await app.kernel.assembly<AsmPartResult[]>({ op: 'build', parts: builds });
       } catch (e) {
         if (signal.aborted || app.assembly !== this) return;
         if (e instanceof KernelRestartError && !this.restartRetried) { this.restartRetried = true; this.again = true; return; }
-        toast({ kind: 'error', title: 'Rebuild failed', message: (e as Error).message });
+        toast({ kind: 'error', title: $t('Rebuild failed'), message: $data((e as Error).message) });
         app.clearStatus();
         return;
       }
@@ -152,8 +153,8 @@ export class AssemblyMode {
       const bad = g?.status.find((s) => !s.ok);
       if (bad && !this.partErrors.has(p.id)) {
         const f = this.partDoc(p.id)?.features.find((x) => x.id === bad.id);
-        this.partErrors.set(p.id, `${p.name} has rebuild errors (${f?.name ?? 'a feature'}: ${bad.error ?? 'failed'}). Open the part to fix it.`);
-      } else if (g && !g.mesh && !this.partErrors.has(p.id)) this.partErrors.set(p.id, `${p.name} has no solid body`);
+        this.partErrors.set(p.id, $t('{0} has rebuild errors ({1}: {2}). Open the part to fix it.', p.name, f?.name ?? $t('a feature'), $data(bad.error ?? 'failed')));
+      } else if (g && !g.mesh && !this.partErrors.has(p.id)) this.partErrors.set(p.id, $t('{0} has no solid body', p.name));
     }
     // The worker forgets parts no longer used (all their components deleted or suppressed, or
     // built at another quality); this side too, so using them again builds them again.
@@ -190,21 +191,21 @@ export class AssemblyMode {
       return { body: null, geo: { kind: 'plane', o: f.o, n: f.n } };
     }
     const c = doc.components.find((x) => x.id === ref.comp);
-    if (!c) return 'Its component was deleted';
+    if (!c) return $t('Its component was deleted');
     if ('face' in ref || 'edge' in ref) {
       const g = this.geometryOf(c.part);
-      if (!g) return `${c.name} is not built`;
+      if (!g) return $t('{0} is not built', c.name);
       let geo: Geo | null = null;
       if ('face' in ref) {
         const i = findFace(g.faces, ref.face);
-        if (i < 0) return `The face it references on ${c.name} no longer exists`;
+        if (i < 0) return $t('The face it references on {0} no longer exists', c.name);
         geo = faceGeo(g, i);
       } else {
         const i = findEdge(g.edges, ref.edge);
-        if (i < 0) return `The edge it references on ${c.name} no longer exists`;
+        if (i < 0) return $t('The edge it references on {0} no longer exists', c.name);
         geo = edgeGeo(g, i);
       }
-      return geo ? { body: c.id, geo } : `The ${'face' in ref ? 'face' : 'edge'} it references on ${c.name} cannot be mated`;
+      return geo ? { body: c.id, geo } : $t('The {0} it references on {1} cannot be mated', 'face' in ref ? $t('face') : $t('edge'), c.name);
     }
     if ('point' in ref) return { body: c.id, geo: { kind: 'point', p: ref.point } };
     return { body: c.id, geo: { kind: 'body' } };
@@ -219,12 +220,12 @@ export class AssemblyMode {
    * faces' edges and mesh vertices), in the cam's coordinates.
    */
   camEntity(m: Mate, doc = this.doc): SolverEntity | string {
-    if (!('face' in m.a)) return 'A cam mate needs the faces of the cam\'s profile';
+    if (!('face' in m.a)) return $t('A cam mate needs the faces of the cam\'s profile');
     const c = doc.components.find((x) => x.id === (m.a as { comp: Id }).comp);
-    if (!c) return 'Its component was deleted';
+    if (!c) return $t('Its component was deleted');
     const g = this.geometryOf(c.part);
     const part = doc.parts.find((p) => p.id === c.part);
-    if (!g || !part) return `${c.name} is not built`;
+    if (!g || !part) return $t('{0} is not built', c.name);
     const refs = [m.a.face, ...m.chain ?? []];
     const key = `${this.key(part)}|${JSON.stringify(refs)}`;
     let prof = this.profiles.get(key);
@@ -244,7 +245,7 @@ export class AssemblyMode {
 
   /** What the value of a mate is called (for messages). */
   private valueName(m: Mate): string {
-    return m.type === 'angle' || m.type === 'hinge' ? 'Angle' : m.type === 'gear' ? (m.by === 'ratio' ? 'Teeth' : 'Pitch diameter') : m.type === 'screw' ? 'Pitch' : m.type === 'rackPinion' ? (m.by === 'revolution' ? 'Travel per turn' : 'Pitch diameter') : 'Distance';
+    return m.type === 'angle' || m.type === 'hinge' ? $t('Angle') : m.type === 'gear' ? (m.by === 'ratio' ? $t('Teeth') : $t('Pitch diameter')) : m.type === 'screw' ? $t('Pitch') : m.type === 'rackPinion' ? (m.by === 'revolution' ? $t('Travel per turn') : $t('Pitch diameter')) : $t('Distance');
   }
 
   /**
@@ -272,7 +273,7 @@ export class AssemblyMode {
         if (m.value2 !== undefined) value2 = this.mateValue(m, m.value2);
         if (m.limit) limit = { min: this.mateValue(m, m.limit.min), max: this.mateValue(m, m.limit.max) };
       } catch (e) {
-        problems.set(m.id, `${this.valueName(m)}: ${(e as Error).message}`);
+        problems.set(m.id, `${this.valueName(m)}: ${$data((e as Error).message)}`);
         continue;
       }
       mates.push({
@@ -338,7 +339,7 @@ export class AssemblyMode {
     const a = this.analysis;
     if (!a) return null;
     if (a.invalid.has(id)) return a.invalid.get(id)!;
-    if (a.conflicts.has(id)) return 'Over defined: this mate cannot hold together with the mates before it';
+    if (a.conflicts.has(id)) return $t('Over defined: this mate cannot hold together with the mates before it');
     return null;
   }
 
@@ -348,14 +349,14 @@ export class AssemblyMode {
     const err = this.partErrors.get(c.part);
     if (err) return { kind: 'error', text: err };
     const p = this.doc.parts.find((x) => x.id === c.part);
-    if (p && !p.source) return { kind: 'warning', text: `${p.name} exists only inside this assembly (it has no part file).` };
-    if (p && this.missingParts.has(p.id)) return { kind: 'warning', text: `The part file of ${p.name} was not found (moved or deleted?): the copy kept in the assembly is used.` };
+    if (p && !p.source) return { kind: 'warning', text: $t('{0} exists only inside this assembly (it has no part file).', p.name) };
+    if (p && this.missingParts.has(p.id)) return { kind: 'warning', text: $t('The part file of {0} was not found (moved or deleted?): the copy kept in the assembly is used.', p.name) };
     return null;
   }
 
   /** "bracket<1>, pin<1>" for a mate's row. */
   mateLabel(m: Mate): string {
-    return [m.a, m.b].map((r) => ('plane' in r ? BASE_PLANE_NAMES[r.plane] : this.component(r.comp)?.name ?? '?')).join(', ');
+    return [m.a, m.b].map((r) => ('plane' in r ? $data(BASE_PLANE_NAMES[r.plane]) : this.component(r.comp)?.name ?? '?')).join(', ');
   }
 
   // ---------- display ----------
@@ -433,7 +434,7 @@ export class AssemblyMode {
     if (!a || !this.doc.components.length) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.className = `cell status-${a.status === 'error' ? 'over' : a.status}`;
-    btn.textContent = a.status === 'over' ? 'Over Defined' : a.status === 'error' ? 'Mate Errors' : a.status === 'full' ? 'Fully Defined' : `Under Defined (${a.dof} DOF)`;
+    btn.textContent = a.status === 'over' ? $t('Over Defined') : a.status === 'error' ? $t('Mate Errors') : a.status === 'full' ? $t('Fully Defined') : $t('Under Defined ({0} DOF)', a.dof);
   }
 
   /** The combined face index of a component's part face, or -1. */
@@ -545,23 +546,23 @@ export class AssemblyMode {
       const f = this.app.faces[it.index];
       const c = this.faceComponent(it.index);
       if (!f || !c) return null;
-      return `Face (${f.type}) of ${c.name}  Area ${formatGroup([f.area / u.scale ** 2], dec)[0]} ${u.length}²`;
+      return $t('Face ({0}) of {1}  Area {2} {3}²', f.type, c.name, formatGroup([f.area / u.scale ** 2], dec)[0], u.length);
     }
     if (it.kind === 'edge') {
       const e = this.app.edges[it.index];
       const c = this.edgeComponent(it.index);
       if (!e || !c) return null;
-      return `Edge (${e.type}) of ${c.name}  Length ${formatGroup([e.length / u.scale], dec)[0]} ${u.length}`;
+      return $t('Edge ({0}) of {1}  Length {2} {3}', e.type, c.name, formatGroup([e.length / u.scale], dec)[0], u.length);
     }
     if (it.kind === 'feature') {
       const c = this.component(it.id);
-      if (c) return `${c.name}${c.fixed ? ' (fixed)' : this.isDefined(c.id) ? ' (fully defined)' : ' (under defined)'}`;
+      if (c) return `${c.name}${c.fixed ? $t(' (fixed)') : this.isDefined(c.id) ? $t(' (fully defined)') : $t(' (under defined)')}`;
       const m = this.doc.mates.find((x) => x.id === it.id);
-      if (m) return `${MATE_LABELS[m.type]} mate: ${this.mateLabel(m)}`;
+      if (m) return $t('{0} mate: {1}', $data(MATE_LABELS[m.type]), this.mateLabel(m));
       const s = this.doc.explode.find((x) => x.id === it.id);
       if (s) return s.name;
       const st = this.study(it.id);
-      if (st) return `Motion study ${st.name}: ${st.duration} s, ${st.motors.length} ${st.motors.length === 1 ? 'motor' : 'motors'}`;
+      if (st) return $t('Motion study {0}: {1} s, {2} {3}', st.name, st.duration, st.motors.length, st.motors.length === 1 ? 'motor' : 'motors');
     }
     return null;
   }
@@ -595,11 +596,11 @@ export class AssemblyMode {
     const low = name.toLowerCase();
     const d = this.doc;
     const other = [...d.components, ...d.mates, ...d.explode, ...d.studies ?? []].find((x) => x.id !== id && x.name.toLowerCase() === low);
-    return other ? `"${name}" is already the name of another item. Choose another name.` : null;
+    return other ? $t('"{0}" is already the name of another item. Choose another name.', name) : null;
   }
 
   rename(id: Id, name: string) {
-    this.commit('Rename', (d) => {
+    this.commit($t('Rename'), (d) => {
       for (const x of [...d.components, ...d.mates, ...d.explode, ...d.studies ?? []]) if (x.id === id) x.name = name;
     }, false);
   }
@@ -610,7 +611,7 @@ export class AssemblyMode {
    * faces), and its angle limits then count from where it turned over to.
    */
   flipAlignment(id: Id) {
-    this.commit('Flip alignment', (d) => {
+    this.commit($t('Flip alignment'), (d) => {
       const m = d.mates.find((x) => x.id === id);
       if (!m) return;
       m.aligned = !m.aligned;
@@ -649,11 +650,11 @@ export class AssemblyMode {
     const names = [...comps, ...doc.mates.filter((m) => ids.includes(m.id)), ...steps, ...studies].map((x) => x.name);
     if (!names.length) return;
     const dependent = mates.filter((m) => !ids.includes(m.id));
-    const msg = dependent.length ? `Delete ${names.join(', ')}? These mates reference ${comps.length === 1 ? 'it' : 'them'} and are deleted too: ${dependent.map((m) => m.name).join(', ')}.` : `Delete ${names.join(', ')}?`;
-    if (!(await confirmDialog('Delete', msg, 'Delete', true, signal)) || signal.aborted) return;
+    const msg = dependent.length ? $t('Delete {0}? These mates reference {1} and are deleted too: {2}.', names.join(', '), comps.length === 1 ? 'it' : 'them', dependent.map((m) => m.name).join(', ')) : $t('Delete {0}?', names.join(', '));
+    if (!(await confirmDialog($t('Delete'), msg, $t('Delete'), true, signal)) || signal.aborted) return;
     if (this.app.panel) await this.app.closePanel(false);
     const gone = new Set([...comps.map((c) => c.id), ...mates.map((m) => m.id), ...steps.map((s) => s.id), ...studies.map((s) => s.id)]);
-    this.commit('Delete', (d) => {
+    this.commit($t('Delete'), (d) => {
       d.components = d.components.filter((c) => !gone.has(c.id));
       d.mates = d.mates.filter((m) => !gone.has(m.id));
       // Motors of deleted components and mates go with them (a file keeps none that point nowhere).
@@ -734,7 +735,7 @@ export class AssemblyMode {
   /** The solver input of a study, or why it cannot run. Components start where the mates put them now. */
   motionSetup(st: MotionStudy): MotionSetup | string {
     const motors = st.motors.filter((m) => !m.suppressed);
-    if (!motors.length) return st.motors.length ? 'Every motor is suppressed: unsuppress one to drive the mechanism.' : 'Add a motor to drive the mechanism.';
+    if (!motors.length) return st.motors.length ? $t('Every motor is suppressed: unsuppress one to drive the mechanism.') : $t('Add a motor to drive the mechanism.');
     const { bodies, mates } = this.solverInput();
     const a = this.analysis;
     const held = mates.filter((m) => !a?.conflicts.has(m.id) && !a?.invalid.has(m.id));
@@ -753,8 +754,8 @@ export class AssemblyMode {
         if (mo.kind === 'mate') {
           const mt = this.doc.mates.find((x) => x.id === mo.mate);
           const sm = held.find((x) => x.id === mo.mate);
-          if (!mt || (mt.type !== 'distance' && mt.type !== 'angle') || mt.limit) return `${mo.name}: the mate it drives must be a distance or angle mate without limits.`;
-          if (!sm) return `${mo.name}: ${mt.name} does not hold (suppressed, or with an error). Fix it to drive it.`;
+          if (!mt || (mt.type !== 'distance' && mt.type !== 'angle') || mt.limit) return $t('{0}: the mate it drives must be a distance or angle mate without limits.', mo.name);
+          if (!sm) return $t('{0}: {1} does not hold (suppressed, or with an error). Fix it to drive it.', mo.name, mt.name);
           inputs.push({ id: mo.id, name: mo.name, kind: 'mate', mate: mt.id, at: profileOf('mate', values(mt.type === 'angle' ? 'angle' : 'length'), st.duration, sm.value) });
           continue;
         }
@@ -763,21 +764,21 @@ export class AssemblyMode {
           const mt = this.doc.mates.find((x) => x.id === mo.mate);
           const sm = held.find((x) => x.id === mo.mate);
           const want = mo.kind === 'rotary' ? 'hinge' : 'slider';
-          if (!mt || mt.type !== want) return `${mo.name}: a ${mo.kind} motor goes on a ${want} mate.`;
-          if (!sm) return `${mo.name}: ${mt.name} does not hold (suppressed, or with an error). Fix it to drive it.`;
-          if (mateBodies(sm).every((id) => this.component(id)?.fixed)) return `${mo.name}: both components of ${mt.name} are fixed.`;
+          if (!mt || mt.type !== want) return $t('{0}: a {1} motor goes on a {2} mate.', mo.name, mo.kind, want);
+          if (!sm) return $t('{0}: {1} does not hold (suppressed, or with an error). Fix it to drive it.', mo.name, mt.name);
+          if (mateBodies(sm).every((id) => this.component(id)?.fixed)) return $t('{0}: both components of {1} are fixed.', mo.name, mt.name);
           inputs.push({ id: mo.id, name: mo.name, kind: mo.kind, on: sm, at: profileOf(mo.kind, values(mo.kind === 'rotary' ? 'angle' : 'length'), st.duration) });
           continue;
         }
-        const e = mo.ref ? this.entity(mo.ref) : 'It has no axis or direction';
+        const e = mo.ref ? this.entity(mo.ref) : $t('It has no axis or direction');
         if (typeof e === 'string') return `${mo.name}: ${e}.`;
         const comp = e.body ? this.component(e.body) : undefined;
-        if (!comp || comp.suppressed) return `${mo.name}: its component is suppressed.`;
-        if (comp.fixed) return `${mo.name}: ${comp.name} is fixed. Float it, or pick a face or edge of the component to move.`;
-        if (e.geo.kind !== 'axis' && e.geo.kind !== 'line' && e.geo.kind !== 'plane') return `${mo.name}: pick a round face or edge, a straight edge or a planar face for its ${mo.kind === 'rotary' ? 'axis' : 'direction'}.`;
+        if (!comp || comp.suppressed) return $t('{0}: its component is suppressed.', mo.name);
+        if (comp.fixed) return $t('{0}: {1} is fixed. Float it, or pick a face or edge of the component to move.', mo.name, comp.name);
+        if (e.geo.kind !== 'axis' && e.geo.kind !== 'line' && e.geo.kind !== 'plane') return $t('{0}: pick a round face or edge, a straight edge or a planar face for its {1}.', mo.name, mo.kind === 'rotary' ? $t('axis') : $t('direction'));
         inputs.push({ id: mo.id, name: mo.name, kind: mo.kind, body: comp.id, entity: e, at: profileOf(mo.kind, values(mo.kind === 'rotary' ? 'angle' : 'length'), st.duration) });
       } catch (err) {
-        return `${mo.name}: ${(err as Error).message}`;
+        return `${mo.name}: ${$data((err as Error).message)}`;
       }
     }
     return { bodies: start, mates: held, motors: inputs, duration: st.duration, fps: st.fps, scale: this.scale(), names };
@@ -879,10 +880,10 @@ class DragTool implements ViewportTool {
     if (!hit || hit.kind !== 'face' || !hit.point) return false;
     const c = mode.faceComponent(hit.index);
     if (!c) return false;
-    if (c.fixed) { app.setStatus(`${c.name} is fixed. Float it to move it.`, true); return false; }
+    if (c.fixed) { app.setStatus($t('{0} is fixed. Float it to move it.', c.name), true); return false; }
     // Its mates leave it no freedom: the view turns, as for a fixed one (a drag would only add an empty undo step).
-    if (mode.isDefined(c.id)) { app.setStatus(`${c.name} is fully defined by its mates. Suppress or edit a mate to move it.`, true); return false; }
-    if (mode.doc.exploded) { app.setStatus('Collapse the exploded view to move components.', true); return false; }
+    if (mode.isDefined(c.id)) { app.setStatus($t('{0} is fully defined by its mates. Suppress or edit a mate to move it.', c.name), true); return false; }
+    if (mode.doc.exploded) { app.setStatus($t('Collapse the exploded view to move components.'), true); return false; }
     const pl = mode.solved.get(c.id) ?? c.placement;
     const inv = { q: [-pl.q[0], -pl.q[1], -pl.q[2], pl.q[3]] as Quat };
     const local = rotateBy(inv.q, sub(hit.point, pl.p));
@@ -913,7 +914,7 @@ class DragTool implements ViewportTool {
     const d = this.drag;
     this.drag = null;
     if (!d) return;
-    if (d.last) this.mode.commitPlacements(d.rotate ? 'Rotate component' : 'Move component', d.last);
+    if (d.last) this.mode.commitPlacements(d.rotate ? $t('Rotate component') : $t('Move component'), d.last);
     else this.mode.previewPlacements(null);
   }
 

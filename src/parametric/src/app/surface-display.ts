@@ -2,6 +2,7 @@
 // the feature that made them. Their faces and edges come after the solid's in
 // the build result, so a part without surfaces is checked in constant time.
 
+import { $t } from '../i18n';
 import { bodyFeatureOf, makesSurfaceBody } from '../model/surfaces';
 import type { Feature, Id } from '../model/types';
 import { STATE_HIDDEN } from '../render/renderer';
@@ -68,6 +69,6 @@ export function surfaceHideItem(app: App, f: Feature): MenuItem | null {
     if (x.feature === f.id) owners.add(owner);
   }
   const later = [...owners].map((id) => app.store.feature(id)).filter((x): x is Feature => !!x && makesSurfaceBody(x));
-  if (later.length === 1) return { label: `Hide ${later[0].name}`, icon: 'eyeOff', run: () => app.toggleHidden([later[0].id], true) };
-  return { label: 'Hide (a later feature used this surface)', icon: 'eyeOff', disabled: true };
+  if (later.length === 1) return { label: $t('Hide {0}', later[0].name), icon: 'eyeOff', run: () => app.toggleHidden([later[0].id], true) };
+  return { label: $t('Hide (a later feature used this surface)'), icon: 'eyeOff', disabled: true };
 }

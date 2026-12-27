@@ -1,6 +1,7 @@
 // The live app as the assistant's host: its document, the geometry of the
 // last rebuild, the selection, the view and the drawing.
 
+import { $t } from '../i18n';
 import type { AssistantHost, AssistantUI } from '../assistant/host';
 import type { MeasureTarget } from '../kernel/protocol';
 import type { Id } from '../model/types';
@@ -63,7 +64,7 @@ export function appHost(app: App): AssistantHost {
     },
     async renamePart(name) {
       if (app.renamePart) await app.renamePart(name);
-      else app.store.change('Rename part', (doc) => { doc.name = name; });
+      else app.store.change($t('Rename part'), (doc) => { doc.name = name; });
     },
     runCommand(id) {
       if (!app.commands.get(id) || !app.commands.isEnabled(id)) return false;

@@ -3,6 +3,7 @@
 // puter.js's <puter-user-menu> in place of the last two), CommandManager
 // (tool groups and tabs), left pane, viewport host, task pane and status bar.
 
+import { $t } from '../i18n';
 import { h, formatShortcut, titleWhenClipped } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { attachTooltip } from '../ui/overlay';
@@ -60,7 +61,7 @@ export interface Shell {
 /** Button bound to a command, kept in sync with enabled/checked state. */
 export function commandButton(cmds: CommandRegistry, id: string, variant: 'icon' | 'big' | 'row' = 'icon', size = 18, menu?: string[]): HTMLElement {
   const c = cmds.get(id);
-  if (!c) throw new Error(`Unknown command ${id}`);
+  if (!c) throw new Error($t('Unknown command {0}', id));
   let b: HTMLButtonElement;
   if (variant === 'icon') {
     b = h('button', { class: 'icon-btn', type: 'button', 'aria-label': c.label, 'data-cmd': id }, icon(c.icon ?? 'settings', size)) as HTMLButtonElement;
@@ -72,12 +73,12 @@ export function commandButton(cmds: CommandRegistry, id: string, variant: 'icon'
   b.addEventListener('click', () => cmds.run(id));
   if (!menu || variant === 'icon') return b;
   // Split button: the caret is a separate button (never nested in the main one).
-  const caret = h('button', { class: 'tool-caret', type: 'button', 'aria-label': `More ${c.label} options`, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('chevronDown', 10));
+  const caret = h('button', { class: 'tool-caret', type: 'button', 'aria-label': $t('More {0} options', c.label), 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('chevronDown', 10));
   caret.addEventListener('click', () => {
     dropdown(caret, menu.map((m) => {
       const mc = cmds.get(m)!;
       return { label: mc.label, icon: mc.icon, shortcut: mc.shortcut, disabled: !cmds.isEnabled(m), run: () => cmds.run(m) };
-    }), { label: `${c.label} options` });
+    }), { label: $t('{0} options', c.label) });
   });
   return h('div', { class: 'tool-split' }, b, caret);
 }
@@ -106,7 +107,7 @@ export function syncCommandButtons(root: ParentNode, cmds: CommandRegistry) {
 }
 
 export function buildShell(cmds: CommandRegistry, menus: { label: string; items: () => MenuItem[] }[]): Shell {
-  const menubar = h('nav', { class: 'menubar', role: 'menubar', 'aria-label': 'Main menu' });
+  const menubar = h('nav', { class: 'menubar', role: 'menubar', 'aria-label': $t('Main menu') });
   const menuButtons: HTMLButtonElement[] = [];
   let menuOpenIndex = -1;
   const openAt = (i: number, last = false) => {
@@ -139,12 +140,12 @@ export function buildShell(cmds: CommandRegistry, menus: { label: string; items:
     menubar.append(b);
   });
 
-  const mobileMenu = h('button', { class: 'icon-btn mobile-only', type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'menu' }, icon('menu', 20)) as HTMLButtonElement;
+  const mobileMenu = h('button', { class: 'icon-btn mobile-only', type: 'button', 'aria-label': $t('Menu'), 'aria-haspopup': 'menu' }, icon('menu', 20)) as HTMLButtonElement;
   mobileMenu.addEventListener('click', () => {
-    dropdown(mobileMenu, menus.map((m) => ({ label: m.label, submenu: m.items })), { label: 'Menu' });
+    dropdown(mobileMenu, menus.map((m) => ({ label: m.label, submenu: m.items })), { label: $t('Menu') });
   });
 
-  const quick = h('div', { class: 'quick', role: 'toolbar', 'aria-label': 'Quick access' },
+  const quick = h('div', { class: 'quick', role: 'toolbar', 'aria-label': $t('Quick access') },
     commandButton(cmds, 'new'), commandButton(cmds, 'open'), commandButton(cmds, 'save'),
     h('span', { class: 'tb-sep hide-mobile' }),
     commandButton(cmds, 'undo'), commandButton(cmds, 'redo'),
@@ -153,23 +154,23 @@ export function buildShell(cmds: CommandRegistry, menus: { label: string; items:
     (() => { const b = commandButton(cmds, 'options'); b.classList.add('hide-tablet', 'hide-mobile'); return b; })());
   for (const b of quick.querySelectorAll<HTMLElement>('[data-cmd="new"], [data-cmd="open"]')) b.classList.add('hide-mobile');
 
-  const docTitle = h('button', { class: 'doc-title', type: 'button', title: 'Rename part' }, 'Part1') as HTMLButtonElement;
+  const docTitle = h('button', { class: 'doc-title', type: 'button', title: $t('Rename part') }, $t('Part1')) as HTMLButtonElement;
   const docState = h('span', { class: 'doc-state', 'aria-live': 'polite' });
-  const search = h('input', { type: 'search', placeholder: 'Search commands', 'aria-label': 'Search commands', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'cmd-results', 'aria-autocomplete': 'list' }) as HTMLInputElement;
+  const search = h('input', { type: 'search', placeholder: $t('Search commands'), 'aria-label': $t('Search commands'), autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'cmd-results', 'aria-autocomplete': 'list' }) as HTMLInputElement;
   // The narrow box of tablet-width title bars (130px, see app.css) clips "Search commands"
   // in most fonts: it says "Search" there. Its name stays "Search commands".
   if (typeof matchMedia !== 'undefined') {
     const narrow = matchMedia('(max-width: 1180px)');
-    const sync = () => { search.placeholder = narrow.matches ? 'Search' : 'Search commands'; };
+    const sync = () => { search.placeholder = narrow.matches ? $t('Search') : $t('Search commands'); };
     narrow.addEventListener?.('change', sync);
     sync();
   }
   const searchResults = h('div', { class: 'cmd-results', role: 'listbox', id: 'cmd-results', hidden: true });
   // Narrow windows leave its room to the part name: Help › Source Code on GitHub has it too.
-  const github = h('a', { class: 'icon-btn hide-tablet', href: REPO_URL, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Source code on GitHub' }, icon('github', 18));
-  attachTooltip(github, 'Source code on GitHub');
+  const github = h('a', { class: 'icon-btn hide-tablet', href: REPO_URL, target: '_blank', rel: 'noopener noreferrer', 'aria-label': $t('Source code on GitHub') }, icon('github', 18));
+  attachTooltip(github, $t('Source code on GitHub'));
   const apps = appsButton();
-  const account = h('button', { class: 'avatar-btn', type: 'button', 'aria-label': 'Account', 'aria-haspopup': 'menu' }) as HTMLButtonElement;
+  const account = h('button', { class: 'avatar-btn', type: 'button', 'aria-label': $t('Account'), 'aria-haspopup': 'menu' }) as HTMLButtonElement;
   // puter.js was loaded (deferred) before this module ran, so it has defined
   // <puter-user-menu> by now if it has one. Where it renders, the app's own
   // launcher and account button stand down from the first paint.
@@ -185,7 +186,7 @@ export function buildShell(cmds: CommandRegistry, menus: { label: string; items:
       commandButton(cmds, 'assistant'),
       (() => { const b = commandButton(cmds, 'share'); b.classList.add('hide-mobile'); return b; })(), github, apps, account, userMenu));
 
-  const cmTools = h('div', { class: 'cm-tools', role: 'toolbar', 'aria-label': 'Commands' });
+  const cmTools = h('div', { class: 'cm-tools', role: 'toolbar', 'aria-label': $t('Commands') });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitRibbon(cmTools)).observe(cmTools);
   // A narrow window clips the tools on the right and the strip has no
   // scrollbar: a plain mouse wheel scrolls it sideways (trackpads and touch
@@ -195,7 +196,7 @@ export function buildShell(cmds: CommandRegistry, menus: { label: string; items:
     e.preventDefault();
     cmTools.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
   }, { passive: false });
-  const cmTabs = h('div', { class: 'cm-tabs', role: 'tablist', 'aria-label': 'Command groups' });
+  const cmTabs = h('div', { class: 'cm-tabs', role: 'tablist', 'aria-label': $t('Command groups') });
   // On a phone not every tab fits: fade the edge that has more tabs past it.
   const tabEdges = () => {
     const max = cmTabs.scrollWidth - cmTabs.clientWidth;
@@ -206,28 +207,28 @@ export function buildShell(cmds: CommandRegistry, menus: { label: string; items:
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(tabEdges).observe(cmTabs);
   // Tabs shown or hidden (the drawing's, an assembly's) change what is past the edge too.
   if (typeof MutationObserver !== 'undefined') new MutationObserver(tabEdges).observe(cmTabs, { subtree: true, childList: true, attributeFilter: ['hidden'] });
-  const cm =h('section', { class: 'cm', 'aria-label': 'CommandManager' }, ribbonScroller(cmTools), cmTabs);
+  const cm =h('section', { class: 'cm', 'aria-label': $t('CommandManager') }, ribbonScroller(cmTools), cmTabs);
 
   const lpTabs = h('div', { class: 'lp-tabs' });
   const lpBody = h('div', { class: 'lp-body', id: 'left-panel', role: 'tabpanel' });
-  const leftpane = h('aside', { class: 'leftpane', 'aria-label': 'Design tree and properties' }, lpTabs, lpBody);
-  const splitter = h('div', { class: 'splitter', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Resize panel', tabindex: '0', 'aria-valuemin': '200', 'aria-valuemax': '520', 'aria-valuenow': '280' });
-  const hud = h('div', { class: 'hud', role: 'toolbar', 'aria-label': 'View' });
+  const leftpane = h('aside', { class: 'leftpane', 'aria-label': $t('Design tree and properties') }, lpTabs, lpBody);
+  const splitter = h('div', { class: 'splitter', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': $t('Resize panel'), tabindex: '0', 'aria-valuemin': '200', 'aria-valuemax': '520', 'aria-valuenow': '280' });
+  const hud = h('div', { class: 'hud', role: 'toolbar', 'aria-label': $t('View') });
   const confirm = h('div', { class: 'confirm-corner', hidden: true });
-  const viewport = h('section', { class: 'viewport', id: 'main', 'aria-label': 'Graphics area' }, hud, confirm);
-  const tpStrip = h('div', { class: 'tp-strip', role: 'tablist', 'aria-label': 'Task pane', 'aria-orientation': 'vertical' });
+  const viewport = h('section', { class: 'viewport', id: 'main', 'aria-label': $t('Graphics area') }, hud, confirm);
+  const tpStrip = h('div', { class: 'tp-strip', role: 'tablist', 'aria-label': $t('Task pane'), 'aria-orientation': 'vertical' });
   const tpPanel = h('div', { class: 'tp-panel', id: 'task-pane-panel', role: 'tabpanel', hidden: true });
-  const taskpane = h('aside', { class: 'taskpane', 'aria-label': 'Task pane' }, tpStrip, tpPanel);
+  const taskpane = h('aside', { class: 'taskpane', 'aria-label': $t('Task pane') }, tpStrip, tpPanel);
   const workspace = h('main', { class: 'workspace' }, leftpane, splitter, viewport, taskpane);
 
-  const treeToggle = h('button', { class: 'cell mobile-only', type: 'button', 'aria-label': 'Show design tree', 'aria-expanded': 'false', 'aria-controls': 'left-panel' }, icon('tree', 14), 'Tree') as HTMLButtonElement;
+  const treeToggle = h('button', { class: 'cell mobile-only', type: 'button', 'aria-label': $t('Show design tree'), 'aria-expanded': 'false', 'aria-controls': 'left-panel' }, icon('tree', 14), $t('Tree')) as HTMLButtonElement;
   const statusMsg = h('span', { class: 'msg', role: 'status', 'aria-live': 'polite' });
   titleWhenClipped(statusMsg);
   const statusCoords = h('span', { class: 'cell hide-mobile', 'aria-live': 'off' });
-  const statusRebuild = h('span', { class: 'cell hide-mobile', title: 'Time of the last rebuild' });
+  const statusRebuild = h('span', { class: 'cell hide-mobile', title: $t('Time of the last rebuild') });
   // The sketch's definition status: text, not a button (it has no action).
   const statusSketch = h('span', { class: 'cell', hidden: true });
-  const statusUnits = h('button', { class: 'cell', type: 'button', 'aria-haspopup': 'menu', title: 'Unit system' }, 'MMGS') as HTMLButtonElement;
+  const statusUnits = h('button', { class: 'cell', type: 'button', 'aria-haspopup': 'menu', title: $t('Unit system') }, 'MMGS') as HTMLButtonElement;
   const statusbar = h('footer', { class: 'statusbar' }, treeToggle, statusMsg, statusCoords, statusSketch, statusRebuild, statusUnits);
 
   const root = h('div', { class: 'app' }, titlebar, cm, workspace, statusbar);
@@ -253,9 +254,9 @@ function ribbonScroller(tools: HTMLElement): HTMLElement {
   };
   const button = (dir: -1 | 1) => {
     // Not the classes start/end: .start is the start screen's.
-    const b = h('button', { class: `cm-scroll ${dir < 0 ? 'to-start' : 'to-end'}`, type: 'button', hidden: true, 'aria-label': dir < 0 ? 'Scroll commands left' : 'Scroll commands right' },
+    const b = h('button', { class: `cm-scroll ${dir < 0 ? 'to-start' : 'to-end'}`, type: 'button', hidden: true, 'aria-label': dir < 0 ? $t('Scroll commands left') : $t('Scroll commands right') },
       icon(dir < 0 ? 'chevronLeft' : 'chevronRight', 16)) as HTMLButtonElement;
-    attachTooltip(b, dir < 0 ? 'More commands to the left' : 'More commands to the right');
+    attachTooltip(b, dir < 0 ? $t('More commands to the left') : $t('More commands to the right'));
     b.addEventListener('click', () => step(dir));
     return b;
   };

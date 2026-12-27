@@ -1,11 +1,13 @@
 // PropertyManager panels for creating and editing features.
 
+import { $data, $t } from '../i18n';
 import type { Vec3 } from '../math/vec';
 import { dot, sub, toLocal } from '../math/vec';
 import {
-  defaultName, newChamfer, newCircularPattern, newDraft, newExtrude, newFillet, newHole, newLinearPattern, newLoft,
+  newChamfer, newCircularPattern, newDraft, newExtrude, newFillet, newHole, newLinearPattern, newLoft,
   newMirror, newPlane, newRevolve, newShell, newSketch, newSweep, FEATURE_LABELS, consumedSketches, featureIcon,
 } from '../model/features';
+import { defaultName } from './names';
 import { BASE_PLANE_NAMES } from '../model/planes';
 import { changeFeatureUnits } from '../model/document';
 import { evaluateVariables, variableReferenceChanges } from '../model/expr';
@@ -27,7 +29,7 @@ import { type SelItem, edgeRef, facePlaneRef, faceRef } from './selection';
 function faceLabel(app: App, i: number): string {
   const f = app.faces[i];
   const owner = f ? app.store.feature(f.feature) : null;
-  return `Face <${i + 1}>${owner ? ` of ${owner.name}` : ''}`;
+  return $t('Face <{0}>{1}', i + 1, owner ? $t(' of {0}', owner.name) : '');
 }
 
 export const toFace = (app: App, planarOnly = false) => (it: SelItem): SelBoxItem | null => {
@@ -41,14 +43,14 @@ export const toEdge = (app: App) => (it: SelItem): SelBoxItem | null => {
   if (it.kind !== 'edge') return null;
   const e = app.edges[it.index];
   if (!e) return null;
-  return { item: it, data: edgeRef(e), label: `Edge <${it.index + 1}> (${e.type})` };
+  return { item: it, data: edgeRef(e), label: $t('Edge <{0}> ({1})', it.index + 1, e.type) };
 };
 
 export const toEdgeOrFace = (app: App) => (it: SelItem): SelBoxItem | null => toEdge(app)(it) ?? toFace(app)(it);
 
 export const toPlane = (app: App) => (it: SelItem): SelBoxItem | null => {
   if (it.kind === 'plane') {
-    const label = it.ref.kind === 'base' ? BASE_PLANE_NAMES[it.ref.plane] : app.store.feature(it.ref.id)?.name ?? 'Plane';
+    const label = it.ref.kind === 'base' ? $data(BASE_PLANE_NAMES[it.ref.plane]) : app.store.feature(it.ref.id)?.name ?? $t('Plane');
     return { item: it, data: it.ref as PlaneRef, label };
   }
   if (it.kind === 'feature') {
@@ -67,7 +69,7 @@ export const toAxis = (app: App) => (it: SelItem): SelBoxItem | null => {
   if (it.kind === 'edge') {
     const e = app.edges[it.index];
     if (!e || (e.type !== 'line' && e.type !== 'circle')) return null;
-    return { item: it, data: { kind: 'edge', edge: edgeRef(e) } as AxisRef, label: `Edge <${it.index + 1}> (${e.type})` };
+    return { item: it, data: { kind: 'edge', edge: edgeRef(e) } as AxisRef, label: $t('Edge <{0}> ({1})', it.index + 1, e.type) };
   }
   if (it.kind === 'face') {
     const f = app.faces[it.index];
@@ -76,7 +78,7 @@ export const toAxis = (app: App) => (it: SelItem): SelBoxItem | null => {
   }
   if (it.kind === 'plane' && it.ref.kind === 'base') {
     const axis = it.ref.plane === 'front' ? 'z' : it.ref.plane === 'top' ? 'y' : 'x';
-    return { item: it, data: { kind: 'base', axis } as AxisRef, label: `${BASE_PLANE_NAMES[it.ref.plane]} normal` };
+    return { item: it, data: { kind: 'base', axis } as AxisRef, label: $t('{0} normal', $data(BASE_PLANE_NAMES[it.ref.plane])) };
   }
   return null;
 };
@@ -95,18 +97,18 @@ const isSeed = (f: Feature) => ['extrude', 'revolve', 'hole', 'loft', 'sweep', '
 
 function planeLabel(app: App, ref: PlaneRef | null): string {
   if (!ref) return '';
-  if (ref.kind === 'base') return BASE_PLANE_NAMES[ref.plane];
-  if (ref.kind === 'feature') return app.store.feature(ref.id)?.name ?? 'Plane';
-  return `Face of ${app.store.feature(app.faces.find((f) => f.name === ref.face.name)?.feature ?? '')?.name ?? 'part'}`;
+  if (ref.kind === 'base') return $data(BASE_PLANE_NAMES[ref.plane]);
+  if (ref.kind === 'feature') return app.store.feature(ref.id)?.name ?? $t('Plane');
+  return $t('Face of {0}', app.store.feature(app.faces.find((f) => f.name === ref.face.name)?.feature ?? '')?.name ?? $t('part'));
 }
 
 function axisLabel(app: App, ref: AxisRef | null): string {
   if (!ref) return '';
   switch (ref.kind) {
-    case 'base': return `${ref.axis.toUpperCase()} axis`;
-    case 'edge': return ref.edge.sig.type ? `Edge (${ref.edge.sig.type})` : 'Edge';
-    case 'face': return `Face of ${app.store.feature(app.faces.find((f) => f.name === ref.face.name)?.feature ?? '')?.name ?? 'part'}`;
-    case 'sketchLine': return `${app.store.feature(ref.sketch)?.name ?? 'Sketch'} line`;
+    case 'base': return $t('{0} axis', ref.axis.toUpperCase());
+    case 'edge': return ref.edge.sig.type ? $t('Edge ({0})', ref.edge.sig.type) : $t('Edge');
+    case 'face': return $t('Face of {0}', app.store.feature(app.faces.find((f) => f.name === ref.face.name)?.feature ?? '')?.name ?? $t('part'));
+    case 'sketchLine': return $t('{0} line', app.store.feature(ref.sketch)?.name ?? $t('Sketch'));
   }
 }
 
@@ -148,7 +150,7 @@ export abstract class FeaturePanel<T extends Feature> extends PropertyPanel {
   }
 
   get title() {
-    return this.editingId ? this.f.name : FEATURE_LABELS[this.f.type];
+    return this.editingId ? this.f.name : $data(FEATURE_LABELS[this.f.type]);
   }
 
   /** The feature as the panel first showed it, to tell whether it was changed. */
@@ -213,7 +215,7 @@ export abstract class FeaturePanel<T extends Feature> extends PropertyPanel {
   }
 
   protected sketchBox(label: string, get: () => Id | null, set: (id: Id | null) => void): SelectionBox {
-    const box = new SelectionBox(this, label, { feature: true, sketch: true }, toFeature(this.app, isSketch), (items) => { set((items[0]?.data as Id) ?? null); this.changed(); }, { single: true, placeholder: 'Select a sketch in the design tree', icon: 'sketchFeature' });
+    const box = new SelectionBox(this, label, { feature: true, sketch: true }, toFeature(this.app, isSketch), (items) => { set((items[0]?.data as Id) ?? null); this.changed(); }, { single: true, placeholder: $t('Select a sketch in the design tree'), icon: 'sketchFeature' });
     const id = get();
     const sk = id ? this.app.store.feature(id) : null;
     if (sk) box.setItems([{ item: { kind: 'feature', id: sk.id }, data: sk.id, label: sk.name }]);
@@ -228,28 +230,28 @@ export class ExtrudePanel extends FeaturePanel<ExtrudeFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const sketch = this.sketchBox('Profile sketch', () => f.sketch, (id) => { f.sketch = id ?? ''; });
-    const endOpts = [{ value: 'blind' as const, label: 'Blind' }, { value: 'throughAll' as const, label: 'Through All' }, { value: 'midPlane' as const, label: 'Mid Plane' }];
-    const depth = numberField({ label: 'Depth', icon: 'ruler', value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
+    const sketch = this.sketchBox($t('Profile sketch'), () => f.sketch, (id) => { f.sketch = id ?? ''; });
+    const endOpts = [{ value: 'blind' as const, label: $t('Blind') }, { value: 'throughAll' as const, label: $t('Through All') }, { value: 'midPlane' as const, label: $t('Mid Plane') }];
+    const depth = numberField({ label: $t('Depth'), icon: 'ruler', value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
     depth.hidden = f.end === 'throughAll';
     // A draft linked to an equation ("=Angle") is on too.
     const hasDraft = String(f.draft).trim().startsWith('=') || Number(f.draft) > 0;
     // What the angle field shows, which turning the draft on again uses (it went back to 3 under a field showing another angle).
     let draft = f.draft || 3;
-    const draftAngle = numberField({ label: 'Draft angle', icon: 'draft', value: draft, kind: 'angle', ctx, min: 0, onChange: (v) => { draft = v; f.draft = v; this.changed(); } });
+    const draftAngle = numberField({ label: $t('Draft angle'), icon: 'draft', value: draft, kind: 'angle', ctx, min: 0, onChange: (v) => { draft = v; f.draft = v; this.changed(); } });
     draftAngle.hidden = !hasDraft;
-    const outward = checkbox('Draft outward', f.draftOutward, (v) => { f.draftOutward = v; this.changed(); });
+    const outward = checkbox($t('Draft outward'), f.draftOutward, (v) => { f.draftOutward = v; this.changed(); });
     outward.hidden = !hasDraft;
-    const dir1 = section('Direction 1', [
-      h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
-        selectField('End condition', f.end, endOpts, (v) => {
+    const dir1 = section($t('Direction 1'), [
+      h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
+        selectField($t('End condition'), f.end, endOpts, (v) => {
           f.end = v;
           depth.hidden = v === 'throughAll';
           dir2sec.hidden = v === 'midPlane';
           this.changed();
         }))),
       depth,
-      checkbox('Draft', hasDraft, (v) => {
+      checkbox($t('Draft'), hasDraft, (v) => {
         f.draft = v ? draft : 0;
         draftAngle.hidden = !v;
         outward.hidden = !v;
@@ -261,10 +263,10 @@ export class ExtrudePanel extends FeaturePanel<ExtrudeFeature> {
     // they show (a new one made then took the depth typed for Direction 1
     // since, and Blind after Through All was picked, under controls showing otherwise).
     const dir2: ExtrudeDir2 = f.dir2 ?? { end: 'blind', depth: f.depth };
-    const d2depth = numberField({ label: 'Depth', icon: 'ruler', value: dir2.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { dir2.depth = v; if (f.dir2) this.changed(); } });
+    const d2depth = numberField({ label: $t('Depth'), icon: 'ruler', value: dir2.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { dir2.depth = v; if (f.dir2) this.changed(); } });
     d2depth.hidden = dir2.end === 'throughAll';
-    const dir2sec = section('Direction 2', [
-      selectField('End condition', dir2.end, [{ value: 'blind' as const, label: 'Blind' }, { value: 'throughAll' as const, label: 'Through All' }], (v) => {
+    const dir2sec = section($t('Direction 2'), [
+      selectField($t('End condition'), dir2.end, [{ value: 'blind' as const, label: $t('Blind') }, { value: 'throughAll' as const, label: $t('Through All') }], (v) => {
         dir2.end = v;
         d2depth.hidden = v === 'throughAll';
         if (f.dir2) this.changed();
@@ -272,11 +274,11 @@ export class ExtrudePanel extends FeaturePanel<ExtrudeFeature> {
       d2depth,
     ], { collapsed: !f.dir2, checkbox: { checked: !!f.dir2, onChange: (v) => { f.dir2 = v ? dir2 : null; this.changed(); } } });
     dir2sec.hidden = f.end === 'midPlane';
-    return [section('Profile', [sketch.el]), dir1, dir2sec];
+    return [section($t('Profile'), [sketch.el]), dir1, dir2sec];
   }
 
   protected validate() {
-    return this.f.sketch ? null : 'Select a sketch to extrude';
+    return this.f.sketch ? null : $t('Select a sketch to extrude');
   }
 }
 
@@ -286,23 +288,23 @@ export class RevolvePanel extends FeaturePanel<RevolveFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const sketch = this.sketchBox('Profile sketch', () => f.sketch, (id) => { f.sketch = id ?? ''; });
-    const axis = new SelectionBox(this, 'Axis of revolution', { edge: true, face: true }, toAxis(this.app), (items) => { f.axis = (items[0]?.data as AxisRef) ?? null; this.changed(); }, { single: true, placeholder: 'Uses the sketch centerline (or pick an edge)', icon: 'axis' });
+    const sketch = this.sketchBox($t('Profile sketch'), () => f.sketch, (id) => { f.sketch = id ?? ''; });
+    const axis = new SelectionBox(this, $t('Axis of revolution'), { edge: true, face: true }, toAxis(this.app), (items) => { f.axis = (items[0]?.data as AxisRef) ?? null; this.changed(); }, { single: true, placeholder: $t('Uses the sketch centerline (or pick an edge)'), icon: 'axis' });
     if (f.axis) axis.setItems([{ item: axisItem(this.app, f.axis), data: f.axis, label: axisLabel(this.app, f.axis) }]);
-    const angle = numberField({ label: 'Angle', icon: 'revolve', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 360, onChange: (v) => { f.angle = v; this.changed(); } });
+    const angle = numberField({ label: $t('Angle'), icon: 'revolve', value: f.angle, kind: 'angle', ctx, min: 1e-6, max: 360, onChange: (v) => { f.angle = v; this.changed(); } });
     return [
-      section('Profile', [sketch.el]),
-      section('Axis', [axis.el]),
-      section('Direction 1', [
-        h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
-          selectField('Type', f.end, [{ value: 'blind' as const, label: 'Blind' }, { value: 'midPlane' as const, label: 'Mid Plane' }], (v) => { f.end = v; this.changed(); }))),
+      section($t('Profile'), [sketch.el]),
+      section($t('Axis'), [axis.el]),
+      section($t('Direction 1'), [
+        h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
+          selectField($t('Type'), f.end, [{ value: 'blind' as const, label: $t('Blind') }, { value: 'midPlane' as const, label: $t('Mid Plane') }], (v) => { f.end = v; this.changed(); }))),
         angle,
       ]),
     ];
   }
 
   protected validate() {
-    return this.f.sketch ? null : 'Select a sketch to revolve';
+    return this.f.sketch ? null : $t('Select a sketch to revolve');
   }
 }
 
@@ -313,10 +315,10 @@ function edgeFaceBox(panel: PropertyPanel, app: App, label: string, f: { edges: 
     f.edges = items.filter((i) => i.item?.kind === 'edge').map((i) => i.data as EdgeRef);
     f.faces = items.filter((i) => i.item?.kind === 'face').map((i) => i.data as FaceRef);
     onChange();
-  }, { placeholder: 'Select edges or faces', icon: 'fillet' });
+  }, { placeholder: $t('Select edges or faces'), icon: 'fillet' });
   box.setItems([
-    ...f.edges.map((e) => ({ item: edgeItem(app, e), data: e, label: e.sig.type ? `Edge (${e.sig.type})` : 'Edge' })),
-    ...f.faces.map((r) => ({ item: faceItem(app, r), data: r, label: 'Face' })),
+    ...f.edges.map((e) => ({ item: edgeItem(app, e), data: e, label: e.sig.type ? $t('Edge ({0})', e.sig.type) : $t('Edge') })),
+    ...f.faces.map((r) => ({ item: faceItem(app, r), data: r, label: $t('Face') })),
   ]);
   return box;
 }
@@ -324,15 +326,15 @@ function edgeFaceBox(panel: PropertyPanel, app: App, label: string, f: { edges: 
 export class FilletPanel extends FeaturePanel<FilletFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const box = edgeFaceBox(this, this.app, 'Items to fillet', f, () => this.changed());
-    return [section('Fillet Parameters', [
+    const box = edgeFaceBox(this, this.app, $t('Items to fillet'), f, () => this.changed());
+    return [section($t('Fillet Parameters'), [
       box.el,
-      numberField({ label: 'Radius', icon: 'fillet', value: f.radius, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.radius = v; this.changed(); } }),
+      numberField({ label: $t('Radius'), icon: 'fillet', value: f.radius, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.radius = v; this.changed(); } }),
     ])];
   }
 
   protected validate() {
-    return this.f.edges.length || this.f.faces.length ? null : 'Select edges or faces to fillet';
+    return this.f.edges.length || this.f.faces.length ? null : $t('Select edges or faces to fillet');
   }
 
   preview() {
@@ -344,26 +346,26 @@ export class ChamferPanel extends FeaturePanel<ChamferFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const box = edgeFaceBox(this, this.app, 'Items to chamfer', f, () => this.changed());
-    const d2 = numberField({ label: 'Distance 2', icon: 'ruler', value: f.distance2, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.distance2 = v; this.changed(); } });
-    const ang = numberField({ label: 'Angle', icon: 'chamfer', value: f.angle, kind: 'angle', ctx, min: 1e-6, onChange: (v) => { f.angle = v; this.changed(); } });
-    const flip = flipButton('Flip direction', f.flip, (v) => { f.flip = v; this.changed(); });
+    const box = edgeFaceBox(this, this.app, $t('Items to chamfer'), f, () => this.changed());
+    const d2 = numberField({ label: $t('Distance 2'), icon: 'ruler', value: f.distance2, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.distance2 = v; this.changed(); } });
+    const ang = numberField({ label: $t('Angle'), icon: 'chamfer', value: f.angle, kind: 'angle', ctx, min: 1e-6, onChange: (v) => { f.angle = v; this.changed(); } });
+    const flip = flipButton($t('Flip direction'), f.flip, (v) => { f.flip = v; this.changed(); });
     const sync = () => { d2.hidden = f.mode !== 'twoDistance'; ang.hidden = f.mode !== 'distanceAngle'; flip.hidden = f.mode === 'distance'; };
     sync();
-    return [section('Chamfer Parameters', [
+    return [section($t('Chamfer Parameters'), [
       box.el,
-      h('div', { class: 'row' }, flip, h('div', { class: 'grow' }, selectField('Chamfer type', f.mode, [
-        { value: 'distance' as const, label: 'Equal distance' },
-        { value: 'twoDistance' as const, label: 'Distance distance' },
-        { value: 'distanceAngle' as const, label: 'Angle distance' },
+      h('div', { class: 'row' }, flip, h('div', { class: 'grow' }, selectField($t('Chamfer type'), f.mode, [
+        { value: 'distance' as const, label: $t('Equal distance') },
+        { value: 'twoDistance' as const, label: $t('Distance distance') },
+        { value: 'distanceAngle' as const, label: $t('Angle distance') },
       ], (v) => { f.mode = v; sync(); this.changed(); }))),
-      numberField({ label: 'Distance', icon: 'ruler', value: f.distance, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.distance = v; this.changed(); } }),
+      numberField({ label: $t('Distance'), icon: 'ruler', value: f.distance, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.distance = v; this.changed(); } }),
       d2, ang,
     ])];
   }
 
   protected validate() {
-    return this.f.edges.length || this.f.faces.length ? null : 'Select edges or faces to chamfer';
+    return this.f.edges.length || this.f.faces.length ? null : $t('Select edges or faces to chamfer');
   }
 
   preview() {
@@ -376,12 +378,12 @@ export class ChamferPanel extends FeaturePanel<ChamferFeature> {
 export class ShellPanel extends FeaturePanel<ShellFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const box = new SelectionBox(this, 'Faces to remove', { face: true }, toFace(this.app), (items) => { f.faces = items.map((i) => i.data as FaceRef); this.changed(); }, { placeholder: 'Select faces to open (optional)', icon: 'shell' });
-    box.setItems(f.faces.map((r) => ({ item: faceItem(this.app, r), data: r, label: 'Face' })));
-    return [section('Parameters', [
-      numberField({ label: 'Thickness', icon: 'ruler', value: f.thickness, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
+    const box = new SelectionBox(this, $t('Faces to remove'), { face: true }, toFace(this.app), (items) => { f.faces = items.map((i) => i.data as FaceRef); this.changed(); }, { placeholder: $t('Select faces to open (optional)'), icon: 'shell' });
+    box.setItems(f.faces.map((r) => ({ item: faceItem(this.app, r), data: r, label: $t('Face') })));
+    return [section($t('Parameters'), [
+      numberField({ label: $t('Thickness'), icon: 'ruler', value: f.thickness, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
       box.el,
-      checkbox('Shell outward', f.outward, (v) => { f.outward = v; this.changed(); }),
+      checkbox($t('Shell outward'), f.outward, (v) => { f.outward = v; this.changed(); }),
     ])];
   }
 }
@@ -391,20 +393,20 @@ export class ShellPanel extends FeaturePanel<ShellFeature> {
 export class DraftPanel extends FeaturePanel<DraftFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const neutral = new SelectionBox(this, 'Neutral plane', { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.neutral = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
+    const neutral = new SelectionBox(this, $t('Neutral plane'), { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.neutral = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
     if (f.neutral) neutral.setItems([{ item: planeItem(this.app, f.neutral), data: f.neutral, label: planeLabel(this.app, f.neutral) }]);
-    const faces = new SelectionBox(this, 'Faces to draft', { face: true }, toFace(this.app), (items) => { f.faces = items.map((i) => i.data as FaceRef); this.changed(); }, { icon: 'draft' });
-    faces.setItems(f.faces.map((r) => ({ item: faceItem(this.app, r), data: r, label: 'Face' })));
-    return [section('Draft', [
-      numberField({ label: 'Draft angle', icon: 'draft', value: f.angle, kind: 'angle', ctx: this.ctx(), onChange: (v) => { f.angle = v; this.changed(); } }),
-      h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, 'Reverse pull direction')),
+    const faces = new SelectionBox(this, $t('Faces to draft'), { face: true }, toFace(this.app), (items) => { f.faces = items.map((i) => i.data as FaceRef); this.changed(); }, { icon: 'draft' });
+    faces.setItems(f.faces.map((r) => ({ item: faceItem(this.app, r), data: r, label: $t('Face') })));
+    return [section($t('Draft'), [
+      numberField({ label: $t('Draft angle'), icon: 'draft', value: f.angle, kind: 'angle', ctx: this.ctx(), onChange: (v) => { f.angle = v; this.changed(); } }),
+      h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('span', { class: 'field-label' }, $t('Reverse pull direction'))),
       neutral.el, faces.el,
     ])];
   }
 
   protected validate() {
-    if (!this.f.neutral) return 'Select a neutral plane';
-    return this.f.faces.length ? null : 'Select faces to draft';
+    if (!this.f.neutral) return $t('Select a neutral plane');
+    return this.f.faces.length ? null : $t('Select faces to draft');
   }
 
   preview() {
@@ -430,45 +432,45 @@ export class HolePanel extends FeaturePanel<HoleFeature> {
 
   constructor(app: App, f: HoleFeature, editing: boolean) {
     super(app, f, editing);
-    this.helpText = editing ? '' : 'Click a planar face to place holes. Each click adds a hole. Edit the positions sketch afterwards to dimension them.';
+    this.helpText = editing ? '' : $t('Click a planar face to place holes. Each click adds a hole. Edit the positions sketch afterwards to dimension them.');
   }
 
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const kinds = [{ value: 'simple' as const, label: 'Simple' }, { value: 'counterbore' as const, label: 'Counterbore' }, { value: 'countersink' as const, label: 'Countersink' }];
+    const kinds = [{ value: 'simple' as const, label: $t('Simple') }, { value: 'counterbore' as const, label: $t('Counterbore') }, { value: 'countersink' as const, label: $t('Countersink') }];
     const cb = [
-      numberField({ label: 'Counterbore diameter', value: f.cbDiameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.cbDiameter = v; this.changed(); } }),
-      numberField({ label: 'Counterbore depth', value: f.cbDepth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.cbDepth = v; this.changed(); } }),
+      numberField({ label: $t('Counterbore diameter'), value: f.cbDiameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.cbDiameter = v; this.changed(); } }),
+      numberField({ label: $t('Counterbore depth'), value: f.cbDepth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.cbDepth = v; this.changed(); } }),
     ];
     const cs = [
-      numberField({ label: 'Countersink diameter', value: f.csDiameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.csDiameter = v; this.changed(); } }),
-      numberField({ label: 'Countersink angle', value: f.csAngle, kind: 'angle', ctx, min: 1, onChange: (v) => { f.csAngle = v; this.changed(); } }),
+      numberField({ label: $t('Countersink diameter'), value: f.csDiameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.csDiameter = v; this.changed(); } }),
+      numberField({ label: $t('Countersink angle'), value: f.csAngle, kind: 'angle', ctx, min: 1, onChange: (v) => { f.csAngle = v; this.changed(); } }),
     ];
-    const depth = numberField({ label: 'Depth', value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
+    const depth = numberField({ label: $t('Depth'), value: f.depth, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.depth = v; this.changed(); } });
     const sync = () => {
       cb.forEach((x) => { x.hidden = f.kind !== 'counterbore'; });
       cs.forEach((x) => { x.hidden = f.kind !== 'countersink'; });
       depth.hidden = f.end === 'throughAll';
     };
     sync();
-    const positions = new SelectionBox(this, 'Positions', { face: true, planarOnly: true, feature: true }, (it) => this.pickPosition(it), () => this.changed(), { placeholder: 'Click a planar face to place a hole', icon: 'point', single: true });
+    const positions = new SelectionBox(this, $t('Positions'), { face: true, planarOnly: true, feature: true }, (it) => this.pickPosition(it), () => this.changed(), { placeholder: $t('Click a planar face to place a hole'), icon: 'point', single: true });
     // A damaged or hand-edited file can point the hole at a feature that is not a sketch.
     const ref = f.sketch ? this.app.store.feature(f.sketch) : null;
     const sk = ref?.type === 'sketch' ? ref : null;
     if (sk) positions.setItems([{ item: null, data: sk.id, label: holeCount(sk) }]);
     return [
-      section('Hole Type', [
-        selectField('Type', f.kind, kinds, (v) => { f.kind = v; sync(); this.changed(); }, 'hole'),
-        numberField({ label: 'Diameter', value: f.diameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.diameter = v; this.changed(); } }),
+      section($t('Hole Type'), [
+        selectField($t('Type'), f.kind, kinds, (v) => { f.kind = v; sync(); this.changed(); }, 'hole'),
+        numberField({ label: $t('Diameter'), value: f.diameter, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.diameter = v; this.changed(); } }),
         ...cb, ...cs,
       ]),
-      section('End Condition', [
-        h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
-          selectField('End condition', f.end, [{ value: 'throughAll' as const, label: 'Through All' }, { value: 'blind' as const, label: 'Blind' }], (v) => { f.end = v; sync(); this.changed(); }))),
+      section($t('End Condition'), [
+        h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' },
+          selectField($t('End condition'), f.end, [{ value: 'throughAll' as const, label: $t('Through All') }, { value: 'blind' as const, label: $t('Blind') }], (v) => { f.end = v; sync(); this.changed(); }))),
         depth,
       ]),
-      section('Positions', [positions.el]),
+      section($t('Positions'), [positions.el]),
     ];
   }
 
@@ -498,7 +500,7 @@ export class HolePanel extends FeaturePanel<HoleFeature> {
       this.createdSketch = id;
       f.sketch = id;
     } else {
-      app.store.change('Add hole position', (doc) => {
+      app.store.change($t('Add hole position'), (doc) => {
         const sk = doc.features.find((x) => x.id === f.sketch) as SketchFeature;
         let n = sk.entities.length + 1;
         while (sk.entities.some((e) => e.id === `p${n}`)) n++;
@@ -516,12 +518,12 @@ export class HolePanel extends FeaturePanel<HoleFeature> {
   cancel() {
     if (this.createdSketch) {
       const id = this.createdSketch;
-      this.app.store.change('Remove hole positions', (doc) => { doc.features = doc.features.filter((x) => x.id !== id); if (doc.rollback != null) doc.rollback = Math.max(0, doc.rollback - 1); });
+      this.app.store.change($t('Remove hole positions'), (doc) => { doc.features = doc.features.filter((x) => x.id !== id); if (doc.rollback != null) doc.rollback = Math.max(0, doc.rollback - 1); });
     }
   }
 
   protected validate() {
-    return this.f.sketch ? null : 'Click a planar face to place at least one hole';
+    return this.f.sketch ? null : $t('Click a planar face to place at least one hole');
   }
 
   preview() {
@@ -531,20 +533,20 @@ export class HolePanel extends FeaturePanel<HoleFeature> {
 
 // ---------- patterns and mirror ----------
 
-function seedBox(panel: PropertyPanel, app: App, ids: Id[], onChange: (ids: Id[]) => void, label = 'Features to pattern'): SelectionBox {
-  const box = new SelectionBox(panel, label, { face: true, feature: true }, toFeature(app, isSeed), (items) => onChange(items.map((i) => i.data as Id)), { placeholder: 'Select features in the tree or a face of the feature', icon: 'part' });
+function seedBox(panel: PropertyPanel, app: App, ids: Id[], onChange: (ids: Id[]) => void, label = $t('Features to pattern')): SelectionBox {
+  const box = new SelectionBox(panel, label, { face: true, feature: true }, toFeature(app, isSeed), (items) => onChange(items.map((i) => i.data as Id)), { placeholder: $t('Select features in the tree or a face of the feature'), icon: 'part' });
   box.setItems(ids.map((id) => ({ item: { kind: 'feature', id }, data: id, label: app.store.feature(id)?.name ?? id })));
   return box;
 }
 
 function directionSection(panel: FeaturePanel<Feature>, app: App, title: string, d: PatternDir, onChange: () => void, extra?: { checkbox: { checked: boolean; onChange: (v: boolean) => void } }): HTMLElement {
   const ctx = app.unitContext();
-  const dir = new SelectionBox(panel, 'Direction', { edge: true, face: true, plane: true }, toAxis(app), (items) => { d.ref = (items[0]?.data as AxisRef) ?? null; onChange(); }, { single: true, placeholder: 'Select an edge, face or plane', icon: 'axis' });
+  const dir = new SelectionBox(panel, $t('Direction'), { edge: true, face: true, plane: true }, toAxis(app), (items) => { d.ref = (items[0]?.data as AxisRef) ?? null; onChange(); }, { single: true, placeholder: $t('Select an edge, face or plane'), icon: 'axis' });
   if (d.ref) dir.setItems([{ item: axisItem(app, d.ref), data: d.ref, label: axisLabel(app, d.ref) }]);
   return section(title, [
-    h('div', { class: 'row' }, flipButton('Reverse direction', d.flip, (v) => { d.flip = v; onChange(); }), h('div', { class: 'grow' }, dir.el)),
-    numberField({ label: 'Spacing', icon: 'ruler', value: d.spacing, kind: 'length', ctx, onChange: (v) => { d.spacing = v; onChange(); } }),
-    numberField({ label: 'Number of instances', icon: 'linearPattern', value: d.count, kind: 'count', ctx, min: 1, onChange: (v) => { d.count = v; onChange(); } }),
+    h('div', { class: 'row' }, flipButton($t('Reverse direction'), d.flip, (v) => { d.flip = v; onChange(); }), h('div', { class: 'grow' }, dir.el)),
+    numberField({ label: $t('Spacing'), icon: 'ruler', value: d.spacing, kind: 'length', ctx, onChange: (v) => { d.spacing = v; onChange(); } }),
+    numberField({ label: $t('Number of instances'), icon: 'linearPattern', value: d.count, kind: 'count', ctx, min: 1, onChange: (v) => { d.count = v; onChange(); } }),
   ], extra ? { checkbox: extra.checkbox, collapsed: !extra.checkbox.checked } : {});
 }
 
@@ -554,16 +556,16 @@ export class LinearPatternPanel extends FeaturePanel<LinearPatternFeature> {
     const seeds = seedBox(this, this.app, f.seeds, (ids) => { f.seeds = ids; this.changed(); });
     const dir2: PatternDir = f.dir2 ?? { ref: null, spacing: f.dir1.spacing, count: 2, flip: false };
     return [
-      directionSection(this as unknown as FeaturePanel<Feature>, this.app, 'Direction 1', f.dir1, () => this.changed()),
-      directionSection(this as unknown as FeaturePanel<Feature>, this.app, 'Direction 2', dir2, () => { if (f.dir2) this.changed(); }, { checkbox: { checked: !!f.dir2, onChange: (v) => { f.dir2 = v ? dir2 : null; this.changed(); } } }),
-      section('Features', [seeds.el]),
+      directionSection(this as unknown as FeaturePanel<Feature>, this.app, $t('Direction 1'), f.dir1, () => this.changed()),
+      directionSection(this as unknown as FeaturePanel<Feature>, this.app, $t('Direction 2'), dir2, () => { if (f.dir2) this.changed(); }, { checkbox: { checked: !!f.dir2, onChange: (v) => { f.dir2 = v ? dir2 : null; this.changed(); } } }),
+      section($t('Features'), [seeds.el]),
     ];
   }
 
   protected validate() {
-    if (!this.f.dir1.ref) return 'Select a direction';
-    if (this.f.dir2 && !this.f.dir2.ref) return 'Select a direction for Direction 2, or turn Direction 2 off';
-    return this.f.seeds.length ? null : 'Select features to pattern';
+    if (!this.f.dir1.ref) return $t('Select a direction');
+    if (this.f.dir2 && !this.f.dir2.ref) return $t('Select a direction for Direction 2, or turn Direction 2 off');
+    return this.f.seeds.length ? null : $t('Select features to pattern');
   }
 
   preview() {
@@ -575,23 +577,23 @@ export class CircularPatternPanel extends FeaturePanel<CircularPatternFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const axis = new SelectionBox(this, 'Pattern axis', { edge: true, face: true, plane: true }, toAxis(this.app), (items) => { f.axis = (items[0]?.data as AxisRef) ?? null; this.changed(); }, { single: true, placeholder: 'Select a circular edge, cylindrical face or axis', icon: 'axis' });
+    const axis = new SelectionBox(this, $t('Pattern axis'), { edge: true, face: true, plane: true }, toAxis(this.app), (items) => { f.axis = (items[0]?.data as AxisRef) ?? null; this.changed(); }, { single: true, placeholder: $t('Select a circular edge, cylindrical face or axis'), icon: 'axis' });
     if (f.axis) axis.setItems([{ item: axisItem(this.app, f.axis), data: f.axis, label: axisLabel(this.app, f.axis) }]);
     const seeds = seedBox(this, this.app, f.seeds, (ids) => { f.seeds = ids; this.changed(); });
     return [
-      section('Parameters', [
-        h('div', { class: 'row' }, flipButton('Reverse direction', f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' }, axis.el)),
-        numberField({ label: 'Angle', icon: 'circularPattern', value: f.angle, kind: 'angle', ctx, onChange: (v) => { f.angle = v; this.changed(); } }),
-        numberField({ label: 'Number of instances', icon: 'circularPattern', value: f.count, kind: 'count', ctx, min: 2, onChange: (v) => { f.count = v; this.changed(); } }),
-        checkbox('Equal spacing', f.equal, (v) => { f.equal = v; this.changed(); }),
+      section($t('Parameters'), [
+        h('div', { class: 'row' }, flipButton($t('Reverse direction'), f.flip, (v) => { f.flip = v; this.changed(); }), h('div', { class: 'grow' }, axis.el)),
+        numberField({ label: $t('Angle'), icon: 'circularPattern', value: f.angle, kind: 'angle', ctx, onChange: (v) => { f.angle = v; this.changed(); } }),
+        numberField({ label: $t('Number of instances'), icon: 'circularPattern', value: f.count, kind: 'count', ctx, min: 2, onChange: (v) => { f.count = v; this.changed(); } }),
+        checkbox($t('Equal spacing'), f.equal, (v) => { f.equal = v; this.changed(); }),
       ]),
-      section('Features', [seeds.el]),
+      section($t('Features'), [seeds.el]),
     ];
   }
 
   protected validate() {
-    if (!this.f.axis) return 'Select a pattern axis';
-    return this.f.seeds.length ? null : 'Select features to pattern';
+    if (!this.f.axis) return $t('Select a pattern axis');
+    return this.f.seeds.length ? null : $t('Select features to pattern');
   }
 
   preview() {
@@ -602,14 +604,14 @@ export class CircularPatternPanel extends FeaturePanel<CircularPatternFeature> {
 export class MirrorPanel extends FeaturePanel<MirrorFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const plane = new SelectionBox(this, 'Mirror plane', { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.plane = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
+    const plane = new SelectionBox(this, $t('Mirror plane'), { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.plane = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
     if (f.plane) plane.setItems([{ item: planeItem(this.app, f.plane), data: f.plane, label: planeLabel(this.app, f.plane) }]);
-    const seeds = seedBox(this, this.app, f.seeds, (ids) => { f.seeds = ids; this.changed(); }, 'Features to mirror');
-    return [section('Mirror Face/Plane', [plane.el]), section('Features to Mirror', [seeds.el, h('p', { class: 'field-label' }, 'Leave empty to mirror the whole body.')])];
+    const seeds = seedBox(this, this.app, f.seeds, (ids) => { f.seeds = ids; this.changed(); }, $t('Features to mirror'));
+    return [section($t('Mirror Face/Plane'), [plane.el]), section($t('Features to Mirror'), [seeds.el, h('p', { class: 'field-label' }, $t('Leave empty to mirror the whole body.'))])];
   }
 
   protected validate() {
-    return this.f.plane ? null : 'Select a mirror plane';
+    return this.f.plane ? null : $t('Select a mirror plane');
   }
 
   preview() {
@@ -622,17 +624,17 @@ export class MirrorPanel extends FeaturePanel<MirrorFeature> {
 export class PlanePanel extends FeaturePanel<PlaneFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const ref = new SelectionBox(this, 'First reference', { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.ref = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
+    const ref = new SelectionBox(this, $t('First reference'), { plane: true, planarOnly: true }, toPlane(this.app), (items) => { f.ref = (items[0]?.data as PlaneRef) ?? null; this.changed(); }, { single: true, icon: 'plane' });
     if (f.ref) ref.setItems([{ item: planeItem(this.app, f.ref), data: f.ref, label: planeLabel(this.app, f.ref) }]);
-    return [section('First Reference', [
+    return [section($t('First Reference'), [
       ref.el,
-      numberField({ label: 'Offset distance', icon: 'ruler', value: f.offset, kind: 'length', ctx: this.ctx(), onChange: (v) => { f.offset = v; this.changed(); } }),
-      checkbox('Flip offset', f.flip, (v) => { f.flip = v; this.changed(); }),
+      numberField({ label: $t('Offset distance'), icon: 'ruler', value: f.offset, kind: 'length', ctx: this.ctx(), onChange: (v) => { f.offset = v; this.changed(); } }),
+      checkbox($t('Flip offset'), f.flip, (v) => { f.flip = v; this.changed(); }),
     ])];
   }
 
   protected validate() {
-    return this.f.ref ? null : 'Select a plane or planar face';
+    return this.f.ref ? null : $t('Select a plane or planar face');
   }
 
   onBuild() {
@@ -646,13 +648,13 @@ export class PlanePanel extends FeaturePanel<PlaneFeature> {
 export class LoftPanel extends FeaturePanel<LoftFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const box = new SelectionBox(this, 'Profiles', { feature: true }, toFeature(this.app, isSketch), (items) => { f.profiles = items.map((i) => i.data as Id); this.changed(); }, { placeholder: 'Select two or more sketches in order', icon: 'loft' });
+    const box = new SelectionBox(this, $t('Profiles'), { feature: true }, toFeature(this.app, isSketch), (items) => { f.profiles = items.map((i) => i.data as Id); this.changed(); }, { placeholder: $t('Select two or more sketches in order'), icon: 'loft' });
     box.setItems(f.profiles.map((id) => ({ item: { kind: 'feature', id }, data: id, label: this.app.store.feature(id)?.name ?? id })));
-    return [section('Profiles', [box.el, checkbox('Ruled (straight) sections', f.ruled, (v) => { f.ruled = v; this.changed(); })])];
+    return [section($t('Profiles'), [box.el, checkbox($t('Ruled (straight) sections'), f.ruled, (v) => { f.ruled = v; this.changed(); })])];
   }
 
   protected validate() {
-    return this.f.profiles.length >= 2 ? null : 'Select at least two profile sketches';
+    return this.f.profiles.length >= 2 ? null : $t('Select at least two profile sketches');
   }
 
   preview() {
@@ -663,14 +665,14 @@ export class LoftPanel extends FeaturePanel<LoftFeature> {
 export class SweepPanel extends FeaturePanel<SweepFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const profile = this.sketchBox('Profile', () => f.profile, (id) => { f.profile = id; });
-    const path = new SelectionBox(this, 'Path', { feature: true }, toFeature(this.app, isSketch), (items) => { f.path = (items[0]?.data as Id) ?? null; this.changed(); }, { single: true, placeholder: 'Select the path sketch', icon: 'sweep' });
+    const profile = this.sketchBox($t('Profile'), () => f.profile, (id) => { f.profile = id; });
+    const path = new SelectionBox(this, $t('Path'), { feature: true }, toFeature(this.app, isSketch), (items) => { f.path = (items[0]?.data as Id) ?? null; this.changed(); }, { single: true, placeholder: $t('Select the path sketch'), icon: 'sweep' });
     if (f.path) path.setItems([{ item: { kind: 'feature', id: f.path }, data: f.path, label: this.app.store.feature(f.path)?.name ?? '' }]);
-    return [section('Profile and Path', [profile.el, path.el])];
+    return [section($t('Profile and Path'), [profile.el, path.el])];
   }
 
   protected validate() {
-    return this.f.profile && this.f.path ? null : 'Select a profile and a path';
+    return this.f.profile && this.f.path ? null : $t('Select a profile and a path');
   }
 
   preview() {

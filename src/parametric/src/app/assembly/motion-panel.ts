@@ -4,6 +4,7 @@
 // component, its turn, or what a mate measures, with velocities and
 // accelerations) that can be downloaded as CSV.
 
+import { $data, $t } from '../../i18n';
 import { type MotionResult, derivatives, mateSeries, pointPath, resultsCsv, turnPath, vectorDerivatives } from '../../assembly/motion';
 import { type SolverMate, relativePlacement } from '../../assembly/solver';
 import { type Quat, type Vec3, len } from '../../math/vec';
@@ -21,14 +22,14 @@ import type { AssemblyMode } from './mode';
 type Quantity = 0 | 1 | 2;
 type Axis = 'mag' | 'x' | 'y' | 'z';
 
-const KIND_LABELS: Record<MotionMotor['kind'], string> = { rotary: 'Rotary motor', linear: 'Linear motor', mate: 'Mate driver' };
-const KIND_NAMES: Record<MotionMotor['kind'], string> = { rotary: 'RotaryMotor', linear: 'LinearMotor', mate: 'MateDriver' };
+const KIND_LABELS: Record<MotionMotor['kind'], string> = { rotary: $t('Rotary motor'), linear: $t('Linear motor'), mate: $t('Mate driver') };
+const KIND_NAMES: Record<MotionMotor['kind'], string> = { rotary: $t('RotaryMotor'), linear: $t('LinearMotor'), mate: $t('MateDriver') };
 
 /** A new study's settings: 5 s at 30 frames a second. */
 const newStudy = (): MotionStudy => ({ id: '', name: '', duration: 5, fps: 30, motors: [] });
 
 export class MotionStudyPanel extends PropertyPanel {
-  title = 'Motion Study';
+  title = $t('Motion Study');
   icon = 'motionStudy';
   private study: MotionStudy;
   private readonly original: string;
@@ -67,10 +68,10 @@ export class MotionStudyPanel extends PropertyPanel {
     this.study = structuredClone(existing ?? newStudy());
     this.original = JSON.stringify(this.study);
     this.key = existing?.id ?? '';
-    if (existing) { this.editingId = existing.id; this.title = `Motion Study: ${existing.name}`; }
+    if (existing) { this.editingId = existing.id; this.title = $t('Motion Study: {0}', existing.name); }
     // A new study starts without results (not with those of one set up before and cancelled).
     else mode.forgetMotion('');
-    this.helpText = 'Add motors that turn or move components (or drive a distance or angle mate), then Calculate. Play the motion back and plot how a component or mate moves. The study starts from where the components are now.';
+    this.helpText = $t('Add motors that turn or move components (or drive a distance or angle mate), then Calculate. Play the motion back and plot how a component or mate moves. The study starts from where the components are now.');
     mode.app.selection.clear();
     // The assembly can change while the panel is open (a component dragged into a new start position):
     // playback stops, and the results show as out of date.
@@ -112,35 +113,35 @@ export class MotionStudyPanel extends PropertyPanel {
   private interferenceSection(res: MotionResult): HTMLElement {
     const items: HTMLElement[] = [];
     if (this.checking) {
-      this.bar = h('progress', { max: '1', value: '0', 'aria-label': 'Interference check progress' }) as HTMLProgressElement;
-      const cancel = h('button', { class: 'btn small', type: 'button' }, 'Cancel');
+      this.bar = h('progress', { max: '1', value: '0', 'aria-label': $t('Interference check progress') }) as HTMLProgressElement;
+      const cancel = h('button', { class: 'btn small', type: 'button' }, $t('Cancel'));
       // (The check stops after the frame it is on, and puts the scene back.)
       cancel.addEventListener('click', () => { this.runs++; this.checking = false; this.refreshTo('.kin-check'); });
-      items.push(h('p', { class: 'field-label', role: 'status' }, 'Checking frames for interference...'), this.bar, cancel);
+      items.push(h('p', { class: 'field-label', role: 'status' }, $t('Checking frames for interference...')), this.bar, cancel);
     } else {
-      const run = h('button', { class: 'btn small kin-check', type: 'button' }, icon('interference', 14), 'Check Interference');
+      const run = h('button', { class: 'btn small kin-check', type: 'button' }, icon('interference', 14), $t('Check Interference'));
       run.addEventListener('click', () => void this.checkInterference(res));
-      items.push(h('p', { class: 'field-label' }, `Finds components that overlap in ${Math.min(INTERFERENCE_FRAMES, res.frames.length)} frames spread over the motion.`), run);
+      items.push(h('p', { class: 'field-label' }, $t('Finds components that overlap in {0} frames spread over the motion.', Math.min(INTERFERENCE_FRAMES, res.frames.length))), run);
       const checked = this.clashes?.result === res ? this.clashes.list : null;
       const c = checked?.filter((f) => f.pairs.length) ?? null;
       const name = (id: Id) => this.mode.component(id)?.name ?? '?';
       // Pairs whose overlap could not be computed are not called clear (as the Interference Detection panel says).
       const failed = new Map<string, { pair: [Id, Id]; frames: number }>();
       for (const f of checked ?? []) for (const p of f.failed) { const k = p.join('|'); failed.set(k, { pair: p, frames: (failed.get(k)?.frames ?? 0) + 1 }); }
-      if (failed.size) items.push(h('p', { class: 'pm-msg error', role: 'alert' }, `Could not check ${[...failed.values()].map((x) => `${name(x.pair[0])} / ${name(x.pair[1])} (${x.frames} ${x.frames === 1 ? 'frame' : 'frames'})`).join(', ')}: the overlap could not be computed.`));
-      if (c && !c.length && !failed.size) items.push(h('p', { class: 'pm-msg info', role: 'status' }, 'No interference in the frames checked.'));
+      if (failed.size) items.push(h('p', { class: 'pm-msg error', role: 'alert' }, $t('Could not check {0}: the overlap could not be computed.', [...failed.values()].map((x) => `${name(x.pair[0])} / ${name(x.pair[1])} (${x.frames} ${x.frames === 1 ? 'frame' : 'frames'})`).join(', '))));
+      if (c && !c.length && !failed.size) items.push(h('p', { class: 'pm-msg info', role: 'status' }, $t('No interference in the frames checked.')));
       if (c?.length) {
-        const list = h('div', { class: 'file-list', role: 'list', 'aria-label': 'Interference over the motion' });
+        const list = h('div', { class: 'file-list', role: 'list', 'aria-label': $t('Interference over the motion') });
         for (const f of c) {
           const b = h('button', { class: 'file-item', type: 'button' }, h('span', { 'aria-hidden': 'true', style: { color: 'var(--danger)' } }, icon('interference', 16)),
-            h('span', { class: 'txt' }, h('span', { class: 'n' }, `${f.time.toFixed(2)} s`), h('span', { class: 'meta' }, f.pairs.map(([a, b]) => `${name(a)} and ${name(b)}`).join('; '))));
+            h('span', { class: 'txt' }, h('span', { class: 'n' }, `${f.time.toFixed(2)} s`), h('span', { class: 'meta' }, f.pairs.map(([a, b]) => $t('{0} and {1}', name(a), name(b))).join('; '))));
           b.addEventListener('click', () => { this.play(false); this.t = f.time; this.showAt(f.time); });
           list.append(h('div', { class: 'file-row', role: 'listitem' }, b));
         }
-        items.push(h('p', { class: 'pm-msg warn', role: 'status' }, `Components overlap in ${c.length} of the frames checked.`), list);
+        items.push(h('p', { class: 'pm-msg warn', role: 'status' }, $t('Components overlap in {0} of the frames checked.', c.length)), list);
       }
     }
-    return section('Interference', items, { collapsed: false });
+    return section($t('Interference'), items, { collapsed: false });
   }
 
   /** Settles when the last interference check has stopped using the worker's scene (a cancelled one finishes its frame). */
@@ -161,7 +162,7 @@ export class MotionStudyPanel extends PropertyPanel {
       await before;
       if (run === this.runs && !this.disposed) list = await this.mode.motionInterference(res, INTERFERENCE_FRAMES, (f) => { if (this.bar) this.bar.value = f; }, () => run !== this.runs || this.disposed);
     } catch (e) {
-      if (!this.disposed && run === this.runs) this.error = (e as Error).message;
+      if (!this.disposed && run === this.runs) this.error = $data((e as Error).message);
     } finally {
       done();
     }
@@ -180,35 +181,35 @@ export class MotionStudyPanel extends PropertyPanel {
         const v = Number(input.value);
         const ok = Number.isFinite(v) && v >= min && v <= max;
         input.setAttribute('aria-invalid', String(!ok));
-        input.title = ok ? '' : `Between ${min} and ${max}`;
+        input.title = ok ? '' : $t('Between {0} and {1}', min, max);
         if (ok) { set(v); this.stale(); }
       });
       return h('div', {}, h('div', { class: 'field-label', 'aria-hidden': 'true' }, label), input);
     };
-    return section('Study', [
-      num('Duration (s)', this.study.duration, 0.1, 3600, '0.1', (v) => { this.study.duration = v; }),
-      num('Frames per second', this.study.fps, 1, 240, '1', (v) => { this.study.fps = Math.round(v); }),
+    return section($t('Study'), [
+      num($t('Duration (s)'), this.study.duration, 0.1, 3600, '0.1', (v) => { this.study.duration = v; }),
+      num($t('Frames per second'), this.study.fps, 1, 240, '1', (v) => { this.study.fps = Math.round(v); }),
     ], { icon: 'motionStudy' });
   }
 
   private motorsSection(): HTMLElement {
-    const list = h('div', { class: 'file-list', role: 'list', 'aria-label': 'Motors' });
+    const list = h('div', { class: 'file-list', role: 'list', 'aria-label': $t('Motors') });
     this.study.motors.forEach((m, i) => {
       const edit = h('button', { class: 'file-item', type: 'button', 'data-motor': m.id },
         h('span', { 'aria-hidden': 'true' }, icon(m.kind === 'mate' ? 'smartDimension' : m.kind === 'rotary' ? 'rotateComponent' : 'moveComponent', 16)),
         h('span', { class: 'txt' }, h('span', { class: 'n' }, `${m.name}${m.suppressed ? ' (suppressed)' : ''}`), h('span', { class: 'meta' }, this.describeMotor(m))));
       edit.addEventListener('click', () => { this.motor = structuredClone(m); this.motorIndex = i; this.refreshTo(MOTOR_FIRST); });
-      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Delete ${m.name}` }, icon('trash', 14));
+      const del = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('Delete {0}', m.name) }, icon('trash', 14));
       del.addEventListener('click', () => { this.study.motors.splice(i, 1); this.stale(); this.refreshTo('.kin-add-motor'); });
       list.append(h('div', { class: 'file-row kin-motor', role: 'listitem' }, edit, del));
     });
-    const add = h('button', { class: 'btn small kin-add-motor', type: 'button' }, icon('add', 14), 'Add Motor');
+    const add = h('button', { class: 'btn small kin-add-motor', type: 'button' }, icon('add', 14), $t('Add Motor'));
     add.addEventListener('click', () => {
       this.motor = { id: '', name: '', kind: 'rotary', profile: 'constant', speed: 60 };
       this.motorIndex = -1;
       this.refreshTo(MOTOR_FIRST);
     });
-    return section('Motors', [...(this.study.motors.length ? [list] : [h('p', { class: 'field-label' }, 'No motors yet: add one to drive the mechanism.')]), add]);
+    return section($t('Motors'), [...(this.study.motors.length ? [list] : [h('p', { class: 'field-label' }, $t('No motors yet: add one to drive the mechanism.'))]), add]);
   }
 
   private describeMotor(m: MotionMotor): string {
@@ -219,28 +220,28 @@ export class MotionStudyPanel extends PropertyPanel {
     const v = (p: Param | undefined, len = lengthy) => (p === undefined ? '?' : typeof p === 'string' ? p : String(Math.round((len ? p / u.scale : p) * 1000) / 1000));
     const unit = m.kind === 'rotary' ? (m.rpm ? ' rpm' : '°/s') : lengthy ? ` ${u.length}/s` : '°/s';
     const what = m.mate ? this.mode.doc.mates.find((x) => x.id === m.mate)?.name ?? '?' : m.ref && 'comp' in m.ref ? this.mode.component(m.ref.comp)?.name ?? '?' : '?';
-    const how = m.profile === 'constant' ? `${v(m.speed)}${unit}` : m.profile === 'oscillate' ? `±${v(m.amplitude)} at ${v(m.frequency, false)} Hz` : `${v(m.from)} to ${v(m.to)}`;
-    return `${KIND_LABELS[m.kind]}, ${what}: ${how}${m.reverse ? ', reversed' : ''}`;
+    const how = m.profile === 'constant' ? `${v(m.speed)}${unit}` : m.profile === 'oscillate' ? $t('±{0} at {1} Hz', v(m.amplitude), v(m.frequency, false)) : $t('{0} to {1}', v(m.from), v(m.to));
+    return `${KIND_LABELS[m.kind]}, ${what}: ${how}${m.reverse ? $t(', reversed') : ''}`;
   }
 
   private calcSection(res: MotionResult | null): HTMLElement {
     const items: HTMLElement[] = [];
     const old = this.mode.motionOf(this.key, this.study);
     if (this.computing) {
-      this.bar = h('progress', { max: '1', value: String(this.progress), 'aria-label': 'Calculation progress' }) as HTMLProgressElement;
-      const cancel = h('button', { class: 'btn small', type: 'button' }, 'Cancel');
+      this.bar = h('progress', { max: '1', value: String(this.progress), 'aria-label': $t('Calculation progress') }) as HTMLProgressElement;
+      const cancel = h('button', { class: 'btn small', type: 'button' }, $t('Cancel'));
       cancel.addEventListener('click', () => { this.runs++; this.computing = false; this.app.refreshPanel(); });
-      items.push(h('p', { class: 'field-label', role: 'status' }, 'Calculating the motion...'), this.bar, cancel);
+      items.push(h('p', { class: 'field-label', role: 'status' }, $t('Calculating the motion...')), this.bar, cancel);
     } else {
-      const calc = h('button', { class: 'btn small primary', type: 'button', disabled: !this.study.motors.length }, icon('rebuild', 14), res ? 'Calculate again' : 'Calculate');
+      const calc = h('button', { class: 'btn small primary', type: 'button', disabled: !this.study.motors.length }, icon('rebuild', 14), res ? $t('Calculate again') : $t('Calculate'));
       calc.addEventListener('click', () => void this.calculate());
       items.push(calc);
-      if (this.error) items.push(h('p', { class: 'pm-msg error', role: 'alert' }, this.error));
-      else if (old && !old.current) items.push(h('p', { class: 'pm-msg warn', role: 'status' }, 'The results are out of date: the assembly or the study changed since they were calculated. Calculate again.'));
-      else if (res?.stop) items.push(h('p', { class: `pm-msg ${res.stop.kind === 'limit' ? 'warn' : 'error'}`, role: 'alert' }, res.stop.message));
-      else if (res) items.push(h('p', { class: 'pm-msg info', role: 'status' }, `Calculated ${res.frames.length} frames.`));
+      if (this.error) items.push(h('p', { class: 'pm-msg error', role: 'alert' }, $data(this.error)));
+      else if (old && !old.current) items.push(h('p', { class: 'pm-msg warn', role: 'status' }, $t('The results are out of date: the assembly or the study changed since they were calculated. Calculate again.')));
+      else if (res?.stop) items.push(h('p', { class: `pm-msg ${res.stop.kind === 'limit' ? 'warn' : 'error'}`, role: 'alert' }, $data(res.stop.message)));
+      else if (res) items.push(h('p', { class: 'pm-msg info', role: 'status' }, $t('Calculated {0} frames.', res.frames.length)));
     }
-    return section('Calculation', items);
+    return section($t('Calculation'), items);
   }
 
   /** The study changed: results no longer match it (they stay cached for an undo of the change). */
@@ -276,7 +277,7 @@ export class MotionStudyPanel extends PropertyPanel {
 
   private playSection(res: MotionResult): HTMLElement {
     const end = res.times[res.times.length - 1];
-    const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: String(Math.round((this.t / Math.max(end, 1e-9)) * 1000)), 'aria-label': 'Study time', class: 'kin-slider' }) as HTMLInputElement;
+    const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', value: String(Math.round((this.t / Math.max(end, 1e-9)) * 1000)), 'aria-label': $t('Study time'), class: 'kin-slider' }) as HTMLInputElement;
     slider.addEventListener('input', () => { this.play(false); this.t = (Number(slider.value) / 1000) * end; this.showAt(this.t); });
     // Arrow keys step one frame (a thousandth of the study can be short of the next frame, or skip many).
     slider.addEventListener('keydown', (e) => {
@@ -290,14 +291,14 @@ export class MotionStudyPanel extends PropertyPanel {
     });
     this.slider = slider;
     this.clock = h('div', { class: 'field-label kin-clock', 'aria-live': 'off' });
-    const play = h('button', { class: 'btn small', type: 'button', disabled: this.checking }, icon(this.playing ? 'pause' : 'play', 16), this.playing ? 'Pause' : 'Play') as HTMLButtonElement;
+    const play = h('button', { class: 'btn small', type: 'button', disabled: this.checking }, icon(this.playing ? 'pause' : 'play', 16), this.playing ? $t('Pause') : $t('Play')) as HTMLButtonElement;
     play.addEventListener('click', () => this.play(!this.playing));
     this.playBtn = play;
-    const toStart = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'To the start', onclick: () => { this.play(false); this.t = 0; this.showAt(0); } }, icon('upToLine', 16));
-    const toEnd = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'To the end', onclick: () => { this.play(false); this.t = end; this.showAt(end); } }, icon('downToLine', 16));
-    const speed = selectField('Playback speed', String(this.speed), [{ value: '0.25', label: '¼ speed' }, { value: '0.5', label: '½ speed' }, { value: '1', label: 'Real time' }, { value: '2', label: '2× speed' }, { value: '5', label: '5× speed' }], (v) => { this.speed = Number(v); });
+    const toStart = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('To the start'), onclick: () => { this.play(false); this.t = 0; this.showAt(0); } }, icon('upToLine', 16));
+    const toEnd = h('button', { class: 'icon-btn', type: 'button', 'aria-label': $t('To the end'), onclick: () => { this.play(false); this.t = end; this.showAt(end); } }, icon('downToLine', 16));
+    const speed = selectField($t('Playback speed'), String(this.speed), [{ value: '0.25', label: $t('¼ speed') }, { value: '0.5', label: $t('½ speed') }, { value: '1', label: $t('Real time') }, { value: '2', label: $t('2× speed') }, { value: '5', label: $t('5× speed') }], (v) => { this.speed = Number(v); });
     queueMicrotask(() => this.showAt(this.t));
-    return section('Playback', [h('div', { class: 'row kin-play' }, toStart, play, toEnd), slider, this.clock, checkbox('Loop', this.loop, (v) => { this.loop = v; }), speed]);
+    return section($t('Playback'), [h('div', { class: 'row kin-play' }, toStart, play, toEnd), slider, this.clock, checkbox($t('Loop'), this.loop, (v) => { this.loop = v; }), speed]);
   }
 
   private play(on: boolean) {
@@ -305,7 +306,7 @@ export class MotionStudyPanel extends PropertyPanel {
     // Not while the worker's scene is moved frame by frame for the interference check.
     this.playing = on && !!res && !this.checking;
     cancelAnimationFrame(this.raf);
-    if (this.playBtn) this.playBtn.replaceChildren(icon(this.playing ? 'pause' : 'play', 16), this.playing ? 'Pause' : 'Play');
+    if (this.playBtn) this.playBtn.replaceChildren(icon(this.playing ? 'pause' : 'play', 16), this.playing ? $t('Pause') : $t('Play'));
     if (!this.playing || !res) return;
     const end = res.times[res.times.length - 1];
     if (this.t >= end - 1e-9) this.t = 0;
@@ -336,7 +337,7 @@ export class MotionStudyPanel extends PropertyPanel {
     if (this.slider && document.activeElement !== this.slider) this.slider.value = String(Math.round((t / Math.max(end, 1e-9)) * 1000));
     if (this.clock) this.clock.textContent = `${t.toFixed(2)} s / ${end.toFixed(2)} s`;
     // (Read out as the time, not as the slider's 0 to 1000.)
-    this.slider?.setAttribute('aria-valuetext', `${t.toFixed(2)} s of ${end.toFixed(2)} s`);
+    this.slider?.setAttribute('aria-valuetext', $t('{0} s of {1} s', t.toFixed(2), end.toFixed(2)));
     if (this.plotCursor) {
       const x = plotX(res.times[i], end);
       this.plotCursor.setAttribute('x1', String(x));
@@ -366,49 +367,49 @@ export class MotionStudyPanel extends PropertyPanel {
     const comps = doc.components.filter((c) => !c.suppressed && !c.fixed);
     const mates = this.measurable();
     const options = [
-      ...comps.map((c) => ({ value: `comp:${c.id}`, label: `Component: ${c.name}` })),
-      ...mates.map((m) => ({ value: `mate:${m.id}`, label: `Mate: ${doc.mates.find((x) => x.id === m.id)?.name ?? m.id}` })),
+      ...comps.map((c) => ({ value: `comp:${c.id}`, label: $t('Component: {0}', c.name) })),
+      ...mates.map((m) => ({ value: `mate:${m.id}`, label: $t('Mate: {0}', doc.mates.find((x) => x.id === m.id)?.name ?? m.id) })),
     ];
     if (!options.some((o) => o.value === this.target)) {
       // The component the first motor drives, else the first one that moves.
       const first = this.study.motors.find((m) => m.ref && 'comp' in m.ref)?.ref;
       this.target = first && 'comp' in first && comps.some((c) => c.id === first.comp) ? `comp:${first.comp}` : options[0]?.value ?? '';
     }
-    if (!options.length) return section('Results', [h('p', { class: 'field-label' }, 'No component moves.')]);
-    const items: HTMLElement[] = [selectField('Result of', this.target, options, (v) => { this.target = v; this.point = null; this.app.refreshPanel(); }, 'part')];
+    if (!options.length) return section($t('Results'), [h('p', { class: 'field-label' }, $t('No component moves.'))]);
+    const items: HTMLElement[] = [selectField($t('Result of'), this.target, options, (v) => { this.target = v; this.point = null; this.app.refreshPanel(); }, 'part')];
     const isComp = this.target.startsWith('comp:');
     if (isComp) {
       const comp = this.target.slice(5);
-      const box = new SelectionBox(this, 'Point (optional)', { vertex: true, face: true, edge: true }, (it) => this.pointOf(it, comp), (sel) => {
+      const box = new SelectionBox(this, $t('Point (optional)'), { vertex: true, face: true, edge: true }, (it) => this.pointOf(it, comp), (sel) => {
         const p = sel[0]?.data as { comp: Id; local: Vec3; label: string } | undefined;
         this.point = p ?? null;
         this.app.refreshPanel();
-      }, { single: true, placeholder: 'The component\'s origin; or select a vertex, edge or face of it', icon: 'point' });
+      }, { single: true, placeholder: $t('The component\'s origin; or select a vertex, edge or face of it'), icon: 'point' });
       if (this.point) box.setItems([{ item: null, data: this.point, label: this.point.label }]);
       items.push(box.el,
-        selectField('Quantity', `${this.angular ? 'a' : 'l'}${this.quantity}`, [
-          { value: 'l0', label: 'Linear displacement' }, { value: 'l1', label: 'Linear velocity' }, { value: 'l2', label: 'Linear acceleration' },
-          { value: 'a0', label: 'Angular displacement' }, { value: 'a1', label: 'Angular velocity' }, { value: 'a2', label: 'Angular acceleration' },
+        selectField($t('Quantity'), `${this.angular ? 'a' : 'l'}${this.quantity}`, [
+          { value: 'l0', label: $t('Linear displacement') }, { value: 'l1', label: $t('Linear velocity') }, { value: 'l2', label: $t('Linear acceleration') },
+          { value: 'a0', label: $t('Angular displacement') }, { value: 'a1', label: $t('Angular velocity') }, { value: 'a2', label: $t('Angular acceleration') },
         ], (v) => { this.angular = v[0] === 'a'; this.quantity = Number(v[1]) as Quantity; this.app.refreshPanel(); }),
-        selectField<Axis>('Vector component', this.axis, [{ value: 'mag', label: 'Magnitude' }, { value: 'x', label: 'X' }, { value: 'y', label: 'Y' }, { value: 'z', label: 'Z' }], (v) => { this.axis = v; this.app.refreshPanel(); }));
+        selectField<Axis>($t('Vector component'), this.axis, [{ value: 'mag', label: $t('Magnitude') }, { value: 'x', label: 'X' }, { value: 'y', label: 'Y' }, { value: 'z', label: 'Z' }], (v) => { this.axis = v; this.app.refreshPanel(); }));
     } else {
-      items.push(selectField('Quantity', String(this.quantity), [{ value: '0', label: 'Value' }, { value: '1', label: 'Rate of change' }, { value: '2', label: 'Second derivative' }], (v) => { this.quantity = Number(v) as Quantity; this.app.refreshPanel(); }));
+      items.push(selectField($t('Quantity'), String(this.quantity), [{ value: '0', label: $t('Value') }, { value: '1', label: $t('Rate of change') }, { value: '2', label: $t('Second derivative') }], (v) => { this.quantity = Number(v) as Quantity; this.app.refreshPanel(); }));
     }
     const series = this.series(res);
     if (series) items.push(this.plot(res, series));
-    const csv = h('button', { class: 'btn small', type: 'button', disabled: !series }, icon('download', 14), 'Download CSV');
+    const csv = h('button', { class: 'btn small', type: 'button', disabled: !series }, icon('download', 14), $t('Download CSV'));
     csv.addEventListener('click', () => this.downloadCsv(res));
     items.push(csv);
-    return section('Results', items);
+    return section($t('Results'), items);
   }
 
   /** A picked vertex, edge or face as a point of the component (its coordinates in the component). */
   private pointOf(it: SelItem, comp: Id): SelBoxItem | null {
     const mode = this.mode;
     let world: Vec3 | null = null, owner: Id | undefined, label = '';
-    if (it.kind === 'vertex') { world = it.p; label = 'Vertex'; owner = mode.vertexOf(it.p)?.comp; }
-    if (it.kind === 'face') { const f = this.app.faces[it.index]; owner = mode.faceComponent(it.index)?.id; world = f?.center ?? null; label = `Face (${f?.type}) centre`; }
-    if (it.kind === 'edge') { const e = this.app.edges[it.index]; owner = mode.edgeComponent(it.index)?.id; world = e ? e.center ?? e.mid : null; label = `Edge (${e?.type}) ${e?.center ? 'centre' : 'midpoint'}`; }
+    if (it.kind === 'vertex') { world = it.p; label = $t('Vertex'); owner = mode.vertexOf(it.p)?.comp; }
+    if (it.kind === 'face') { const f = this.app.faces[it.index]; owner = mode.faceComponent(it.index)?.id; world = f?.center ?? null; label = $t('Face ({0}) centre', f?.type); }
+    if (it.kind === 'edge') { const e = this.app.edges[it.index]; owner = mode.edgeComponent(it.index)?.id; world = e ? e.center ?? e.mid : null; label = $t('Edge ({0}) {1}', e?.type, e?.center ? $t('centre') : $t('midpoint')); }
     const pl = mode.shownPlacement(comp);
     if (!world || !pl || owner !== comp) return null;
     const local = relativePlacement(pl, { p: world, q: [0, 0, 0, 1] }).p;
@@ -425,7 +426,7 @@ export class MotionStudyPanel extends PropertyPanel {
       if (!m || !s) return null;
       const vals = this.quantity === 0 ? s.values : derivatives(res.times, s.values)[this.quantity === 1 ? 'd1' : 'd2'];
       const lengthy = s.kind === 'length';
-      const name = `${this.mode.doc.mates.find((x) => x.id === m.id)?.name ?? ''} ${['value', 'rate of change', 'second derivative'][this.quantity]}`;
+      const name = `${this.mode.doc.mates.find((x) => x.id === m.id)?.name ?? ''} ${[$t('value'), $t('rate of change'), $t('second derivative')][this.quantity]}`;
       return { values: lengthy ? vals.map((v) => v / u.scale) : vals, name, unit: `${lengthy ? u.length : '°'}${per}` };
     }
     const comp = this.target.slice(5);
@@ -469,7 +470,7 @@ export class MotionStudyPanel extends PropertyPanel {
     };
     const fmtN = (v: number) => (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? v.toExponential(2) : String(Math.round(v * 100) / 100));
     const fmtV = (v: number) => (Math.abs(v) < eps ? '0' : fmtN(v));
-    const svg = el('svg', { viewBox: `0 0 ${PLOT.w} ${PLOT.h}`, class: 'kin-plot', role: 'img', 'aria-label': `Plot of ${s.name} (${s.unit}) against time, from ${fmtV(min)} to ${fmtV(max)}` });
+    const svg = el('svg', { viewBox: `0 0 ${PLOT.w} ${PLOT.h}`, class: 'kin-plot', role: 'img', 'aria-label': $t('Plot of {0} ({1}) against time, from {2} to {3}', s.name, s.unit, fmtV(min), fmtV(max)) });
     const x0 = PLOT.left, x1 = PLOT.w - PLOT.right, yb = PLOT.h - PLOT.bottom;
     svg.append(
       el('rect', { x: x0, y: PLOT.top, width: x1 - x0, height: yb - PLOT.top, class: 'kin-plot-frame' }),
@@ -496,25 +497,25 @@ export class MotionStudyPanel extends PropertyPanel {
 
   private downloadCsv(res: MotionResult) {
     const u = UNIT_SYSTEMS[this.mode.doc.units];
-    const cols: { name: string; values: number[] }[] = [{ name: 'Time (s)', values: res.times }];
+    const cols: { name: string; values: number[] }[] = [{ name: $t('Time (s)'), values: res.times }];
     if (this.target.startsWith('mate:')) {
       const m = this.measurable().find((x) => x.id === this.target.slice(5));
       const s = m && this.mateSeries(res, m);
       if (!s) return;
       const k = s.kind === 'length' ? 1 / u.scale : 1, unit = s.kind === 'length' ? u.length : 'deg';
       const d = derivatives(res.times, s.values);
-      cols.push({ name: `Value (${unit})`, values: s.values.map((v) => v * k) }, { name: `Rate (${unit}/s)`, values: d.d1.map((v) => v * k) }, { name: `Second derivative (${unit}/s^2)`, values: d.d2.map((v) => v * k) });
+      cols.push({ name: $t('Value ({0})', unit), values: s.values.map((v) => v * k) }, { name: $t('Rate ({0}/s)', unit), values: d.d1.map((v) => v * k) }, { name: $t('Second derivative ({0}/s^2)', unit), values: d.d2.map((v) => v * k) });
     } else {
       const v = this.vectors(res, this.target.slice(5));
       const add = (name: string, list: Vec3[], unit: string, k: number) => {
         for (const [i, a] of ['X', 'Y', 'Z'].entries()) cols.push({ name: `${name} ${a} (${unit})`, values: list.map((x) => x[i] * k) });
-        cols.push({ name: `${name} magnitude (${unit})`, values: list.map((x) => len(x) * k) });
+        cols.push({ name: $t('{0} magnitude ({1})', name, unit), values: list.map((x) => len(x) * k) });
       };
-      ['Displacement', 'Velocity', 'Acceleration'].forEach((n, i) => add(n, v.linear[i], `${u.length}${['', '/s', '/s^2'][i]}`, 1 / u.scale));
-      ['Angle', 'Angular velocity', 'Angular acceleration'].forEach((n, i) => add(n, v.angular[i], `deg${['', '/s', '/s^2'][i]}`, 1));
+      [$t('Displacement'), $t('Velocity'), $t('Acceleration')].forEach((n, i) => add(n, v.linear[i], `${u.length}${['', '/s', '/s^2'][i]}`, 1 / u.scale));
+      [$t('Angle'), $t('Angular velocity'), $t('Angular acceleration')].forEach((n, i) => add(n, v.angular[i], `deg${['', '/s', '/s^2'][i]}`, 1));
     }
     const label = this.target.startsWith('mate:') ? this.mode.doc.mates.find((x) => x.id === this.target.slice(5))?.name : this.mode.component(this.target.slice(5))?.name;
-    download(new Blob(csvParts(cols), { type: 'text/csv' }), `${safeName(this.study.name || 'Motion Study')} ${safeName(label ?? '')}.csv`);
+    download(new Blob(csvParts(cols), { type: 'text/csv' }), `${safeName(this.study.name || $t('Motion Study'))} ${safeName(label ?? '')}.csv`);
   }
 
   // ---------- a motor ----------
@@ -524,8 +525,8 @@ export class MotionStudyPanel extends PropertyPanel {
     const ctx = this.app.unitContext();
     const set = (patch: Partial<MotionMotor>) => { Object.assign(this.motor!, patch); this.app.refreshPanel(); };
     const items: HTMLElement[] = [
-      h('div', { class: 'field-label' }, 'Motor type'),
-      segmented('Motor type', m.kind, [{ value: 'rotary', label: 'Rotary' }, { value: 'linear', label: 'Linear' }, { value: 'mate', label: 'Mate' }], (v) => {
+      h('div', { class: 'field-label' }, $t('Motor type')),
+      segmented($t('Motor type'), m.kind, [{ value: 'rotary', label: $t('Rotary') }, { value: 'linear', label: $t('Linear') }, { value: 'mate', label: $t('Mate') }], (v) => {
         const p: MotionProfile = v !== 'mate' && m.profile === 'ramp' ? 'constant' : m.profile;
         Object.assign(this.motor!, { kind: v, profile: p, ref: v === 'mate' ? undefined : m.ref, mate: undefined, rpm: v === 'rotary' ? m.rpm : undefined });
         if (p === 'constant' && m.speed === undefined) this.motor!.speed = 10;
@@ -534,37 +535,37 @@ export class MotionStudyPanel extends PropertyPanel {
     ];
     if (m.kind === 'mate') {
       const mates = this.mode.doc.mates.filter((x) => (x.type === 'distance' || x.type === 'angle') && !x.limit);
-      if (!mates.length) items.push(h('p', { class: 'pm-msg warn' }, 'The assembly has no distance or angle mate (without limits) to drive.'));
+      if (!mates.length) items.push(h('p', { class: 'pm-msg warn' }, $t('The assembly has no distance or angle mate (without limits) to drive.')));
       else {
         if (!mates.some((x) => x.id === m.mate)) m.mate = mates[0].id;
-        items.push(selectField('Mate to drive', m.mate!, mates.map((x) => ({ value: x.id, label: `${x.name} (${MATE_LABELS[x.type]})` })), (v) => set({ mate: v }), 'mate'));
+        items.push(selectField($t('Mate to drive'), m.mate!, mates.map((x) => ({ value: x.id, label: `${x.name} (${$data(MATE_LABELS[x.type])})` })), (v) => set({ mate: v }), 'mate'));
       }
     } else {
       // On a hinge or slider, or on a face or edge of the component to move.
       const want = m.kind === 'rotary' ? 'hinge' : 'slider';
       const mounts = this.mode.doc.mates.filter((x) => x.type === want);
       if (m.mate && !mounts.some((x) => x.id === m.mate)) delete m.mate;
-      items.push(selectField('Motor on', m.mate ?? '', [{ value: '', label: 'A face or edge (select it below)' }, ...mounts.map((x) => ({ value: x.id, label: `${x.name} (${MATE_LABELS[x.type]})` }))], (v) => {
+      items.push(selectField($t('Motor on'), m.mate ?? '', [{ value: '', label: $t('A face or edge (select it below)') }, ...mounts.map((x) => ({ value: x.id, label: `${x.name} (${$data(MATE_LABELS[x.type])})` }))], (v) => {
         if (v) { this.motor!.mate = v; delete this.motor!.ref; } else delete this.motor!.mate;
         this.app.refreshPanel();
       }, 'mate'));
     }
     if (m.kind !== 'mate' && !m.mate) {
-      const box = new SelectionBox(this, m.kind === 'rotary' ? 'Motor axis' : 'Motor direction', { face: true, edge: true }, (it) => {
+      const box = new SelectionBox(this, m.kind === 'rotary' ? $t('Motor axis') : $t('Motor direction'), { face: true, edge: true }, (it) => {
         const r = this.mode.refOf(it);
         if (!r || !('comp' in r) || !('face' in r || 'edge' in r)) return null;
-        return { item: it, data: r, label: `${'face' in r ? `Face (${r.face.sig.type})` : `Edge (${r.edge.sig.type})`} of ${this.mode.component(r.comp)?.name ?? '?'}` };
+        return { item: it, data: r, label: $t('{0} of {1}', 'face' in r ? $t('Face ({0})', r.face.sig.type) : $t('Edge ({0})', r.edge.sig.type), this.mode.component(r.comp)?.name ?? '?') };
       }, (sel) => { this.motor!.ref = sel[0]?.data as MotionMotor['ref']; }, {
         single: true, icon: 'axis',
-        placeholder: m.kind === 'rotary' ? 'Select a round face or edge of the component to turn (or a straight edge or face along its axis)' : 'Select a straight edge or face of the component to move, along it (or across a face)',
+        placeholder: m.kind === 'rotary' ? $t('Select a round face or edge of the component to turn (or a straight edge or face along its axis)') : $t('Select a straight edge or face of the component to move, along it (or across a face)'),
       });
-      if (m.ref && 'comp' in m.ref) box.setItems([{ item: this.mode.itemOf(m.ref), data: m.ref, label: `${'face' in m.ref ? `Face (${m.ref.face.sig.type})` : 'edge' in m.ref ? `Edge (${m.ref.edge.sig.type})` : 'Component'} of ${this.mode.component(m.ref.comp)?.name ?? '?'}` }]);
+      if (m.ref && 'comp' in m.ref) box.setItems([{ item: this.mode.itemOf(m.ref), data: m.ref, label: $t('{0} of {1}', 'face' in m.ref ? $t('Face ({0})', m.ref.face.sig.type) : 'edge' in m.ref ? $t('Edge ({0})', m.ref.edge.sig.type) : $t('Component'), this.mode.component(m.ref.comp)?.name ?? '?') }]);
       items.push(box.el);
     }
     const profiles: { value: MotionProfile; label: string }[] = m.kind === 'mate'
-      ? [{ value: 'constant', label: 'Constant speed' }, { value: 'oscillate', label: 'Harmonic' }, { value: 'ramp', label: 'Linear ramp between values' }]
-      : [{ value: 'constant', label: 'Constant speed' }, { value: 'oscillate', label: 'Oscillating' }];
-    items.push(selectField<MotionProfile>('Motion', m.profile, profiles, (v) => {
+      ? [{ value: 'constant', label: $t('Constant speed') }, { value: 'oscillate', label: $t('Harmonic') }, { value: 'ramp', label: $t('Linear ramp between values') }]
+      : [{ value: 'constant', label: $t('Constant speed') }, { value: 'oscillate', label: $t('Oscillating') }];
+    items.push(selectField<MotionProfile>($t('Motion'), m.profile, profiles, (v) => {
       const defaults: Partial<MotionMotor> = v === 'constant' ? { speed: m.speed ?? 10 } : v === 'oscillate' ? { amplitude: m.amplitude ?? 10, frequency: m.frequency ?? 1 } : { from: m.from ?? 0, to: m.to ?? 10 };
       set({ profile: v, ...defaults });
     }));
@@ -580,19 +581,19 @@ export class MotionStudyPanel extends PropertyPanel {
     };
     if (m.profile === 'constant') {
       if (m.kind === 'rotary') {
-        items.push(field('Speed', 'speed', 'angle', m.rpm ? 'rpm' : '°/s'),
-          segmented('Speed unit', m.rpm ? 'rpm' : 'deg', [{ value: 'deg', label: '°/s' }, { value: 'rpm', label: 'rpm' }], (v) => set({ rpm: v === 'rpm' ? true : undefined })));
-      } else items.push(field('Speed', 'speed', kind, `${unit}/s`));
-    } else if (m.profile === 'oscillate') items.push(field('Amplitude', 'amplitude', kind, unit), field('Frequency', 'frequency', 'angle', 'Hz'));
-    else items.push(field('Start value', 'from', kind, unit), field('End value', 'to', kind, unit));
-    if (m.profile !== 'ramp') items.push(checkbox('Reverse direction', !!m.reverse, (v) => { this.motor!.reverse = v || undefined; }));
-    items.push(checkbox('Suppressed', !!m.suppressed, (v) => { this.motor!.suppressed = v || undefined; }));
-    const done = h('button', { class: 'btn small primary', type: 'button' }, this.motorIndex < 0 ? 'Add' : 'Apply');
+        items.push(field($t('Speed'), 'speed', 'angle', m.rpm ? 'rpm' : '°/s'),
+          segmented($t('Speed unit'), m.rpm ? 'rpm' : 'deg', [{ value: 'deg', label: '°/s' }, { value: 'rpm', label: 'rpm' }], (v) => set({ rpm: v === 'rpm' ? true : undefined })));
+      } else items.push(field($t('Speed'), 'speed', kind, `${unit}/s`));
+    } else if (m.profile === 'oscillate') items.push(field($t('Amplitude'), 'amplitude', kind, unit), field($t('Frequency'), 'frequency', 'angle', 'Hz'));
+    else items.push(field($t('Start value'), 'from', kind, unit), field($t('End value'), 'to', kind, unit));
+    if (m.profile !== 'ramp') items.push(checkbox($t('Reverse direction'), !!m.reverse, (v) => { this.motor!.reverse = v || undefined; }));
+    items.push(checkbox($t('Suppressed'), !!m.suppressed, (v) => { this.motor!.suppressed = v || undefined; }));
+    const done = h('button', { class: 'btn small primary', type: 'button' }, this.motorIndex < 0 ? $t('Add') : $t('Apply'));
     done.addEventListener('click', () => this.finishMotor(true));
-    const back = h('button', { class: 'btn small', type: 'button' }, 'Cancel');
+    const back = h('button', { class: 'btn small', type: 'button' }, $t('Cancel'));
     back.addEventListener('click', () => this.finishMotor(false));
     items.push(h('div', { class: 'row kin-motor-buttons' }, done, back));
-    const form = section(this.motorIndex < 0 ? 'Add Motor' : `Motor: ${m.name}`, items, { icon: 'motionStudy' });
+    const form = section(this.motorIndex < 0 ? $t('Add Motor') : $t('Motor: {0}', m.name), items, { icon: 'motionStudy' });
     form.classList.add('kin-motor-form');
     // Escape and Enter are the motor's Cancel and Add (or Apply), not the whole study's.
     form.addEventListener('keydown', (e) => {
@@ -611,8 +612,8 @@ export class MotionStudyPanel extends PropertyPanel {
     const had = this.el.contains(document.activeElement);
     if (save) {
       if (!this.checkFields()) return;
-      if (m.kind !== 'mate' && !m.ref && !m.mate) { this.setMessage('error', m.kind === 'rotary' ? 'Select the motor\'s axis (a round face or edge of the component to turn), or a hinge to put it on.' : 'Select the motor\'s direction (a straight edge or face of the component to move), or a slider to put it on.'); return; }
-      if (m.kind === 'mate' && !m.mate) { this.setMessage('error', 'Select the mate to drive.'); return; }
+      if (m.kind !== 'mate' && !m.ref && !m.mate) { this.setMessage('error', m.kind === 'rotary' ? $t('Select the motor\'s axis (a round face or edge of the component to turn), or a hinge to put it on.') : $t('Select the motor\'s direction (a straight edge or face of the component to move), or a slider to put it on.')); return; }
+      if (m.kind === 'mate' && !m.mate) { this.setMessage('error', $t('Select the mate to drive.')); return; }
       // Only the fields of its kind and profile are kept.
       const keep: (keyof MotionMotor)[] = m.profile === 'constant' ? ['speed'] : m.profile === 'oscillate' ? ['amplitude', 'frequency'] : ['from', 'to'];
       for (const k of ['speed', 'amplitude', 'frequency', 'from', 'to'] as const) if (!keep.includes(k)) delete m[k];
@@ -650,13 +651,13 @@ export class MotionStudyPanel extends PropertyPanel {
     this.runs++;
     this.mode.previewPlacements(null);
     const st = structuredClone(this.study);
-    if (this.existing) this.mode.commit(`Edit ${st.name}`, (d) => { d.studies = (d.studies ?? []).map((s) => (s.id === st.id ? st : s)); }, false);
+    if (this.existing) this.mode.commit($t('Edit {0}', st.name), (d) => { d.studies = (d.studies ?? []).map((s) => (s.id === st.id ? st : s)); }, false);
     else {
-      this.mode.commit('Add motion study', (d) => {
+      this.mode.commit($t('Add motion study'), (d) => {
         st.id = nextAsmId(d, 's');
         let k = (d.studies?.length ?? 0) + 1;
-        while (d.studies?.some((s) => s.name.toLowerCase() === `motion study${k}`)) k++;
-        st.name = `Motion Study${k}`;
+        while (d.studies?.some((s) => s.name.toLowerCase() === $t('Motion Study{0}', k).toLowerCase())) k++;
+        st.name = $t('Motion Study{0}', k);
         d.studies = [...d.studies ?? [], st];
       }, false);
       this.mode.keepMotion('', st.id);

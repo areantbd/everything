@@ -4,6 +4,7 @@
 // date), the study's symbols in the graphics area, and the result plots.
 // Loaded the first time an analysis command runs.
 
+import { $data, $t } from '../../i18n';
 import { FeaCancelled, FeaClient } from '../../fea/client';
 import type { FeaMeshInfo, FeaSolution } from '../../fea/results';
 import type { FixtureInput, LoadInput, StaticInput, Vec3 } from '../../fea/static';
@@ -179,22 +180,22 @@ export class FeaWorkspace {
   }
 
   errorText(): string {
-    return this.error?.message ?? '';
+    return $data(this.error?.message ?? '');
   }
 
   meshText(): string {
     const m = this.mesh;
     if (!m) return '';
     const st = m.info.stats;
-    return `(${st.elements.toLocaleString('en-US')} elements${this.meshCurrent() ? '' : ', out of date'})`;
+    return $t('({0} elements{1})', st.elements.toLocaleString('en-US'), this.meshCurrent() ? '' : $t(', out of date'));
   }
 
   /** Can the study run now (a part with a solid, nothing being edited)? */
   ready(): string | null {
     const app = this.app;
-    if (app.assembly) return 'Stress analysis works on parts. Open the part to analyze it.';
-    if (!app.bbox) return 'The part has no solid body to analyze yet.';
-    if (app.sketchEditor || (app.panel?.editingId)) return 'Finish the feature or sketch being edited first.';
+    if (app.assembly) return $t('Stress analysis works on parts. Open the part to analyze it.');
+    if (!app.bbox) return $t('The part has no solid body to analyze yet.');
+    if (app.sketchEditor || (app.panel?.editingId)) return $t('Finish the feature or sketch being edited first.');
     return null;
   }
 
@@ -257,16 +258,16 @@ export class FeaWorkspace {
     const s = this.study;
     if (!s) return null;
     const gen = this.generation;
-    this.setBusy('Preparing the part', 0);
+    this.setBusy($t('Preparing the part'), 0);
     const sf = await this.surfaceState();
     if (gen !== this.generation) return null;
     const size = elementSizeFor(sf.auto, sf.max, s.mesh.fineness, sf.min);
     const key = `${sf.version}|${size}`;
     if (this.mesh?.key === key && this.client.meshed) return this.mesh;
-    this.setBusy('Meshing', 0);
+    this.setBusy($t('Meshing'), 0);
     // A copy: the surface stays here for the next mesh (the worker gets its own).
     const surface = { positions: sf.data.positions.slice(), indices: sf.data.indices.slice(), triFace: sf.data.triFace.slice() };
-    const info = await this.client.mesh(surface, size, (stage, v) => this.setBusy(`Meshing: ${stage.toLowerCase()}`, v), sf.min);
+    const info = await this.client.mesh(surface, size, (stage, v) => this.setBusy($t('Meshing: {0}', stage.toLowerCase()), v), sf.min);
     if (gen !== this.generation) return null;
     this.mesh = { key, info, size, version: sf.version };
     return this.mesh;
@@ -276,7 +277,7 @@ export class FeaWorkspace {
   private finerNote(m: { info: FeaMeshInfo; size: number }): string {
     if (!(m.info.stats.size < m.size * 0.999)) return '';
     const u = feaUnits(this.app.store.doc.units);
-    return ` (elements of ${formatNumber(m.info.stats.size / u.lengthScale, this.app.store.doc.decimals)} ${u.length}: the part's walls are thinner than the size set)`;
+    return $t(' (elements of {0} {1}: the part\'s walls are thinner than the size set)', formatNumber(m.info.stats.size / u.lengthScale, this.app.store.doc.decimals), u.length);
   }
 
   /** Meshes the part (from the mesh panel). */
@@ -289,12 +290,12 @@ export class FeaWorkspace {
       await this.ensureMesh();
       this.error = null;
     } catch (e) {
-      if (!(e instanceof FeaCancelled)) this.error = { key: '', message: (e as Error).message };
+      if (!(e instanceof FeaCancelled)) this.error = { key: '', message: $data((e as Error).message) };
     } finally {
       // Cancelled (or the part closed): the status says so already, and a run started since keeps its progress.
       if (gen === this.generation) {
         this.busy = null;
-        this.app.setStatus(this.mesh ? `Meshed: ${this.mesh.info.stats.elements.toLocaleString('en-US')} elements, ${this.mesh.info.stats.nodes.toLocaleString('en-US')} nodes${this.finerNote(this.mesh)}` : this.error?.message ?? '', !this.mesh);
+        this.app.setStatus(this.mesh ? $t('Meshed: {0} elements, {1} nodes{2}', this.mesh.info.stats.elements.toLocaleString('en-US'), this.mesh.info.stats.nodes.toLocaleString('en-US'), this.finerNote(this.mesh)) : $data(this.error?.message ?? ''), !this.mesh);
         this.changed();
       }
     }
@@ -326,12 +327,12 @@ export class FeaWorkspace {
     const app = this.app;
     const mat = app.store.doc.material;
     const el = elasticOf(mat);
-    if (!mat) throw new Error('Choose the part\'s material first (Material on the Analysis tab).');
-    if (!el) throw new Error(`${mat.name} has no elastic properties for analysis${/oak|pine|wood/i.test(mat.name) ? ' (wood is anisotropic)' : ''}. Choose another material, or give a custom one its elastic modulus, Poisson's ratio and strengths.`);
+    if (!mat) throw new Error($t('Choose the part\'s material first (Material on the Analysis tab).'));
+    if (!el) throw new Error($t('{0} has no elastic properties for analysis{1}. Choose another material, or give a custom one its elastic modulus, Poisson\'s ratio and strengths.', mat.name, /oak|pine|wood/i.test(mat.name) ? $t(' (wood is anisotropic)') : ''));
     const faces = (refs: FeaFixture['faces'], what: string) => {
       const out = refs.map((r) => faceIndexOf(app, r));
-      if (!out.length) throw new Error(`${what}: pick the faces it acts on.`);
-      if (out.some((i) => i < 0)) throw new Error(`${what}: a face it uses is no longer in the part. Edit it and pick the faces again.`);
+      if (!out.length) throw new Error($t('{0}: pick the faces it acts on.', what));
+      if (out.some((i) => i < 0)) throw new Error($t('{0}: a face it uses is no longer in the part. Edit it and pick the faces again.', what));
       return out;
     };
     const fixtures: FixtureInput[] = [];
@@ -341,7 +342,7 @@ export class FeaWorkspace {
       const idx = faces(f.faces, f.name);
       if (f.type === 'hinge') {
         const cyl = app.faces[idx[0]];
-        if (!idx.every((i) => app.faces[i].type === 'cylinder') || !cyl.axis) throw new Error(`${f.name}: a fixed hinge goes on cylindrical faces (a pin hole or a shaft).`);
+        if (!idx.every((i) => app.faces[i].type === 'cylinder') || !cyl.axis) throw new Error($t('{0}: a fixed hinge goes on cylindrical faces (a pin hole or a shaft).', f.name));
         fixtures.push({ kind: 'hinge', faces: idx, axis: { p: cyl.axis.p, d: cyl.axis.d } });
       } else fixtures.push({ kind: f.type, faces: idx });
       fixtureNames.push(f.name);
@@ -350,11 +351,11 @@ export class FeaWorkspace {
     const loadNames: string[] = [];
     for (const l of s.loads) {
       if (l.suppressed) continue;
-      if (!(l.value > 0) || !Number.isFinite(l.value)) throw new Error(`${l.name}: its value must be greater than 0.`);
+      if (!(l.value > 0) || !Number.isFinite(l.value)) throw new Error($t('{0}: its value must be greater than 0.', l.name));
       const sign = l.flip ? -1 : 1;
       if (l.type === 'gravity') {
         const d = this.dirOf(l.dir);
-        if (!d) throw new Error(`${l.name}: its direction reference is no longer in the part.`);
+        if (!d) throw new Error($t('{0}: its direction reference is no longer in the part.', l.name));
         loads.push({ kind: 'gravity', accel: [d[0] * l.value * sign, d[1] * l.value * sign, d[2] * l.value * sign] });
       } else if (l.type === 'pressure') {
         loads.push({ kind: 'pressure', faces: faces(l.faces, l.name), value: l.value * sign });
@@ -363,14 +364,14 @@ export class FeaWorkspace {
         if (!l.dir) loads.push({ kind: 'force', faces: idx, total: l.value * sign, dir: null });
         else {
           const d = this.dirOf(l.dir);
-          if (!d) throw new Error(`${l.name}: its direction reference is no longer in the part.`);
+          if (!d) throw new Error($t('{0}: its direction reference is no longer in the part.', l.name));
           loads.push({ kind: 'force', faces: idx, total: l.value, dir: [d[0] * sign, d[1] * sign, d[2] * sign] });
         }
       }
       loadNames.push(l.name);
     }
-    if (!fixtures.length) throw new Error('Add a fixture: without one the part is free to move.');
-    if (!loads.length) throw new Error('Add a load: a force, a pressure or gravity.');
+    if (!fixtures.length) throw new Error($t('Add a fixture: without one the part is free to move.'));
+    if (!loads.length) throw new Error($t('Add a load: a force, a pressure or gravity.'));
     return { input: { E: el.E, nu: el.nu, density: mat.density * 1e-12, fixtures, loads }, fixtureNames, loadNames };
   }
 
@@ -385,7 +386,7 @@ export class FeaWorkspace {
     if (this.busy) return;
     const gen = ++this.generation;
     // The faces are found in the part as it is built: a change just made (Run right after an edit) is built first.
-    this.setBusy('Preparing the part', 0);
+    this.setBusy($t('Preparing the part'), 0);
     await this.app.whenBuilt();
     if (gen !== this.generation) return;
     let resolved: ReturnType<FeaWorkspace['inputOf']>;
@@ -395,7 +396,7 @@ export class FeaWorkspace {
       resolved = this.inputOf(this.study ?? s);
     } catch (e) {
       this.busy = null;
-      this.error = { key: this.solveKey(), message: (e as Error).message };
+      this.error = { key: this.solveKey(), message: $data((e as Error).message) };
       this.changed();
       void this.openResults();
       return;
@@ -407,7 +408,7 @@ export class FeaWorkspace {
       const m = await this.ensureMesh();
       if (!m || gen !== this.generation) return;
       // The faces were found in another shape than the one meshed (the part changed while it started).
-      if (m.version !== shape) throw new Error('The part changed while the analysis started. Run it again.');
+      if (m.version !== shape) throw new Error($t('The part changed while the analysis started. Run it again.'));
       // Rollers are held along their faces' true surfaces (a cone's, a sphere's), as the part gives them.
       const surfaces = this.surface?.version === m.version ? this.surface.data.surfaces : null;
       if (surfaces) for (const fx of resolved.input.fixtures) if (fx.kind === 'roller') fx.surfaces = fx.faces.map((i) => surfaces[i] ?? null);
@@ -421,10 +422,10 @@ export class FeaWorkspace {
         fixtureNames: resolved.fixtureNames, loadNames: resolved.loadNames, when: Date.now(),
       };
       this.busy = null;
-      this.app.setStatus(`Solved in ${((performance.now() - t0) / 1000).toFixed(1)} s: ${sol.summary.dofs.toLocaleString('en-US')} degrees of freedom${this.finerNote(m)}`);
+      this.app.setStatus($t('Solved in {0} s: {1} degrees of freedom{2}', ((performance.now() - t0) / 1000).toFixed(1), sol.summary.dofs.toLocaleString('en-US'), this.finerNote(m)));
     } catch (e) {
-      if (e instanceof FeaCancelled) { this.app.setStatus('Analysis cancelled'); }
-      else { this.error = { key: this.solveKey(), message: (e as Error).message }; this.app.setStatus((e as Error).message, true); }
+      if (e instanceof FeaCancelled) { this.app.setStatus($t('Analysis cancelled')); }
+      else { this.error = { key: this.solveKey(), message: $data((e as Error).message) }; this.app.setStatus($data((e as Error).message), true); }
     } finally {
       if (gen === this.generation) this.busy = null;
       this.changed();
@@ -436,7 +437,7 @@ export class FeaWorkspace {
     this.client.cancel();
     this.busy = null;
     // Also when it stops before the worker started (preparing the part): the status no longer shows a stage.
-    this.app.setStatus('Analysis cancelled');
+    this.app.setStatus($t('Analysis cancelled'));
     this.changed();
   }
 
@@ -445,7 +446,7 @@ export class FeaWorkspace {
   /** Creates the study if there is none (one undo step); returns it. */
   ensureStudy(): StaticStudy {
     if (!this.study) {
-      this.app.store.change('New static study', (d) => { d.study = newStudy(allocateId(d, 'st')); });
+      this.app.store.change($t('New static study'), (d) => { d.study = { ...newStudy(allocateId(d, 'st')), name: $t('Static Study') }; });
       this.app.setRibbonTab('analysis');
     }
     return this.study!;
@@ -469,7 +470,7 @@ export class FeaWorkspace {
     if (why) { toast({ kind: 'info', message: why }); return; }
     const s = this.ensureStudy();
     const faces = this.app.selection.ofKind('face').map((it) => this.app.faces[it.index]).filter((f) => f && !f.body && (type !== 'hinge' || f.type === 'cylinder'));
-    const f: FeaFixture = { id: allocateId(this.app.store.doc, 'fx'), name: nextStudyName(s, FIXTURE_LABELS[type].replace(/\/.*/, '')), type, faces: faces.map((x) => ({ name: x.name, sig: { type: x.type, c: x.center, n: x.normal, area: x.area } })) };
+    const f: FeaFixture = { id: allocateId(this.app.store.doc, 'fx'), name: nextStudyName(s, $data(FIXTURE_LABELS[type]).replace(/\/.*/, '')), type, faces: faces.map((x) => ({ name: x.name, sig: { type: x.type, c: x.center, n: x.normal, area: x.area } })) };
     this.app.exitModes();
     void this.app.openPanel(new FixturePanel(this.app, this, f, true));
   }
@@ -480,7 +481,7 @@ export class FeaWorkspace {
     const s = this.ensureStudy();
     const faces = this.app.selection.ofKind('face').map((it) => this.app.faces[it.index]).filter((f) => f && !f.body).map((x) => ({ name: x.name, sig: { type: x.type, c: x.center, n: x.normal, area: x.area } }));
     const id = allocateId(this.app.store.doc, 'ld');
-    const name = nextStudyName(s, LOAD_LABELS[type]);
+    const name = nextStudyName(s, $data(LOAD_LABELS[type]));
     // 100 N or 100 lbf, 1 MPa or 100 psi: round numbers in the part's units.
     const u = feaUnits(this.app.store.doc.units), inch = this.app.store.doc.units === 'IPS';
     const l: FeaLoad = type === 'force' ? { id, name, type, faces, value: 100 * u.forceScale, dir: null, flip: false }
@@ -516,17 +517,17 @@ export class FeaWorkspace {
       if (st && it) fn(it, st);
     });
     const items: MenuItem[] = [
-      { label: 'Edit', icon: 'edit', run: () => this.editItem(id) },
-      { label: item.suppressed ? 'Unsuppress' : 'Suppress', icon: item.suppressed ? 'eye' : 'eyeOff', run: () => mutate(item.suppressed ? 'Unsuppress' : 'Suppress', (it) => { it.suppressed = !it.suppressed || undefined; }) },
+      { label: $t('Edit'), icon: 'edit', run: () => this.editItem(id) },
+      { label: item.suppressed ? $t('Unsuppress') : $t('Suppress'), icon: item.suppressed ? 'eye' : 'eyeOff', run: () => mutate(item.suppressed ? $t('Unsuppress') : $t('Suppress'), (it) => { it.suppressed = !it.suppressed || undefined; }) },
       {
-        label: 'Rename', icon: 'text', run: () => void promptDialog('Rename', 'Name', item.name, (v) => (v.trim() ? null : 'Enter a name'), this.app.documentSignal).then((name) => {
-          if (name && name.trim() !== item.name) mutate('Rename', (it) => { it.name = name.trim(); });
+        label: $t('Rename'), icon: 'text', run: () => void promptDialog($t('Rename'), $t('Name'), item.name, (v) => (v.trim() ? null : $t('Enter a name')), this.app.documentSignal).then((name) => {
+          if (name && name.trim() !== item.name) mutate($t('Rename'), (it) => { it.name = name.trim(); });
         }),
       },
       { separator: true },
-      { label: 'Delete', icon: 'trash', run: () => mutate(`Delete ${item.name}`, (_it, st) => { st.fixtures = st.fixtures.filter((f) => f.id !== id); st.loads = st.loads.filter((l) => l.id !== id); }) },
+      { label: $t('Delete'), icon: 'trash', run: () => mutate($t('Delete {0}', item.name), (_it, st) => { st.fixtures = st.fixtures.filter((f) => f.id !== id); st.loads = st.loads.filter((l) => l.id !== id); }) },
     ];
-    openMenu(items, x, y, { label: `${item.name} menu` });
+    openMenu(items, x, y, { label: $t('{0} menu', item.name) });
   }
 
   /** Opens the results panel (it shows progress while the study runs). */
@@ -543,13 +544,13 @@ export class FeaWorkspace {
   }
 
   report() {
-    if (!this.result) { toast({ kind: 'info', message: 'Run the study first: there are no results to report yet.' }); return; }
+    if (!this.result) { toast({ kind: 'info', message: $t('Run the study first: there are no results to report yet.') }); return; }
     void reportDialog(this.app, this, this.result);
   }
 
   deleteStudy() {
     if (this.app.panel instanceof ResultsPanel || this.app.panel instanceof StudyPanel) void this.app.closePanel(false);
-    this.app.store.change('Delete study', (d) => { d.study = null; });
+    this.app.store.change($t('Delete study'), (d) => { d.study = null; });
     this.reset();
     this.changed();
   }

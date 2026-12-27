@@ -1,11 +1,12 @@
 // Weldments: the Weldments tab's commands, the PropertyManager panels of
 // Structural Member, Trim/Extend, End Cap and Gusset, and the cut list.
 
+import { $data, $t, $tc } from '../i18n';
 import type {
   CornerTreatment, EdgeRef, EndCapFeature, FaceRef, Feature, GussetFeature, MemberRef, SegmentRef, SketchFeature, StructuralMemberFeature,
   TrimExtendFeature, WeldBeadFeature,
 } from '../model/types';
-import { defaultName } from '../model/features';
+import { defaultName } from './names';
 import { MATERIALS } from '../model/materials';
 import { PIERCE_POINTS, WELD_STANDARDS, WELD_TYPES, profileSizes, type WeldProfileType, type WeldStandard } from '../model/weldment-profiles';
 import {
@@ -28,11 +29,11 @@ import type { RibbonTab } from './shell';
 /** "Line 3 of Sketch1": lines and arcs numbered in their sketch's drawing order. */
 function segmentLabel(app: App, s: SegmentRef): string {
   const sk = app.store.feature(s.sketch);
-  if (sk?.type !== 'sketch') return 'Missing segment';
+  if (sk?.type !== 'sketch') return $t('Missing segment');
   const e = sk.entities.find((x) => x.id === s.entity);
-  if (!e || (e.t !== 'line' && e.t !== 'arc')) return `Missing segment of ${sk.name}`;
+  if (!e || (e.t !== 'line' && e.t !== 'arc')) return $t('Missing segment of {0}', sk.name);
   const n = sk.entities.filter((x) => x.t === e.t).indexOf(e) + 1;
-  return `${e.t === 'arc' ? 'Arc' : 'Line'} ${n} of ${sk.name}`;
+  return $t('{0} {1} of {2}', e.t === 'arc' ? $t('Arc') : $t('Line'), n, sk.name);
 }
 
 /** The lines and arcs of a sketch (member paths). */
@@ -43,7 +44,7 @@ function sketchSegments(sk: SketchFeature): SegmentRef[] {
 function memberLabel(app: App, r: MemberRef): string {
   const f = app.store.feature(r.feature);
   const [sketch, entity] = r.member.split('/');
-  return `${f?.name ?? 'Member'}: ${segmentLabel(app, { sketch, entity })}`;
+  return `${f?.name ?? $t('Member')}: ${segmentLabel(app, { sketch, entity })}`;
 }
 
 /** A member in a selection box, its faces highlighted in the graphics area. */
@@ -73,13 +74,13 @@ const toPlanarFace = (app: App, membersOnly = false) => (it: SelItem): SelBoxIte
   const m = memberOfFace(f.name);
   if (membersOnly && !m) return null;
   const owner = app.store.feature(f.feature);
-  return { item: it, data: faceRef(f), label: m ? `Face of ${memberLabel(app, m)}` : `Face <${it.index + 1}>${owner ? ` of ${owner.name}` : ''}` };
+  return { item: it, data: faceRef(f), label: m ? $t('Face of {0}', memberLabel(app, m)) : $t('Face <{0}>{1}', it.index + 1, owner ? $t(' of {0}', owner.name) : '') };
 };
 
 function faceItems(app: App, refs: FaceRef[]): SelBoxItem[] {
   return refs.map((r) => {
     const m = memberOfFace(r.name);
-    return { item: { kind: 'face', index: app.faces.findIndex((f) => f.name === r.name), name: r.name }, data: r, label: m ? `Face of ${memberLabel(app, m)}` : 'Face' };
+    return { item: { kind: 'face', index: app.faces.findIndex((f) => f.name === r.name), name: r.name }, data: r, label: m ? $t('Face of {0}', memberLabel(app, m)) : $t('Face') };
   });
 }
 
@@ -96,7 +97,7 @@ export class StructuralMemberPanel extends FeaturePanel<StructuralMemberFeature>
 
   constructor(app: App, f: StructuralMemberFeature, editing: boolean) {
     super(app, f, editing);
-    this.helpText = 'Select sketch lines and arcs for each group. Members of a group meet at the corner treatment; later groups are trimmed to earlier ones.';
+    this.helpText = $t('Select sketch lines and arcs for each group. Members of a group meet at the corner treatment; later groups are trimmed to earlier ones.');
   }
 
   render(): HTMLElement[] {
@@ -108,57 +109,57 @@ export class StructuralMemberPanel extends FeaturePanel<StructuralMemberFeature>
     const fillSizes = () => {
       const sizes = profileSizes(f.standard as WeldStandard, f.profile as WeldProfileType);
       if (!sizes.some((s) => s.id === f.size)) f.size = sizes[Math.min(sizes.length - 1, Math.floor(sizes.length / 3))]?.id ?? '';
-      sizeWrap.replaceChildren(selectField('Size', f.size, sizes.map((s) => ({ value: s.id, label: s.label })), (v) => { f.size = v; this.changed(); }));
+      sizeWrap.replaceChildren(selectField($t('Size'), f.size, sizes.map((s) => ({ value: s.id, label: $data(s.label) })), (v) => { f.size = v; this.changed(); }));
     };
     fillSizes();
-    const profile = section('Selections', [
-      selectField('Standard', f.standard as WeldStandard, WELD_STANDARDS, (v) => { f.standard = v; fillSizes(); this.changed(); }),
-      selectField('Type', f.profile as WeldProfileType, WELD_TYPES, (v) => { f.profile = v; fillSizes(); this.changed(); }),
+    const profile = section($t('Selections'), [
+      selectField($t('Standard'), f.standard as WeldStandard, WELD_STANDARDS.map((x) => ({ ...x, label: $data(x.label) })), (v) => { f.standard = v; fillSizes(); this.changed(); }),
+      selectField($t('Type'), f.profile as WeldProfileType, WELD_TYPES.map((x) => ({ ...x, label: $tc('weld', x.label) })), (v) => { f.profile = v; fillSizes(); this.changed(); }),
       sizeWrap,
     ], { icon: 'structuralMember' });
     this.groupBoxes = [];
     this.groupsEl = h('div', { class: 'weld-groups' });
     f.groups.forEach((_, i) => this.groupsEl.append(this.groupEl(i)));
-    const newGroup = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), 'New Group');
+    const newGroup = h('button', { class: 'btn small', type: 'button' }, icon('plus', 14), $t('New Group'));
     newGroup.addEventListener('click', () => {
       f.groups.push({ segments: [] });
       this.groupsEl.append(this.groupEl(f.groups.length - 1));
       this.activate(this.groupBoxes[this.groupBoxes.length - 1]);
       this.changed();
     });
-    const gap = numberField({ label: 'Gap', icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap = v; this.changed(); } });
-    const gap2 = numberField({ label: 'Gap between groups', icon: 'ruler', value: f.gap2, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap2 = v; this.changed(); } });
+    const gap = numberField({ label: $t('Gap'), icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap = v; this.changed(); } });
+    const gap2 = numberField({ label: $t('Gap between groups'), icon: 'ruler', value: f.gap2, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap2 = v; this.changed(); } });
     gap2.hidden = !f.trimGroups;
     const corners: { value: CornerTreatment; label: string }[] = [
-      { value: 'miter', label: 'End miter' }, { value: 'butt1', label: 'End butt 1' }, { value: 'butt2', label: 'End butt 2' },
+      { value: 'miter', label: $t('End miter') }, { value: 'butt1', label: $t('End butt 1') }, { value: 'butt2', label: $t('End butt 2') },
     ];
     return [
       profile,
-      section('Groups', [this.groupsEl, h('div', { class: 'row' }, newGroup)]),
-      section('Corner Treatment', [
-        segmented('Corner treatment', f.corner, corners, (v) => { f.corner = v; this.changed(); }),
-        h('p', { class: 'field-label' }, 'At corners within a group. End butt 1: the arriving member runs through; End butt 2: the next one does.'),
+      section($t('Groups'), [this.groupsEl, h('div', { class: 'row' }, newGroup)]),
+      section($t('Corner Treatment'), [
+        segmented($t('Corner treatment'), f.corner, corners, (v) => { f.corner = v; this.changed(); }),
+        h('p', { class: 'field-label' }, $t('At corners within a group. End butt 1: the arriving member runs through; End butt 2: the next one does.')),
         gap,
-        checkbox('Trim and extend members between groups', f.trimGroups, (v) => { f.trimGroups = v; gap2.hidden = !v; this.changed(); }),
+        checkbox($t('Trim and extend members between groups'), f.trimGroups, (v) => { f.trimGroups = v; gap2.hidden = !v; this.changed(); }),
         gap2,
       ]),
-      section('Profile Placement', [
-        numberField({ label: 'Rotation angle', icon: 'reset', value: f.rotation, kind: 'angle', ctx, onChange: (v) => { f.rotation = v; this.changed(); } }),
-        checkbox('Mirror profile', f.mirror, (v) => { f.mirror = v; this.changed(); }),
-        selectField('Pierce point', f.pierce as (typeof PIERCE_POINTS)[number]['value'], PIERCE_POINTS, (v) => { f.pierce = v; this.changed(); }),
+      section($t('Profile Placement'), [
+        numberField({ label: $t('Rotation angle'), icon: 'reset', value: f.rotation, kind: 'angle', ctx, onChange: (v) => { f.rotation = v; this.changed(); } }),
+        checkbox($t('Mirror profile'), f.mirror, (v) => { f.mirror = v; this.changed(); }),
+        selectField($t('Pierce point'), f.pierce as (typeof PIERCE_POINTS)[number]['value'], PIERCE_POINTS.map((x) => ({ ...x, label: $data(x.label) })), (v) => { f.pierce = v; this.changed(); }),
       ]),
     ];
   }
 
   private groupEl(i: number): HTMLElement {
     const f = this.f;
-    const box = new SelectionBox(this, `Group ${i + 1}`, { sketchSegment: true, feature: true, sketch: true }, (it) => this.toSegment(it), (items) => {
+    const box = new SelectionBox(this, $t('Group {0}', i + 1), { sketchSegment: true, feature: true, sketch: true }, (it) => this.toSegment(it), (items) => {
       f.groups[this.groupBoxes.indexOf(box)].segments = items.map((x) => x.data as SegmentRef);
       this.changed();
-    }, { placeholder: 'Select sketch lines and arcs', icon: 'line' });
+    }, { placeholder: $t('Select sketch lines and arcs'), icon: 'line' });
     box.setItems(f.groups[i].segments.map((s) => ({ item: { kind: 'skseg', sketch: s.sketch, entity: s.entity }, data: s, label: segmentLabel(this.app, s) })));
     this.groupBoxes.push(box);
-    const remove = h('button', { class: 'icon-btn weld-group-rm', type: 'button', 'aria-label': `Remove group ${i + 1}` }, icon('trash', 14));
+    const remove = h('button', { class: 'icon-btn weld-group-rm', type: 'button', 'aria-label': $t('Remove group {0}', i + 1) }, icon('trash', 14));
     // In the group's heading, beside its name.
     box.el.firstElementChild?.append(remove);
     const wrap = h('div', { class: 'weld-group' }, box.el);
@@ -172,9 +173,9 @@ export class StructuralMemberPanel extends FeaturePanel<StructuralMemberFeature>
       // The other groups are numbered again.
       this.groupBoxes.forEach((b, j) => {
         const label = b.el.querySelector('.field-label');
-        if (label) label.textContent = `Group ${j + 1}`;
-        b.el.querySelector('.weld-group-rm')?.setAttribute('aria-label', `Remove group ${j + 1}`);
-        b.el.querySelector('.selbox')?.setAttribute('aria-label', `Group ${j + 1}`);
+        if (label) label.textContent = $t('Group {0}', j + 1);
+        b.el.querySelector('.weld-group-rm')?.setAttribute('aria-label', $t('Remove group {0}', j + 1));
+        b.el.querySelector('.selbox')?.setAttribute('aria-label', $t('Group {0}', j + 1));
       });
       if (this.activeBox === box) this.activate(this.groupBoxes[Math.max(0, k - 1)]);
       this.changed();
@@ -216,7 +217,7 @@ export class StructuralMemberPanel extends FeaturePanel<StructuralMemberFeature>
   }
 
   protected validate() {
-    return this.f.groups.some((g) => g.segments.length) ? null : 'Select sketch lines or arcs for the members';
+    return this.f.groups.some((g) => g.segments.length) ? null : $t('Select sketch lines or arcs for the members');
   }
 
   preview() {
@@ -229,13 +230,13 @@ export class StructuralMemberPanel extends FeaturePanel<StructuralMemberFeature>
     // The first member of a part without a material makes it steel (one undo step with the member).
     if (this.editingId || doc.material || !steel || doc.features.some((x) => x.type === 'structuralMember') || this.validate()) return super.ok();
     const f = this.f;
-    this.app.store.change(`Add ${f.name}`, (d) => {
+    this.app.store.change($t('Add {0}', f.name), (d) => {
       const at = d.rollback == null ? d.features.length : d.rollback;
       d.features.splice(at, 0, f);
       if (d.rollback != null) d.rollback = at + 1;
       d.material = { ...steel };
     });
-    toast({ kind: 'info', message: `Material set to ${steel.name} for the weldment. Change it with Edit Material.`, timeout: 4000 });
+    toast({ kind: 'info', message: $t('Material set to {0} for the weldment. Change it with Edit Material.', $data(steel.name)), timeout: 4000 });
     return true;
   }
 }
@@ -246,19 +247,19 @@ export class TrimExtendPanel extends FeaturePanel<TrimExtendFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const members = new SelectionBox(this, 'Bodies to be trimmed', { face: true }, toMember(this.app), (items) => {
+    const members = new SelectionBox(this, $t('Bodies to be trimmed'), { face: true }, toMember(this.app), (items) => {
       f.members = dedupe(items.map((x) => x.data as MemberRef));
       this.changed();
-    }, { placeholder: 'Select faces of the members to trim', icon: 'structuralMember' });
+    }, { placeholder: $t('Select faces of the members to trim'), icon: 'structuralMember' });
     members.setItems(f.members.map((m) => memberItem(this.app, m)));
-    const faces = new SelectionBox(this, 'Face/Plane', { face: true, planarOnly: true }, toPlanarFace(this.app), (items) => { f.faces = items.map((x) => x.data as FaceRef); this.changed(); }, { placeholder: 'Select a planar face to trim to', icon: 'plane' });
+    const faces = new SelectionBox(this, $t('Face/Plane'), { face: true, planarOnly: true }, toPlanarFace(this.app), (items) => { f.faces = items.map((x) => x.data as FaceRef); this.changed(); }, { placeholder: $t('Select a planar face to trim to'), icon: 'plane' });
     faces.setItems(faceItems(this.app, f.faces));
-    const bounds = new SelectionBox(this, 'Bodies', { face: true }, toMember(this.app), (items) => {
+    const bounds = new SelectionBox(this, $t('Bodies'), { face: true }, toMember(this.app), (items) => {
       f.boundaryMembers = dedupe(items.map((x) => x.data as MemberRef));
       this.changed();
-    }, { placeholder: 'Select faces of the members to trim to', icon: 'structuralMember' });
+    }, { placeholder: $t('Select faces of the members to trim to'), icon: 'structuralMember' });
     bounds.setItems(f.boundaryMembers.map((m) => memberItem(this.app, m)));
-    const coped = checkbox('Coped cut (follow the boundary member)', f.coped, (v) => { f.coped = v; this.changed(); });
+    const coped = checkbox($t('Coped cut (follow the boundary member)'), f.coped, (v) => { f.coped = v; this.changed(); });
     const sync = () => {
       faces.el.hidden = f.boundary !== 'faces';
       bounds.el.hidden = f.boundary !== 'members';
@@ -266,25 +267,25 @@ export class TrimExtendPanel extends FeaturePanel<TrimExtendFeature> {
     };
     sync();
     return [
-      section('Bodies to Be Trimmed', [members.el]),
-      section('Trimming Boundary', [
-        segmented('Trimming boundary', f.boundary, [{ value: 'faces' as const, label: 'Face/Plane' }, { value: 'members' as const, label: 'Bodies' }], (v) => {
+      section($t('Bodies to Be Trimmed'), [members.el]),
+      section($t('Trimming Boundary'), [
+        segmented($t('Trimming boundary'), f.boundary, [{ value: 'faces' as const, label: $t('Face/Plane') }, { value: 'members' as const, label: $t('Bodies') }], (v) => {
           f.boundary = v;
           sync();
           this.activate(v === 'faces' ? faces : bounds);
           this.changed();
         }),
         faces.el, bounds.el,
-        checkbox('Allow extension', f.allowExtension, (v) => { f.allowExtension = v; this.changed(); }),
+        checkbox($t('Allow extension'), f.allowExtension, (v) => { f.allowExtension = v; this.changed(); }),
         coped,
-        numberField({ label: 'Gap', icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap = v; this.changed(); } }),
+        numberField({ label: $t('Gap'), icon: 'ruler', value: f.gap, kind: 'length', ctx, min: 0, onChange: (v) => { f.gap = v; this.changed(); } }),
       ]),
     ];
   }
 
   protected validate() {
-    if (!this.f.members.length) return 'Select the members to trim or extend';
-    return (this.f.boundary === 'faces' ? this.f.faces.length : this.f.boundaryMembers.length) ? null : 'Select the boundary to trim to';
+    if (!this.f.members.length) return $t('Select the members to trim or extend');
+    return (this.f.boundary === 'faces' ? this.f.faces.length : this.f.boundaryMembers.length) ? null : $t('Select the boundary to trim to');
   }
 
   preview() {
@@ -302,21 +303,21 @@ export class EndCapPanel extends FeaturePanel<EndCapFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const faces = new SelectionBox(this, 'Faces', { face: true, planarOnly: true }, toPlanarFace(this.app, true), (items) => { f.faces = items.map((x) => x.data as FaceRef); this.changed(); }, { placeholder: 'Select end faces of tubes or pipes', icon: 'endCap' });
+    const faces = new SelectionBox(this, $t('Faces'), { face: true, planarOnly: true }, toPlanarFace(this.app, true), (items) => { f.faces = items.map((x) => x.data as FaceRef); this.changed(); }, { placeholder: $t('Select end faces of tubes or pipes'), icon: 'endCap' });
     faces.setItems(faceItems(this.app, f.faces));
     return [
-      section('Parameters', [
+      section($t('Parameters'), [
         faces.el,
-        segmented('Thickness direction', f.inward ? 'inward' : 'outward', [{ value: 'outward' as const, label: 'Outward' }, { value: 'inward' as const, label: 'Inward' }], (v) => { f.inward = v === 'inward'; this.changed(); }),
-        numberField({ label: 'Thickness', icon: 'ruler', value: f.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
-        numberField({ label: 'Offset', icon: 'offset', value: f.offset, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset = v; this.changed(); } }),
-        h('p', { class: 'field-label' }, 'Offset sets the cap\'s edge in from the edge of the tube (inward caps start inside the wall).'),
+        segmented($t('Thickness direction'), f.inward ? 'inward' : 'outward', [{ value: 'outward' as const, label: $t('Outward') }, { value: 'inward' as const, label: $t('Inward') }], (v) => { f.inward = v === 'inward'; this.changed(); }),
+        numberField({ label: $t('Thickness'), icon: 'ruler', value: f.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
+        numberField({ label: $t('Offset'), icon: 'offset', value: f.offset, kind: 'length', ctx, min: 0, onChange: (v) => { f.offset = v; this.changed(); } }),
+        h('p', { class: 'field-label' }, $t('Offset sets the cap\'s edge in from the edge of the tube (inward caps start inside the wall).')),
       ]),
     ];
   }
 
   protected validate() {
-    return this.f.faces.length ? null : 'Select end faces of tube or pipe members';
+    return this.f.faces.length ? null : $t('Select end faces of tube or pipe members');
   }
 
   preview() {
@@ -330,30 +331,30 @@ export class GussetPanel extends FeaturePanel<GussetFeature> {
   render(): HTMLElement[] {
     const f = this.f;
     const ctx = this.ctx();
-    const faces = new SelectionBox(this, 'Supporting faces', { face: true, planarOnly: true }, toPlanarFace(this.app), (items) => {
+    const faces = new SelectionBox(this, $t('Supporting faces'), { face: true, planarOnly: true }, toPlanarFace(this.app), (items) => {
       f.faces = items.map((x) => x.data as FaceRef).slice(-2);
       if (items.length > 2) faces.setItems(items.slice(-2));
       this.changed();
-    }, { placeholder: 'Select two planar faces at a corner', icon: 'gusset' });
+    }, { placeholder: $t('Select two planar faces at a corner'), icon: 'gusset' });
     faces.setItems(faceItems(this.app, f.faces));
-    const d3 = numberField({ label: 'Distance 3', icon: 'ruler', value: f.d3, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d3 = v; this.changed(); } });
+    const d3 = numberField({ label: $t('Distance 3'), icon: 'ruler', value: f.d3, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d3 = v; this.changed(); } });
     d3.hidden = f.shape !== 'polygonal';
     return [
-      section('Supporting Faces', [faces.el]),
-      section('Profile', [
-        segmented('Profile', f.shape, [{ value: 'triangular' as const, label: 'Triangular' }, { value: 'polygonal' as const, label: 'Polygonal' }], (v) => { f.shape = v; d3.hidden = v !== 'polygonal'; this.changed(); }),
-        numberField({ label: 'Distance 1', icon: 'ruler', value: f.d1, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d1 = v; this.changed(); } }),
-        numberField({ label: 'Distance 2', icon: 'ruler', value: f.d2, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d2 = v; this.changed(); } }),
+      section($t('Supporting Faces'), [faces.el]),
+      section($t('Profile'), [
+        segmented($t('Profile'), f.shape, [{ value: 'triangular' as const, label: $t('Triangular') }, { value: 'polygonal' as const, label: $t('Polygonal') }], (v) => { f.shape = v; d3.hidden = v !== 'polygonal'; this.changed(); }),
+        numberField({ label: $t('Distance 1'), icon: 'ruler', value: f.d1, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d1 = v; this.changed(); } }),
+        numberField({ label: $t('Distance 2'), icon: 'ruler', value: f.d2, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.d2 = v; this.changed(); } }),
         d3,
-        numberField({ label: 'Thickness', icon: 'ruler', value: f.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
-        selectField('Location', f.location, [{ value: 'center' as const, label: 'Centered' }, { value: 'side1' as const, label: 'Side 1' }, { value: 'side2' as const, label: 'Side 2' }], (v) => { f.location = v; this.changed(); }),
-        numberField({ label: 'Chamfer distance', icon: 'chamfer', value: f.chamfer, kind: 'length', ctx, min: 0, onChange: (v) => { f.chamfer = v; this.changed(); } }),
+        numberField({ label: $t('Thickness'), icon: 'ruler', value: f.thickness, kind: 'length', ctx, min: 1e-6, onChange: (v) => { f.thickness = v; this.changed(); } }),
+        selectField($t('Location'), f.location, [{ value: 'center' as const, label: $t('Centered') }, { value: 'side1' as const, label: $t('Side 1') }, { value: 'side2' as const, label: $t('Side 2') }], (v) => { f.location = v; this.changed(); }),
+        numberField({ label: $t('Chamfer distance'), icon: 'chamfer', value: f.chamfer, kind: 'length', ctx, min: 0, onChange: (v) => { f.chamfer = v; this.changed(); } }),
       ]),
     ];
   }
 
   protected validate() {
-    return this.f.faces.length === 2 ? null : 'Select two planar faces that meet at a corner';
+    return this.f.faces.length === 2 ? null : $t('Select two planar faces that meet at a corner');
   }
 
   preview() {
@@ -366,22 +367,22 @@ export class GussetPanel extends FeaturePanel<GussetFeature> {
 export class WeldBeadPanel extends FeaturePanel<WeldBeadFeature> {
   render(): HTMLElement[] {
     const f = this.f;
-    const edges = new SelectionBox(this, 'Edges', { edge: true }, (it) => {
+    const edges = new SelectionBox(this, $t('Edges'), { edge: true }, (it) => {
       if (it.kind !== 'edge') return null;
       const e = this.app.edges[it.index];
       if (!e || e.type !== 'line') return null;
-      return { item: it, data: edgeRef(e), label: `Edge <${it.index + 1}>` };
-    }, (items) => { f.edges = items.map((x) => x.data as EdgeRef); this.changed(); }, { placeholder: 'Select straight inside corner edges', icon: 'weldBead' });
-    edges.setItems(f.edges.map((r) => ({ item: { kind: 'edge', index: this.app.edges.findIndex((e) => e.name === r.name), name: r.name }, data: r, label: 'Edge (line)' })));
-    return [section('Settings', [
+      return { item: it, data: edgeRef(e), label: $t('Edge <{0}>', it.index + 1) };
+    }, (items) => { f.edges = items.map((x) => x.data as EdgeRef); this.changed(); }, { placeholder: $t('Select straight inside corner edges'), icon: 'weldBead' });
+    edges.setItems(f.edges.map((r) => ({ item: { kind: 'edge', index: this.app.edges.findIndex((e) => e.name === r.name), name: r.name }, data: r, label: $t('Edge (line)') })));
+    return [section($t('Settings'), [
       edges.el,
-      numberField({ label: 'Bead size', icon: 'ruler', value: f.size, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.size = v; this.changed(); } }),
-      h('p', { class: 'field-label' }, 'A solid fillet weld with equal legs along each edge, where two flat faces meet at an inside corner.'),
+      numberField({ label: $t('Bead size'), icon: 'ruler', value: f.size, kind: 'length', ctx: this.ctx(), min: 1e-6, onChange: (v) => { f.size = v; this.changed(); } }),
+      h('p', { class: 'field-label' }, $t('A solid fillet weld with equal legs along each edge, where two flat faces meet at an inside corner.')),
     ])];
   }
 
   protected validate() {
-    return this.f.edges.length ? null : 'Select the inside corner edges to weld';
+    return this.f.edges.length ? null : $t('Select the inside corner edges to weld');
   }
 
   preview() {
@@ -493,33 +494,33 @@ export async function cutListDialog(app: App) {
     if (!list.items.length) {
       // The tree's Cut list row stays while the members fail to build or are rolled back.
       const message = doc.features.some((x) => x.type === 'structuralMember')
-        ? 'No structural members are built: check the Structural Member features for errors, suppression or the rollback position.'
-        : 'The part has no structural members yet. Add them with Structural Member in the Weldments tab.';
+        ? $t('No structural members are built: check the Structural Member features for errors, suppression or the rollback position.')
+        : $t('The part has no structural members yet. Add them with Structural Member in the Weldments tab.');
       toast({ kind: 'info', message });
       return;
     }
     const { header, rows, total } = cutListRows(list, doc.units, doc.decimals);
     const numeric = (i: number) => i !== 2;
     const table = h('table', { class: 'table weld-cutlist' },
-      h('caption', { class: 'sr-only' }, 'Cut list'),
-      h('thead', {}, h('tr', {}, ...header.map((x, i) => h('th', { scope: 'col', class: numeric(i) ? 'num' : '' }, x)))),
+      h('caption', { class: 'sr-only' }, $t('Cut list')),
+      h('thead', {}, h('tr', {}, ...header.map((x, i) => h('th', { scope: 'col', class: numeric(i) ? 'num' : '' }, $data(x))))),
       h('tbody', {}, ...rows.map((r) => h('tr', {}, ...r.map((x, i) => h('td', { class: numeric(i) ? 'num' : '' }, x))))),
-      h('tfoot', {}, h('tr', {}, ...total.map((x, i) => h(i === 2 ? 'th' : 'td', { class: numeric(i) ? 'num' : '', ...(i === 2 ? { scope: 'row' } : {}) }, x)))),
+      h('tfoot', {}, h('tr', {}, ...total.map((x, i) => h(i === 2 ? 'th' : 'td', { class: numeric(i) ? 'num' : '', ...(i === 2 ? { scope: 'row' } : {}) }, $data(x))))),
     );
     const limit = app.buildLimit();
     const rolledTo = limit < doc.features.length ? doc.features[limit] : null;
     const note = (doc.material
-      ? `Mass from ${doc.material.name} (${doc.material.density} kg/m³), less later cuts and holes.`
-      : 'No material is set: mass uses 1000 kg/m³. Set one with Edit Material.')
-      + (list.massApproximate ? ' Later fillets, shells and other changes to the members are not in the mass.' : '');
+      ? $t('Mass from {0} ({1} kg/m³), less later cuts and holes.', $data(doc.material.name), doc.material.density)
+      : $t('No material is set: mass uses 1000 kg/m³. Set one with Edit Material.'))
+      + (list.massApproximate ? $t(' Later fillets, shells and other changes to the members are not in the mass.') : '');
     const v = await showDialog({
-      title: 'Cut List', signal: app.documentSignal, wide: true,
+      title: $t('Cut List'), signal: app.documentSignal, wide: true,
       body: [
-        h('p', {}, `${list.count} ${list.count === 1 ? 'member' : 'members'} in ${list.items.length} ${list.items.length === 1 ? 'item' : 'items'}. Lengths are overall (long point to long point); angles are the end cuts from square. ${note}`),
-        ...(rolledTo ? [h('p', { class: 'field-label' }, `The part is rolled back to before ${rolledTo.name}: members from there on are not listed.`)] : []),
-        h('div', { class: 'weld-cutlist-wrap', tabindex: '0', role: 'region', 'aria-label': 'Cut list table' }, table),
+        h('p', {}, $t('{0} {1} in {2} {3}. Lengths are overall (long point to long point); angles are the end cuts from square. {4}', list.count, list.count === 1 ? 'member' : 'members', list.items.length, list.items.length === 1 ? 'item' : 'items', note)),
+        ...(rolledTo ? [h('p', { class: 'field-label' }, $t('The part is rolled back to before {0}: members from there on are not listed.', rolledTo.name))] : []),
+        h('div', { class: 'weld-cutlist-wrap', tabindex: '0', role: 'region', 'aria-label': $t('Cut list table') }, table),
       ],
-      buttons: [{ label: 'Export CSV', value: 'csv', left: true }, { label: 'Close', value: 'close', primary: true }],
+      buttons: [{ label: $t('Export CSV'), value: 'csv', left: true }, { label: $t('Close'), value: 'close', primary: true }],
       onAction: (a) => {
         if (a === 'csv') { exportCutList(app, list); return false; }
       },
@@ -533,7 +534,7 @@ export async function cutListDialog(app: App) {
 function exportCutList(app: App, list: CutList) {
   const doc = app.store.doc;
   // A byte order mark lets spreadsheet programs read the degree signs.
-  download('﻿' + cutListCsv(list, doc.units, doc.decimals), `${safeName(doc.name)} cut list.csv`, 'text/csv');
+  download('﻿' + cutListCsv(list, doc.units, doc.decimals), $t('{0} cut list.csv', safeName(doc.name)), 'text/csv');
 }
 
 // ---------- commands and ribbon ----------
@@ -552,33 +553,33 @@ export function weldmentCommands(app: App): Command[] {
   };
   return [
     {
-      id: 'structuralMember', label: 'Structural Member', icon: 'structuralMember', keywords: 'weldment frame tube pipe beam channel angle profile steel',
-      description: 'Sweep a standard profile (tube, pipe, angle, channel, beam, bar) along sketch lines and arcs.', run: start('structuralMember'),
+      id: 'structuralMember', label: $t('Structural Member'), icon: 'structuralMember', keywords: 'weldment frame tube pipe beam channel angle profile steel',
+      description: $t('Sweep a standard profile (tube, pipe, angle, channel, beam, bar) along sketch lines and arcs.'), run: start('structuralMember'),
     },
     {
-      id: 'trimExtend', label: 'Trim / Extend', icon: 'trimExtend', keywords: 'weldment trim extend cope member',
-      description: 'Trim or extend structural members to a face or to other members.', enabled: hasMembers, run: start('trimExtend'),
+      id: 'trimExtend', label: $t('Trim / Extend'), icon: 'trimExtend', keywords: 'weldment trim extend cope member',
+      description: $t('Trim or extend structural members to a face or to other members.'), enabled: hasMembers, run: start('trimExtend'),
     },
     {
-      id: 'endCap', label: 'End Cap', icon: 'endCap', keywords: 'weldment cap plug tube end',
-      description: 'Close the open end of a tube or pipe member with a plate.', enabled: hasMembers, run: start('endCap'),
+      id: 'endCap', label: $t('End Cap'), icon: 'endCap', keywords: 'weldment cap plug tube end',
+      description: $t('Close the open end of a tube or pipe member with a plate.'), enabled: hasMembers, run: start('endCap'),
     },
     {
-      id: 'gusset', label: 'Gusset', icon: 'gusset', keywords: 'weldment gusset stiffener plate corner bracket',
-      description: 'Add a triangular or polygonal plate between two faces at a corner.', enabled: () => !!app.bbox, run: start('gusset'),
+      id: 'gusset', label: $t('Gusset'), icon: 'gusset', keywords: 'weldment gusset stiffener plate corner bracket',
+      description: $t('Add a triangular or polygonal plate between two faces at a corner.'), enabled: () => !!app.bbox, run: start('gusset'),
     },
     {
-      id: 'weldBead', label: 'Fillet Bead', icon: 'weldBead', keywords: 'weldment weld bead fillet weld seam',
-      description: 'Add a solid fillet weld along inside corner edges.', enabled: () => !!app.bbox, run: start('weldBead'),
+      id: 'weldBead', label: $t('Fillet Bead'), icon: 'weldBead', keywords: 'weldment weld bead fillet weld seam',
+      description: $t('Add a solid fillet weld along inside corner edges.'), enabled: () => !!app.bbox, run: start('weldBead'),
     },
     {
-      id: 'cutList', label: 'Cut List', icon: 'cutList', keywords: 'weldment bill of materials bom lengths csv',
-      description: 'List the structural members by profile, length and end angles, and export it as CSV.',
+      id: 'cutList', label: $t('Cut List'), icon: 'cutList', keywords: 'weldment bill of materials bom lengths csv',
+      description: $t('List the structural members by profile, length and end angles, and export it as CSV.'),
       // With members that fail to build too, so the tree's Cut list row says why it is empty.
       enabled: () => hasMembers() || app.store.doc.features.some((x) => x.type === 'structuralMember'), run: () => cutListDialog(app),
     },
     {
-      id: 'cutListCsv', label: 'Export Cut List (CSV)', icon: 'download', keywords: 'weldment csv', enabled: hasMembers,
+      id: 'cutListCsv', label: $t('Export Cut List (CSV)'), icon: 'download', keywords: 'weldment csv', enabled: hasMembers,
       // After the rebuild of the latest edit, as the dialog does.
       run: async () => exportCutList(app, await exactCutList(app)),
     },
@@ -586,7 +587,7 @@ export function weldmentCommands(app: App): Command[] {
 }
 
 export const WELDMENTS_TAB: RibbonTab = {
-  id: 'weldments', label: 'Weldments',
+  id: 'weldments', label: $t('Weldments'),
   groups: [
     [{ cmd: 'structuralMember' }, { cmd: 'trimExtend' }],
     [{ stack: [{ cmd: 'endCap' }, { cmd: 'gusset' }, { cmd: 'weldBead' }] }],
